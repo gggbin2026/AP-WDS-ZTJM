@@ -1,5 +1,5 @@
 #!/bin/sh
-uci -q set luci.themes.nwrt=/luci-static/nwrt/cascade
-uci -q set luci.main.mediaurlbase=/luci-static/nwrt
-uci -q commit luci
+# R182 files/ 叠加方式（路A）也设默认主题
+uci -q get luci.main.mediaurlbase >/dev/null 2>&1 || uci set luci.main.mediaurlbase='/luci-static/nwrt'
+uci commit luci 2>/dev/null
 exit 0

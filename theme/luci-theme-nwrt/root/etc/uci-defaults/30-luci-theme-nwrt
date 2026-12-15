@@ -1,0 +1,6 @@
+#!/bin/sh
+# R182: 首次启动把 NWR T 设为 LuCI 默认主题
+uci -q get luci.main.mediaurlbase >/dev/null 2>&1 || uci set luci.main.mediaurlbase='/luci-static/nwrt'
+uci -q get luci.themes.NWRT >/dev/null 2>&1 || uci set luci.themes.NWRT='/luci-static/nwrt'
+uci commit luci 2>/dev/null
+exit 0

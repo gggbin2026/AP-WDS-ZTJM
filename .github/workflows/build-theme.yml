@@ -1,20 +1,73 @@
-name: build-theme
-on: [push, workflow_dispatch]
+# R182 双线编译：5.4 内核线(24.10, opkg, .ipk) + 6.x 内核线(25.12+, apk, .apk)
+# 主题无内核代码，PKGARCH:=all，一份源码两个 SDK 各编一次
+name: build-nwrt-theme
+
+on:
+  push:
+    paths: ['theme/**', 'files/**', '.github/workflows/build-theme.yml']
+  workflow_dispatch:
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
+      fail-fast: false
       matrix:
-        sdk: ["24.10.4", "25.12.5"]   # 24.10=opkg/.ipk(5.4内核线)  25.12=apk/.apk(6.x内核线)
-    container: openwrt/sdk:${{ matrix.sdk }}
+        include:
+          - { sdk: "24.10.4",  line: "5.4-kernel-opkg", pkgfmt: "ipk" }
+          - { sdk: "25.12.5",  line: "6.x-kernel-apk",  pkgfmt: "apk" }
+    name: ${{ matrix.line }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build
+        with: { path: theme-src }
+
+      - name: 依赖
         run: |
-          mkdir -p package/luci-theme-nwrt && cp -a luci-theme-nwrt/. package/luci-theme-nwrt/
-          ./scripts/feeds update -a && ./scripts/feeds install -a || true
-          make defconfig
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk \
+            gcc-multilib gettext git libncurses5-dev libssl-dev python3-setuptools \
+            rsync unzip zlib1g-dev file wget xz-utils
+
+      - name: 取 SDK
+        run: |
+          URL="https://downloads.openwrt.org/releases/${{ matrix.sdk }}/targets/x86/64/openwrt-sdk-${{ matrix.sdk }}-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.xz"
+          wget -q -O sdk.tar.xz "$URL" || \
+          wget -q -O sdk.tar.xz "https://downloads.openwrt.org/releases/${{ matrix.sdk }}/targets/x86/64/"
+          tar -xf sdk.tar.xz && mv openwrt-sdk-* sdk && cd sdk && pwd
+
+      - name: 放入主题包
+        run: |
+          mkdir -p sdk/package/luci-theme-nwrt
+          cp -a theme-src/theme/luci-theme-nwrt/. sdk/package/luci-theme-nwrt/
+          cp -a theme-src/files/. sdk/files/
+
+      - name: 编译
+        working-directory: sdk
+        run: |
+          ./scripts/feeds update -a >/dev/null 2>&1 || true
+          make defconfig >/dev/null 2>&1 || true
           make package/luci-theme-nwrt/compile V=s
-          mkdir -p out && cp bin/packages/*/*/luci-theme-nwrt* out/ 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        with: {name: theme-${{ matrix.sdk }}, path: out/}
+          ls -l bin/packages/*/*/ | head -40
+
+      - name: 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-theme-nwrt-${{ matrix.line }}-r182
+          path: |
+            sdk/bin/packages/*/*/luci-theme-nwrt*.${{ matrix.pkgfmt }}
+            sdk/bin/packages/*/*/*/luci-theme-nwrt*.${{ matrix.pkgfmt }}
+          if-no-files-found: warn
+
+  # 别人拉取本仓库编固件：直接把 theme/ 丢进 feeds/luci/themes 或 package/
+  # make menuconfig -> LuCI -> Themes -> <*> luci-theme-nwrt
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - name: 打包
+        run: cd out && zip -qr ../R182-双线主题包.zip .
+      - uses: softprops/action-gh-release@v2
+        with: { files: R182-双线主题包.zip }
