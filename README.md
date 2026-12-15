@@ -147,6 +147,18 @@ apk add --allow-untrusted /tmp/ztjm-autoupdate-1.0.0-r1.apk
 
 本地想自己出包：`./scripts/build-packages.sh all`（apk 分支需 apk-tools 3 的 `apk mkpkg`）。
 
+
+## 界面预览补充与 R162 配置清单（2026-12-15）
+
+上面三张预览图已按《满屏 · 自适应 · 不缩放》原则重出（16:9 满屏、按钮 ≥42px、深色 UBNT、
+无 scale/zoom）。本轮新配置清单见仓库根 `配置清单.md`（唯一现行清单），原则细节见
+`docs/满屏自适应不缩放-原则与清单.md`。
+
+- **搜索结果小窗已修**：`R162-SCAN-FULLSCREEN` 段让结果区跨满整行、12 条一次铺开可选；
+- **WDS 客户端自动 .242**：界面角色联动管理 IP，固件侧 `vs010-apply-config` 消费保存文件并同步运行态；
+- **固件编译自动拉本仓库**：5.4 固件 workflow 的 `Pull AP-WDS-ZTJM theme (5.4 kernel · live)`
+  编译期浅克隆本仓库，只取 `主题包源码-5.4/resources/` 装进固件树，刷机即最新界面。
+
 ## 七、来源与声明（打包自检锚点，请勿删除）
 
 本主题包**来源：网络参考**，参考对象为 **UBNT 界面** 与 **猫主题 1.3**（MaoFan 猫点饭主题，`huladabang/luci-theme-maofan`）的公开介绍与实机截图信息项组织思路；5.4 口径静态资源逐字节取自 5.4 老仓 `gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010`。
