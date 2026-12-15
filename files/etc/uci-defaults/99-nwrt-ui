@@ -1,0 +1,5 @@
+#!/bin/sh
+uci -q set luci.themes.nwrt=/luci-static/nwrt/cascade
+uci -q set luci.main.mediaurlbase=/luci-static/nwrt
+uci -q commit luci
+exit 0
