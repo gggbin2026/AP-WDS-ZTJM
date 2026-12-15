@@ -1,0 +1,7 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+# 只移除 R176 标记段，不触碰 R15x~R172
+F=/usr/lib/lua/luci/view/nwrtui_head.htm
+[ -f "$F" ] && sed -i '/R176-UI-FULL/d' "$F"
+rm -f /www/luci-static/ubnt/r176-ui.css /www/luci-static/ubnt/R176-ui.js
+logger -t nwrtui "R176-UI-FULL removed"
