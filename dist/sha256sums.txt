@@ -1,4 +1,0 @@
-bd8b0da42e0e50dd458cedba80e31aace447aee9e5d5f5358f7a0c15f731ed8a  luci-theme-ap-wds-ztjm_1.0.0-1_all.ipk
-6cb051d7b937276e40dfa26c4a607ab05c149769d69126afb70f4ef4d6a7496f  ztjm-autoupdate_1.0.0-1_all.ipk
-771abbe4fa2991691ebdf732a039926f7c632d6be2b1aca2caf2d46a521f9714  luci-theme-ap-wds-ztjm-1.0.0-r1.apk
-5c161bfb1d2ea501301a8429b767a359f021aff949eee0c7d2af1ca40b2d5786  ztjm-autoupdate-1.0.0-r1.apk

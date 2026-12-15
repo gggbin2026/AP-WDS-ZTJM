@@ -1,9 +1,0 @@
-#!/bin/sh
-# 注册 LuCI「检查主题更新」按钮 + 启用定时器，无需重启
-if [ -x /etc/uci-defaults/30_ztjm-autoupdate ]; then
-	/etc/uci-defaults/30_ztjm-autoupdate
-	rm -f /etc/uci-defaults/30_ztjm-autoupdate
-fi
-/etc/init.d/ztjm-autoupdate enable >/dev/null 2>&1 || true
-/etc/init.d/ztjm-autoupdate start >/dev/null 2>&1 || true
-exit 0

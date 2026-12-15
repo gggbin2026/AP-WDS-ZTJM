@@ -1,9 +1,0 @@
-#!/bin/sh
-# opkg / apk 安装或升级后立即注册主题，无需重启
-if [ -x /etc/uci-defaults/30_luci-theme-ap-wds-ztjm ]; then
-	/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
-	rm -f /etc/uci-defaults/30_luci-theme-ap-wds-ztjm
-fi
-rm -rf /tmp/luci-modulecache/* /tmp/luci-indexcache* 2>/dev/null || true
-[ -x /usr/bin/luci-reload ] && /usr/bin/luci-reload >/dev/null 2>&1 || true
-exit 0

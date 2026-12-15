@@ -1,2 +1,0 @@
-876ca1c932e1fc193893cfb3b439618d28d6edec7218f53d98dbac2f847fbfe0  nwrt-theme-ubnt-54_1.0.1-1_all.ipk
-f46115bba5dc06c9e1e735ff58b4cebd415b216d466581b9bf3b6488c24034ce  nwrt-theme-ubnt-618-1.0.1-r1.apk
