@@ -1388,3 +1388,222 @@ body:not(.nw-ui) a,body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,
 body:not(.nw-ui) #topmenu > li > a{
   transition:transform .12s ease,opacity .12s ease,background-color .12s ease !important}
 /* R150-UBNT-SMOOTH  ← 皮段标记：编译期 / 产物回读 / 门禁 / 护栏 防删 */
+/* ============== R151-LOGIN-FORM-FIX · 登录页输入框 / 中文化 / 深色滚动条 ==============
+ * 实机截图（6.18.64 WDS 网桥）三个问题，一段收口：
+ *  ① Username / Password 输入框被压到约 70px，标签右对齐挤在左侧
+ *  ② 登录页可见文字仍是英文（Authorization Required / Username / Password / Log in）
+ *  ③ 后台左栏与内容之间一条白色系统滚动条，深底下很扎眼
+ * 根因（实读 openwrt/luci master sysauth.ut + themes/luci-theme-bootstrap cascade.css）：
+ *   .cbi-value label.cbi-value-title{flex:0 0 180px;text-align:right}
+ *   .cbi-value-field{margin-left:20px;flex:1}
+ *  R147 段给 input 的 width:100% 与 .cbi-value / .cbi-value-field 两条布局覆盖
+ *  都没带 !important，被原生两列 flex 压过 → 输入框只剩一小截。
+ * 本段全部 !important 后写收口：标签在上、输入框整行铺满；可见英文用伪元素
+ *  换成中文（只改装饰层，绝不碰任何登录字段的 name / value / type）。
+ * 🔴 不改 *.ut、不写 UBNT 之外的 UCI、不装常驻、不新增端点；
+ *    装了官方中文语言包也不冲突（原生文字被 font-size:0 收掉，只留本段中文）。
+ */
+
+/* ① 两列压平：label 独占一行，field 整行铺满，输入框 100% 宽 */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value{
+  display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;
+  align-items:stretch !important;gap:7px !important;margin:0 0 10px !important;
+  padding:0 !important;background:transparent !important;border:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value label.cbi-value-title,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value .cbi-value-title{
+  flex:0 0 auto !important;width:auto !important;min-width:0 !important;max-width:none !important;
+  margin:0 !important;padding:0 !important;text-align:left !important;
+  font-size:0 !important;line-height:1.5 !important;color:#cfe0f5 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value .cbi-value-field{
+  flex:1 1 auto !important;width:100% !important;min-width:0 !important;max-width:none !important;
+  margin:0 !important;padding:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input.cbi-input-text,
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input[type="text"],
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input[type="password"]{
+  width:100% !important;min-width:0 !important;max-width:none !important;
+  height:42px !important;box-sizing:border-box !important;padding:0 13px !important;
+  font-size:14px !important;line-height:1.6 !important;
+  background:#0b1422 !important;color:#e8eef7 !important;
+  border:1px solid #2c4262 !important;border-radius:9px !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input.cbi-input-text:focus{
+  border-color:#2f7bff !important;box-shadow:0 0 0 3px #2f7bff33 !important}
+
+/* ② 可见英文 → 中文（纯装饰伪元素，登录字段一个字节不动） */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-map h2[name="content"]{
+  font-size:0 !important;margin:0 0 4px !important;padding:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-map h2[name="content"]::after{
+  content:"设备管理登录";font-size:18px;font-weight:600;color:#e8eef7;line-height:1.5}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-map-descr{
+  font-size:0 !important;margin:0 0 12px !important;padding:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-map-descr::after{
+  content:"请输入用户名和密码";font-size:12.5px;color:#8fa3bd;line-height:1.6}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title:has(+ .cbi-value-field input[name="luci_username"])::after{
+  content:"用户名";font-size:12.5px;font-weight:600;color:#cfe0f5}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title:has(+ .cbi-value-field input[name="luci_password"])::after{
+  content:"密码";font-size:12.5px;font-weight:600;color:#cfe0f5}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .alert-message p{font-size:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .alert-message p::after{
+  content:"用户名或密码错误，请重试";font-size:12.5px;color:#ffd9a8;line-height:1.6}
+/* 登录按钮：input[type=submit] 是替换元素没有伪元素，隐藏其 value 文字后
+   由父容器 .cbi-page-actions 的伪元素居中显示中文，pointer-events:none 不挡点击 */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-page-actions{
+  position:relative !important;margin:6px 0 0 !important;padding:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-page-actions input[type="submit"]{
+  width:100% !important;height:43px !important;margin:0 !important;
+  font-size:0 !important;color:transparent !important;
+  background:#2f7bff !important;border:1px solid #4b8dff !important;border-radius:9px !important;
+  cursor:pointer;box-shadow:0 8px 22px #2f7bff40}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-page-actions::after{
+  content:"登 录";position:absolute;top:0;left:0;right:0;bottom:0;
+  display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font-size:14px;font-weight:600;letter-spacing:2px;color:#eaf3ff}
+
+/* ③ 深色滚动条（后台左栏白条） */
+body:not(.nw-ui){scrollbar-color:#2c4262 #0b1422;scrollbar-width:thin}
+body:not(.nw-ui) ::-webkit-scrollbar{width:8px;height:8px}
+body:not(.nw-ui) ::-webkit-scrollbar-track{background:#0b1422}
+body:not(.nw-ui) ::-webkit-scrollbar-thumb{background:#2c4262;border-radius:4px}
+body:not(.nw-ui) ::-webkit-scrollbar-thumb:hover{background:#2f7bff}
+/* R151-LOGIN-FORM-FIX  ← 皮段标记：postinst 追加 guard / 编译期 / 产物回读 防删 */
+
+/* ============== R152-FULLSCREEN-FLUID · 满屏 / 自适应 / 不缩放 统一皮段 ==============
+ * 用户 2026-12-15 定原则：「5.4 或 6.18，高级后台里所有按钮显示等都要自适应，
+ *   要满屏，不要缩放」，以后一律按本段口径弄。
+ *
+ * 三条硬原则（细则与验收见 docs/满屏自适应不缩放-原则与清单.md）：
+ *  ① 满屏   —— 主区 width:100% / flex:1 / min-height:100vh，不留左右白边、不露底
+ *  ② 自适应 —— 宽度用 %/calc()/flex/grid/minmax，字号用 clamp()，断点只做兜底
+ *  ③ 不缩放 —— 禁止 transform:scale() / zoom / 根字号 rem 比例缩放 /
+ *              viewport 整体缩放；靠真实布局重排适配，而不是把整页缩小
+ *
+ * 本段同时给 5.4（Argon+Lua: .main-left/.main-right）与 6.18（ucode/Bootstrap:
+ *   #topmenu/#maincontent）用同一份规则，选择器两边都列，避免两套口径各自漂移。
+ * 只作用 body:not(.nw-ui)，自研 AP/WDS 页一行不受影响；只改尺寸/布局/字号，
+ * 零配色、零 UCI、零模板、零新增常驻/定时器/端点。
+ * 🔴 后写赢：必须追加在 CSS 最末尾，postinst 的 guard 标记也跟着本段走。
+ */
+
+/* ① 满屏骨架：html/body 撑满，主区吃掉剩余宽度，短页也不露底 */
+html,body:not(.nw-ui){
+  width:100% !important;max-width:100% !important;min-height:100% !important;
+  height:auto !important;margin:0 !important;box-sizing:border-box !important;
+  overflow-x:hidden !important}
+body:not(.nw-ui){
+  font-size:clamp(14px,.95vw,16px) !important;
+  line-height:1.6 !important;
+  --nw-side:clamp(168px,15vw,240px) !important;
+  --nw-gutter:clamp(10px,1.2vw,20px) !important;
+  --nw-hit:42px !important}
+body:not(.nw-ui) *,body:not(.nw-ui) *::before,body:not(.nw-ui) *::after{
+  box-sizing:border-box !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  flex:1 1 auto !important;display:flex !important;flex-direction:column !important;
+  width:calc(100% - var(--nw-side)) !important;max-width:calc(100% - var(--nw-side)) !important;
+  min-width:0 !important;min-height:100vh !important;
+  margin:0 0 0 var(--nw-side) !important;
+  padding:0 var(--nw-gutter) 1rem var(--nw-gutter) !important}
+body:not(.nw-ui) #maincontent > *,body:not(.nw-ui) .main-right > *{
+  width:100% !important;max-width:100% !important;min-width:0 !important}
+body:not(.nw-ui) .cbi-map,body:not(.nw-ui) .cbi-section,
+body:not(.nw-ui) .cbi-section-node,body:not(.nw-ui) .panel,
+body:not(.nw-ui) .container,body:not(.nw-ui) #view{
+  width:100% !important;max-width:100% !important;min-width:0 !important;
+  margin-left:0 !important;margin-right:0 !important}
+
+/* ② 侧栏：单一变量，四档断点只改它，杜绝各处固定 px 打架 */
+body:not(.nw-ui) #topmenu,body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu,
+body:not(.nw-ui) .main-left,body:not(.nw-ui) ul.nav#topmenu{
+  width:var(--nw-side) !important;max-width:var(--nw-side) !important;min-width:0 !important;
+  flex-shrink:0 !important;min-height:100vh !important;overflow-y:auto !important;
+  position:sticky !important;top:0 !important}
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:240px !important}}
+@media(max-width:1200px){body:not(.nw-ui){--nw-side:200px !important}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:168px !important;--nw-gutter:12px !important}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:120px !important;--nw-gutter:8px !important}}
+
+/* ③ 字号流体：clamp() 随视口连续变化，不再靠根字号/rem 阶梯整体缩放 */
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a,body:not(.nw-ui) .main-left .nav > li > a{
+  font-size:clamp(13px,1.05vw,16px) !important;line-height:1.5 !important;
+  padding:10px clamp(8px,.8vw,14px) !important;white-space:normal !important;
+  overflow-wrap:anywhere !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a,body:not(.nw-ui) .main-left .nav ul a{
+  font-size:clamp(12px,.95vw,14.5px) !important;line-height:1.45 !important;
+  padding:7px 10px !important;white-space:normal !important;overflow-wrap:anywhere !important}
+body:not(.nw-ui) h1,body:not(.nw-ui) h2,body:not(.nw-ui) .panel-title{
+  font-size:clamp(16px,1.35vw,20px) !important;line-height:1.4 !important}
+body:not(.nw-ui) .cbi-map-descr,body:not(.nw-ui) .cbi-section-descr,
+body:not(.nw-ui) .cbi-value-title,body:not(.nw-ui) label{
+  font-size:clamp(12.5px,.9vw,14px) !important;line-height:1.55 !important}
+
+/* ④ 全部按钮 / 输入 / 下拉 / 页签：自适应、不裁字、不缩放、点击区够大 */
+body:not(.nw-ui) button,body:not(.nw-ui) .btn,body:not(.nw-ui) .cbi-button,
+body:not(.nw-ui) input[type="submit"],body:not(.nw-ui) input[type="reset"],
+body:not(.nw-ui) input[type="button"],body:not(.nw-ui) .cbi-input-*,
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) select,
+body:not(.nw-ui) .cbi-tabmenu > li,body:not(.nw-ui) .tabs > li,
+body:not(.nw-ui) .cbi-page-actions,body:not(.nw-ui) .cbi-section-actions{
+  min-width:0 !important;max-width:100% !important;
+  min-height:var(--nw-hit) !important;box-sizing:border-box !important;
+  font-size:clamp(12.5px,.9vw,14px) !important;
+  padding:8px clamp(10px,1vw,16px) !important;line-height:1.45 !important;
+  white-space:normal !important;overflow-wrap:anywhere !important;
+  transform:none !important;zoom:1 !important}
+/* 页签/按钮组：能排就排，排不下自动换行，绝不溢出或整体缩小 */
+body:not(.nw-ui) .cbi-page-actions,body:not(.nw-ui) .cbi-section-actions,
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .tabs{
+  display:flex !important;flex-wrap:wrap !important;align-items:center !important;
+  gap:8px !important;width:100% !important;max-width:100% !important;min-width:0 !important}
+body:not(.nw-ui) .cbi-tabmenu > li,body:not(.nw-ui) .tabs > li{flex:0 1 auto !important}
+body:not(.nw-ui) .cbi-tabmenu > li > a,body:not(.nw-ui) .tabs > li > a{
+  display:block !important;white-space:normal !important;overflow-wrap:anywhere !important}
+/* 输入框铺满所在列，不被 label 列挤成一小截（与 R151 登录页同口径） */
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:wrap !important;
+  align-items:center !important;gap:8px !important;min-width:0 !important;max-width:100% !important}
+body:not(.nw-ui) .cbi-value-title{
+  flex:0 1 clamp(140px,15vw,240px) !important;min-width:0 !important;
+  text-align:left !important;overflow-wrap:anywhere !important}
+body:not(.nw-ui) .cbi-value-field{
+  flex:1 1 240px !important;min-width:0 !important;max-width:100% !important}
+body:not(.nw-ui) input[type="text"],body:not(.nw-ui) input[type="password"],
+body:not(.nw-ui) input[type="number"],body:not(.nw-ui) textarea,
+body:not(.nw-ui) .cbi-input-text,body:not(.nw-ui) .cbi-input-textarea,
+body:not(.nw-ui) select:not([multiple]){
+  width:100% !important;min-width:0 !important;max-width:100% !important;
+  min-height:var(--nw-hit) !important;box-sizing:border-box !important}
+@media(max-width:900px){
+  body:not(.nw-ui) .cbi-value{flex-direction:column !important;align-items:stretch !important}
+  body:not(.nw-ui) .cbi-value-title,body:not(.nw-ui) .cbi-value-field{
+    flex:1 1 100% !important;width:100% !important}}
+@media(max-width:600px){
+  body:not(.nw-ui) .cbi-page-actions > *,body:not(.nw-ui) .cbi-section-actions > *{
+    flex:1 1 100% !important;width:100% !important}}
+
+/* ⑤ 表格 / 长内容：容器横滚，单元格换行，不把页面撑破 */
+body:not(.nw-ui) table,body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{
+  width:100% !important;max-width:100% !important;min-width:0 !important;
+  table-layout:auto !important}
+body:not(.nw-ui) td,body:not(.nw-ui) th,body:not(.nw-ui) .td,body:not(.nw-ui) .th{
+  min-width:0 !important;word-break:break-word !important;overflow-wrap:anywhere !important}
+body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) .table[width="100%"]{
+  display:block !important;overflow-x:auto !important;max-width:100% !important}
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{
+  padding-left:calc(var(--nw-side) + 12px) !important;
+  width:100% !important;max-width:100% !important;min-width:0 !important}
+/* ⑥ 登录页例外：R151 的离线中文化靠 font-size:0 收掉原生英文，
+   R152 后写会把它覆盖成 clamp() → 英文与中文伪元素重叠。此处收回来。 */
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value{
+  flex-direction:column !important;flex-wrap:nowrap !important;align-items:stretch !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-title{
+  font-size:0 !important;flex:0 0 auto !important;padding:0 !important;min-height:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-value-field{
+  flex:1 1 auto !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] .cbi-page-actions{
+  padding:0 !important;min-height:0 !important;gap:0 !important}
+body:not(.nw-ui):has(input[name="luci_password"]) form[method="post"] input[type="submit"]{
+  font-size:0 !important;color:transparent !important;padding:0 !important;
+  min-height:43px !important}
+/* R152-FULLSCREEN-FLUID  ← 皮段标记：postinst 追加 guard / 编译期 / 产物回读 防删 */

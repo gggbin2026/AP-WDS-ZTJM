@@ -53,9 +53,11 @@ EOF
 
 # ③ 其他 CSS 开机由 nwrt-entry-guard / nwrt-theme-fix 自愈；这里补一次"立刻生效"的同款追加
 #    与 entry-guard apply_dark 同口径：缺标记 → 从 /rom 干净源恢复 → 追加整份 ubnt-dark.css。
+#    🔴 guard 标记跟着最新皮段走，否则已追加过旧皮的 cascade.css 会被
+#       continue 跳过，R151/R152 的登录页与满屏修复永远落不进去（老包装新皮的典型坑）。
 for c in cascade.css main.css login.css mobile.css r96-dark.css; do
   f="$D/$c"; [ -f "$f" ] || continue
-  grep -q 'R150-UBNT-SMOOTH' "$f" && continue
+  grep -q 'R152-FULLSCREEN-FLUID' "$f" && continue
   [ -f "$R/$c" ] && cp -f "$R/$c" "$f" 2>/dev/null || true
   cat "$CSS" >> "$f" 2>/dev/null || true
 done
@@ -70,4 +72,17 @@ done
 
 echo "[nwrt-theme-ubnt-618] 安装完成：profile=$P 方块=$LM 界面=$IDX"
 echo "[nwrt-theme-ubnt-618] 浏览器 Ctrl+F5 即可看到新界面（无需重编、无需重启）"
+
+# ⑤ WDS 对端五项信息只读自检（不调用 iw、不新增端点、不写任何配置）
+#    界面 index-wds.html 的对端字段由 /cgi-bin/nwrt-state 合并 /usr/sbin/nwrt-link
+#    的 link_* 真值而来；nwrt-link 属固件自带，主题包不覆盖、不删除。
+if [ "$P" = "wds" ] && [ -z "$ROOT" ]; then
+  if [ -x /usr/sbin/nwrt-link ]; then
+    echo "[nwrt-theme-ubnt-618] WDS 对端真值端点已就绪：/usr/sbin/nwrt-link"
+    echo "[nwrt-theme-ubnt-618] RF LINK 卡 / 终端表显：对端 MAC · IP(邻居表) · 距离(估算) · RSSI · TX/RX 协商速率"
+  else
+    echo "[nwrt-theme-ubnt-618] ⚠ 缺 /usr/sbin/nwrt-link（固件组件），对端信息会显 —；主题包不补固件组件"
+  fi
+  echo "[nwrt-theme-ubnt-618] 核验：/www/cgi-bin/nwrt-state | grep -E '^link_(mac|peer_ip|rssi|dist|tx_bitrate|rx_bitrate)'"
+fi
 exit 0
