@@ -1,0 +1,44 @@
+name: sync
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'   # 每 6 小时巡检一次
+  workflow_dispatch:
+
+# 防止「编译完是老版本」：定时核对 VERSION / Makefile / 最新 Release 是否一致，
+# 不一致就自动打 tag 触发 release.yml 重新出包。feed 侧则永远拉默认分支最新提交。
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: 核对版本一致性
+        run: |
+          VER="$(cat VERSION | tr -d '[:space:]')"
+          MK="$(sed -n 's/^PKG_VERSION:=\(.*\)/\1/p' package/luci-theme-ap-wds-ztjm/Makefile)"
+          echo "VERSION=$VER  Makefile=$MK"
+          if [ "$VER" != "$MK" ]; then
+            echo "Makefile 版本落后，自动同步并回写"
+            sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${VER}/" package/luci-theme-ap-wds-ztjm/Makefile
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add package/luci-theme-ap-wds-ztjm/Makefile VERSION
+            git commit -m "chore: sync theme version to ${VER}"
+            git push
+          fi
+
+      - name: 缺 tag 则补发版
+        run: |
+          VER="v$(cat VERSION | tr -d '[:space:]')"
+          if git rev-parse "$VER" >/dev/null 2>&1; then
+            echo "tag $VER 已存在"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag "$VER" && git push origin "$VER"
+            echo "已补 tag $VER"
+          fi

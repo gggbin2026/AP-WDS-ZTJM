@@ -1,97 +1,127 @@
-# UBNT 风格主题包（5.4 / 6.18 双口径 · 个人研究用）
+# AP-WDS-ZTJM 主题 Feed
 
-> ## 🔴 免责声明（先看这个）
->
-> **本仓库全部内容来源于网络，均为参考与借鉴，不是原创设计。**
-> 界面主要仿照、借鉴 **UBNT / UniFi 界面主题** 与 **「猫主题」1.3 版本**
-> （用户实机截图标注；与 **MaoFan 猫点饭主题** `huladabang/luci-theme-maofan`
-> 公开介绍的信息组织一致）的视觉风格、布局度量与**首屏家庭网络仪表盘**的信息组织方式；
-> 装配与资源层面还参考了
-> 5.4 老仓源码、`Argon v2.4.3` 图标字体与 OpenWrt / LuCI 社区资料。在此一并致谢。
->
-> - **目的：仅供本人学习与研究使用，用于自己编译固件**，不提供对外服务；
-> - **不得用于商业活动 / 商业用途 / 销售 / 代编译 / 二次分发牟利**，不得冒充官方或原创；
-> - **没有侵犯任何权利的意思表示**，也无营利或误导之意图；
->   本声明是使用意图与来源陈述，不是法律结论、也不替代授权，是否构成侵权由权利方与法律判断；
-> - **其他人下载后请及时删除**，不得留存、传播或继续使用；
-> - 内容按"原样"提供，不附带任何担保；安装前请自行备份。
->
-> 完整版见 **[DISCLAIMER.md](DISCLAIMER.md)**，来源与借鉴对照见 **[CREDITS.md](CREDITS.md)**，
-> 参考与后续清单见 **[docs/参考对照与后续清单.md](docs/参考对照与后续清单.md)**，
-猫主题 4 张截图逐项对账见 **[docs/猫主题1.3-实机截图信息项对账.md](docs/猫主题1.3-实机截图信息项对账.md)**。
-> 名称 UBNT / UniFi / MaoFan / 猫主题 / Argon 等仅用于说明来源，不代表任何关联、授权或官方身份。
-> **历史误判**：上一版曾把「猫主题」误挂为 KuCat 酷猫主题，现已作废并留痕于
-> `DISCLAIMER.md` / `CREDITS.md`，不作为现行来源。
-> **截图口径防误导**：猫主题截图来自另一台设备（`ponwrt - LuCI`、`172.100.10.x`），
-> 其中的 IP 段、机型与各项数值均非本仓真值，白底浅色卡片与橙青配色一律不借。
+两件事，分开说清楚：
+
+1. **编译固件时填仓库地址** → 主题被拉进固件 → 刷机打开 LuCI 就是 ZTJM 界面。
+2. **已装系统里点「检查主题更新」**（或开启每半月自动）→ 拉到最新的 `.apk` / `.ipk` 换掉主题界面，不用反复装、不用重启、不用重刷固件。
 
 ---
 
-## 这个仓库是干什么的
+## 一、编译固件：填地址，刷机自带主题
 
-把**两套内核口径的界面主题**做成可直接 `opkg install` 的纯静态资源包，
-改界面时**只跑几秒的打包脚本，不用重编 1.5 小时固件**，也不用动两个固件仓库。
-
-| 包 | 适用 | 判定 |
-|---|---|---|
-| `releases/nwrt-theme-ubnt-618_1.0-r150_all.ipk` | 6.18.64 / 主线 NSS 12.2-156 LOW | `uname -r` 以 `6.18` 开头 + `/etc/nwrt/profile` |
-| `releases/nwrt-theme-ubnt-54_1.0-r150_all.ipk` | 5.4 / QSDK 11.5 | `uname -r` 以 `5.4` 开头 + `/www/luci-static/vs010-ubnt` |
-
-**装错包不会报错**：postinst 先判内核与落点，不匹配就友好跳过、`exit 0`，
-不写任何 `/www` 文件、不改 `sysupgrade.conf`。实测两种错装零写入。
-
-三个界面（AP 默认界面 / WDS 默认界面 / 高级后台）都在覆盖范围内：
-默认界面是包里直接带的资源，高级概览与运行状态覆盖它们共用的主题皮、
-彩色图标字体、JS 与只读状态 CGI；LuCI 视图骨架属固件，改字段行需升级固件。
-
-## 用
+进编译目录：
 
 ```sh
-# 只装与自己内核匹配的那个包
-opkg install --force-reinstall nwrt-theme-ubnt-618_1.0-r150_all.ipk   # 或 -54
-# 浏览器 Ctrl+F5（无需重编、无需重启）
+echo 'src-git ztjm https://github.com/gggbin2026/AP-WDS-ZTJM.git' >> feeds.conf.default
+./scripts/feeds update ztjm          # 每次编译都跑，拉默认分支最新提交
+./scripts/feeds install -a -p ztjm
+make defconfig                       # 主题 Makefile 里 DEFAULT:=y，自动被选中
+make -j$(nproc) V=s
 ```
 
-重装幂等（独立 BEGIN/END 段整段替换），升级不丢（`sysupgrade.conf` 幂等追加），
-各自的 `revert.sh` 可从 `/rom` 恢复不 whiteout。重刷固件不勾保留配置后需重装一次。
+关键点：
 
-## 改与出包（几秒）
+- `src-git` 是浅克隆（depth 1），`feeds update` 每次重新拉最新提交，**编译出的固件不会是老版本**。
+- 主题包带 `DEFAULT:=y`，`make defconfig` 自动勾上，不用进 `menuconfig` 手选。想确认就看 `LuCI → Themes`。
+- `root/etc/uci-defaults/30_luci-theme-ap-wds-ztjm` 首次开机把 `luci.main.mediaurlbase` 设为 `/luci-static/ztjm`，所以**刷完机直接就是 ZTJM 界面**，不用去「系统 → 语言和界面」再切一次。
+- 产物格式不用管：24.10/5.4 的 SDK 自动出 `.ipk`，25.12/6.18 的 SDK 自动出 `.apk`，共用同一份 Makefile。
+
+## 二、已装系统：点一下更新 / 每半月自动，免重启
+
+### 点一下（按需）
+
+**LuCI 页面**：`系统 → 自定义命令 → 检查主题更新`，点运行，页面直接显示检查结果和输出。这个按钮由 `ztjm-autoupdate` 包通过 UCI `config command` 注册，借的是 LuCI 官方 `luci-app-commands` 入口（24.10 / 25.12 都有）。编译时把 `luci-app-commands` 一起勾上即可。
+
+**SSH 等价命令**（没装 `luci-app-commands` 时用）：
 
 ```sh
-sh build-all.sh            # 两个包一起出
-sh build-all.sh 6.18       # 只出 6.18 口径
-sh build-all.sh 5.4 1.1    # 只出 5.4 口径，自定义版本
+/usr/bin/ztjm-autoupdate --now     # 检查并更新，输出可读结果
+/usr/bin/ztjm-autoupdate --force   # 忽略版本比对，强制重装最新版
 ```
 
-- `主题包源码-6.18/` → 只影响 6.18 口径（ucode `*.ut`、DSA / `iw` / HE160 / ath11k）
-- `主题包源码-5.4/` → 只影响 5.4 口径（Lua `*.htm`、swconfig / HT160 / cnss2）
-- 两套资源**不互相借用**，别把对方口径写进另一个包；详见 CREDITS 与参考对照清单
-- `.github/workflows/pack.yml` 只跑 `ar` + `tar` 静态打包与自检，**不是编译固件**，
-  也不调用门禁 / 编译期断言；push 后自动出 ipk 到 Release 附件
+日志在 `/tmp/ztjm-autoupdate.log`。
 
-## 目录
+### 每半月自动
 
-```
-README.md              本文件（顶部免责声明）
-DISCLAIMER.md          完整免责声明 / 来源 / 用途 / 禁止事项 / 无侵权意思表示 / 下载后删除
-CREDITS.md             来源与致谢、借鉴与不借鉴对照、口径防误导
-docs/                  参考对照与后续清单（5.4 源码 · UBNT · 猫主题）、按内核分包说明
-主题包源码-6.18/        control + resources（R150 编译期产物逐字节）
-主题包源码-5.4/         control + resources（5.4 老仓 sourcebuild/variant + vendor 逐字节）
-releases/              两个现成 ipk
-build-all.sh           按口径出包脚本
-.github/workflows/     pack.yml（含声明锚点防删自检）
+默认就开着：每月 **1 日、16 日 04:17** 自动检查一次。改周期用 UCI：
+
+```sh
+uci set ztjm.autoupdate.interval='halfmonth'   # halfmonth / monthly / weekly / off
+uci set ztjm.autoupdate.enabled='1'            # 0 = 关掉自动，手动按钮仍可用
+uci commit ztjm
+/etc/init.d/ztjm-autoupdate restart
 ```
 
-## 如实边界
+### 为什么不用重启
 
-- 主题包不写 UCI、不改 `*.ut` / `*.htm` 模板、不装常驻/定时器；仍复用设备既有 tick。
-- 开机链、出厂 `wireless`、内核 / DTS / BDF / ART、无线驱动、NSS、AP 模式归一
-  仍归各自固件仓库；**本仓库不掺这些**。
-- 极老浏览器不支持 woff2 / `:has` 时只退化成空白图标位 / 原生登录。
-- 真机观感以装包后实测为准；**MR3000D-CI 仍无实机测试**。
+主题本体是纯静态 CSS（`cascade.css`）+ 一个一次性 uci-defaults 脚本，没有常驻服务、没有内核模块。更新脚本做的事：
+
+1. 查 GitHub 最新 Release，按 `apk` / `opkg` 挑对应格式附件；
+2. 版本比对，已是最新就直接退出，不重复下载；
+3. `apk add --allow-untrusted --force-reinstall` 或 `opkg install --force-reinstall` 覆盖静态资源；
+4. 只清 `/tmp/luci-modulecache/*`、`/tmp/luci-indexcache*`，必要时 `luci-reload`，**不 reboot、不重启网络服务**；
+5. 提示浏览器 Ctrl+F5 强制刷新一次（手机换个标签重开），因为旧 CSS 可能在浏览器缓存里。
+
+> 唯一需要「刷」的动作是浏览器强刷，设备本身完全不用重启。
+
+## 三、你怎么发新版，闭环才转起来
+
+```
+改主题源码 / 改根 VERSION → 推 main
+   ↓ release.yml 自动同步 Makefile 版本号 + 打 tag + 出 ipk/apk 挂 Release
+   ↓ sync.yml 每 6 小时巡检兜底（漏 tag 就补）
+   ↓ 已装设备点「检查主题更新」或等半月巡检
+   ↓ 拉到新附件，就地替换主题界面
+   ↓ 下次编译固件 feeds update 也自动带上新版
+```
+
+改版本号只需动根目录 `VERSION`，不用手改 Makefile、不用手动打包。
+
+## 四、包里有什么
+
+```
+package/
+├── luci-theme-ap-wds-ztjm/       # 主题本体（DEFAULT:=y，纯静态）
+│   ├── Makefile
+│   └── files/
+│       ├── www/luci-static/ztjm/cascade.css
+│       └── root/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+└── ztjm-autoupdate/              # 点一下 / 半月自动 / 免重启
+    ├── Makefile
+    └── files/
+        ├── usr/bin/ztjm-autoupdate
+        ├── root/etc/init.d/ztjm-autoupdate
+        └── root/etc/uci-defaults/30_ztjm-autoupdate   # 注册 LuCI 按钮
+scripts/build-packages.sh          # 本地出包（不用 SDK）
+.github/workflows/release.yml      # 双格式发版
+.github/workflows/sync.yml         # 版本一致性巡检
+```
+
+UCI 可覆盖仓库地址：`uci set ztjm.autoupdate.repo='你的账号/你的仓库'`。
+
+## 五、两个注意点
+
+- Release 包**未签名**，apk 侧安装要 `--allow-untrusted`（脚本已带）。要正式签名就把私钥放 CI Secrets 并在 `mkpkg` 加 `--sign-key`。
+- 用 `apk add <文件路径>` 装过之后，包名会被钉进 `/etc/apk/world`，`apk upgrade` 会静默失效；执行一次 `apk add luci-theme-ap-wds-ztjm`（不带路径）解除。自动更新脚本用 `--force-reinstall` 走文件路径，不受影响。
+
+## 六、不编译，直接装现成包（已出好 4 个）
+
+按格式选一对，先主题后更新器：
+
+```sh
+# 24.10 / opkg
+opkg install /tmp/luci-theme-ap-wds-ztjm_1.0.0-1_all.ipk
+opkg install /tmp/ztjm-autoupdate_1.0.0-1_all.ipk
+
+# 25.12 / apk
+apk add --allow-untrusted /tmp/luci-theme-ap-wds-ztjm-1.0.0-r1.apk
+apk add --allow-untrusted /tmp/ztjm-autoupdate-1.0.0-r1.apk
+```
+
+装完就有主题界面 +「检查主题更新」按钮 + 每半月自动。想看到按钮，固件里还要有 `luci-app-commands`（官方包，编译 menuconfig 勾一下即可）。
+
+本地想自己出包：`./scripts/build-packages.sh all`（apk 分支需 apk-tools 3 的 `apk mkpkg`）。
 
 ---
 
-**来源：网络参考 · UBNT 界面 · 猫主题 1.3 · 仅供研究 · 不得用于商业活动 ·
-下载后请及时删除 · 无侵权意思表示**
+参考：OpenWrt Feeds https://openwrt.org/zh/docs/guide-developer/feeds ；LuCI 主题注册 https://openwrt.org/zh-cn/doc/howto/themes ；luci-app-commands UCI 写法 https://forum.openwrt.org/t/luci-app-commands-configuration-file/149644

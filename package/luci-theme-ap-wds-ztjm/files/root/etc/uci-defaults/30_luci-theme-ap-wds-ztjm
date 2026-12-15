@@ -1,0 +1,17 @@
+#!/bin/sh
+# 注册主题并设为默认界面（刷机后打开 LuCI 就是 ZTJM，不用手切）
+set -e
+
+[ -f /etc/config/luci ] || touch /etc/config/luci
+
+uci -q batch <<-EOF >/dev/null
+	delete luci.themes.ZTJM
+	set luci.themes.ZTJM=/luci-static/ztjm
+	set luci.main.mediaurlbase=/luci-static/ztjm
+	commit luci
+EOF
+
+# 让 25.12 的 LuCI 立刻重读主题列表（老版本无此命令，忽略即可）
+[ -x /usr/bin/luci-reload ] && /usr/bin/luci-reload >/dev/null 2>&1 || true
+
+exit 0

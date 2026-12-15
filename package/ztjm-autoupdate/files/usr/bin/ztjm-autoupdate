@@ -1,0 +1,99 @@
+#!/bin/sh
+# AP-WDS-ZTJM 主题自动更新器
+#
+# 场景：系统里已装老版本主题 -> 仓库修复优化、CI 出新包 -> 点一下「检查更新」
+#       即换成新界面；也可开启每半个月自动检查，全程不重启设备、不刷固件。
+#
+# 触发方式：
+#   /usr/bin/ztjm-autoupdate          # 正常检查（含版本比对）
+#   /usr/bin/ztjm-autoupdate --now    # 手动点按钮走这条，输出可读结果
+#   /usr/bin/ztjm-autoupdate --force  # 忽略版本比对，强制重装当前最新版
+#
+# UCI 可配置项（ztjm.autoupdate）：
+#   repo      默认 gggbin2026/AP-WDS-ZTJM
+#   enabled   1/0，是否允许定时自动更新（手动触发不受限制）
+#   interval  halfmonth(默认) / monthly / weekly / off
+set -u
+
+REPO="$(uci -q get ztjm.autoupdate.repo 2>/dev/null || echo gggbin2026/AP-WDS-ZTJM)"
+ENABLED="$(uci -q get ztjm.autoupdate.enabled 2>/dev/null || echo 1)"
+PKG="luci-theme-ap-wds-ztjm"
+TMP="/tmp/ztjm-autoupdate"
+LOG="/tmp/ztjm-autoupdate.log"
+MODE="${1:-}"
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG"; }
+say() { [ "$MODE" = "--now" ] && echo "$*"; log "$*"; }
+
+# 定时触发时才看开关；手动点按钮永远允许
+if [ "$MODE" != "--now" ] && [ "$MODE" != "--force" ] && [ "$ENABLED" != "1" ]; then
+	log "自动更新已关闭 (ztjm.autoupdate.enabled=0)，跳过"; exit 0
+fi
+
+# 1. 判断包管理器与包格式（不按内核版本猜）
+if command -v apk >/dev/null 2>&1; then
+	PM="apk"; EXT="apk"
+	LOCAL="$(apk info -e "$PKG" 2>/dev/null | sed -n "s/^${PKG}-\([^ ]*\).*/\1/p" | head -1)"
+elif command -v opkg >/dev/null 2>&1; then
+	PM="opkg"; EXT="ipk"
+	LOCAL="$(opkg list-installed "$PKG" 2>/dev/null | awk '{print $3}' | head -1)"
+else
+	say "未找到 apk / opkg，跳过"; exit 0
+fi
+
+# 2. 取最新 Release
+API="https://api.github.com/repos/${REPO}/releases/latest"
+if command -v curl >/dev/null 2>&1; then
+	JSON="$(curl -fsSL --connect-timeout 10 -m 30 "$API" 2>/dev/null)" || { say "拉取 Release 信息失败（检查网络）"; exit 1; }
+else
+	JSON="$(wget -qO- -T 30 "$API" 2>/dev/null)" || { say "拉取 Release 信息失败（检查网络）"; exit 1; }
+fi
+
+TAG="$(echo "$JSON" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+[ -n "$TAG" ] || { say "未解析到 tag_name"; exit 1; }
+REMOTE="${TAG#v}"
+
+# 3. 找与本系统格式匹配的附件
+ASSET="$(echo "$JSON" | tr ',' '\n' \
+	| sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*'"${EXT}"'\)".*/\1/p' \
+	| grep -v 'sha256\|SHA256\|sums' | head -1)"
+[ -n "$ASSET" ] || { say "该 Release 没有 .${EXT} 附件，跳过"; exit 0; }
+
+# 4. 版本比对（把 1.0.0-r1 / 1.0.0-1 统一成 1.0.0 再比）
+norm() { echo "$1" | sed -E 's/^v//; s/[-_]r?[0-9]+.*$//'; }
+LV="$(norm "${LOCAL:-0}")"
+RV="$(norm "$REMOTE")"
+[ -z "$LV" ] && LV=0
+NEWEST="$(printf '%s\n%s\n' "$LV" "$RV" | sort -V | tail -1)"
+
+if [ "$MODE" != "--force" ] && [ -n "${LOCAL:-}" ] && [ "$NEWEST" = "$LV" ]; then
+	say "已是最新 ${LOCAL}（${TAG}），无需更新"; exit 0
+fi
+say "发现新版本 ${TAG} / ${ASSET}（本地 ${LOCAL:-未安装}，${PM}）"
+
+# 5. 下载并安装
+mkdir -p "$TMP"
+URL="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
+if command -v curl >/dev/null 2>&1; then
+	curl -fsSL --connect-timeout 10 -m 300 -o "$TMP/$ASSET" "$URL" || { say "下载失败 $URL"; exit 1; }
+else
+	wget -q -T 300 -O "$TMP/$ASSET" "$URL" || { say "下载失败 $URL"; exit 1; }
+fi
+
+if [ "$PM" = "apk" ]; then
+	apk add --allow-untrusted --force-reinstall "$TMP/$ASSET" >> "$LOG" 2>&1
+else
+	opkg install --force-reinstall "$TMP/$ASSET" >> "$LOG" 2>&1
+fi
+RC=$?
+rm -f "$TMP/$ASSET"
+[ "$RC" != 0 ] && { say "安装失败 rc=${RC}，详见 $LOG"; exit "$RC"; }
+
+# 6. 免重启生效：只清 LuCI 运行时缓存，绝不 reboot / 不重启网络服务
+rm -rf /tmp/luci-modulecache/* /tmp/luci-indexcache* 2>/dev/null || true
+[ -x /usr/bin/luci-reload ] && /usr/bin/luci-reload >/dev/null 2>&1 || true
+
+say "更新完成：${TAG} → ${ASSET}"
+say "无需重启设备；浏览器按 Ctrl+F5（手机换个标签重开）强制刷新一次即可看到新界面"
+say "日志：$LOG"
+exit 0
