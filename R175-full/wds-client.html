@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-nw-skin="__SKIN__" data-nw-mode="S">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WDS S</title>
+<style>
+:root{
+--nw-bg:#f4f6f9; --nw-card:#ffffff; --nw-card2:#f8fafc; --nw-line:#e2e8f0; --nw-line2:#eef2f7;
+--nw-fg:#1f2937; --nw-fg2:#64748b; --nw-fg3:#94a3b8;
+--nw-blue:#2563eb; --nw-green:#16a34a; --nw-org:#ea580c; --nw-cyan:#0891b2; --nw-purple:#7c3aed; --nw-red:#dc2626;
+--nw-ok:#16a34a; --nw-warn:#ca8a04; --nw-bad:#dc2626;
+--nw-bar:#e9edf2; --nw-shadow:0 1px 2px rgba(16,24,40,.05);
+--nw-nav:232px; --nw-navfs:15.5px; --nw-topfs:17px;
+}
+html[data-nw-skin="dark"]{
+--nw-bg:#0e1116; --nw-card:#161b22; --nw-card2:#12171f; --nw-line:#232a35; --nw-line2:#1c222c;
+--nw-fg:#e6edf3; --nw-fg2:#8b949e; --nw-fg3:#6b7280;
+--nw-blue:#3b82f6; --nw-green:#3fb950; --nw-org:#f0a04b; --nw-cyan:#39c5cf; --nw-purple:#a371f7; --nw-red:#f85149;
+--nw-bar:#232a35; --nw-shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--nw-bg);color:var(--nw-fg);
+ font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+/* ===== 顶栏 ===== */
+.top{display:flex;align-items:center;gap:0;background:var(--nw-card);border-bottom:1px solid var(--nw-line);
+ padding:0 10px;height:50px;position:sticky;top:0;z-index:50;box-shadow:var(--nw-shadow)}
+.top .cell{padding:0 13px;height:50px;display:flex;flex-direction:column;justify-content:center;
+ border-right:1px solid var(--nw-line2);white-space:nowrap}
+.top .cell:first-child{border-left:0}
+.top .k{font-size:10.5px;color:var(--nw-fg3);line-height:1.25;letter-spacing:.2px}
+.top .v{font-size:var(--nw-topfs);line-height:1.3;color:var(--nw-fg);font-weight:500}
+.top .v b{font-weight:700}
+.top .v.sm{font-size:var(--nw-topfs)}
+.top .sp{flex:1;border-right:0}
+.g1{color:var(--nw-green)}.g2{color:var(--nw-org)}.g3{color:var(--nw-cyan)}.g4{color:var(--nw-red)}.g5{color:var(--nw-purple)}
+/* 右上控件 */
+.acts{display:flex;align-items:center;gap:7px;padding-left:10px;border-left:1px solid var(--nw-line2);height:32px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 11px;border-radius:14px;
+ font-size:12.5px;font-weight:600;border:1px solid transparent;cursor:pointer;background:var(--nw-card2);color:var(--nw-fg2)}
+.pill.on-m{background:var(--nw-green);color:#fff}
+.pill.on-s{background:var(--nw-org);color:#fff}
+.pill.ro{cursor:default;pointer-events:none}
+.btn{height:27px;padding:0 11px;border-radius:5px;font-size:12.5px;font-weight:600;cursor:pointer;
+ border:1px solid var(--nw-line);background:var(--nw-card2);color:var(--nw-fg)}
+.btn.pri{background:var(--nw-blue);border-color:var(--nw-blue);color:#fff}
+.icobtn{width:29px;height:27px;display:inline-flex;align-items:center;justify-content:center;
+ border-radius:5px;border:1px solid var(--nw-line);background:var(--nw-card2);cursor:pointer;font-size:13px}
+/* ===== 布局 ===== */
+.wrap{display:flex;min-height:calc(100vh - 50px)}
+.nav{width:var(--nw-nav);flex:0 0 var(--nw-nav);background:var(--nw-card);border-right:1px solid var(--nw-line);
+ padding:12px 0;display:flex;flex-direction:column}
+.brand{padding:6px 18px 12px;border-bottom:1px solid var(--nw-line2);margin-bottom:8px}
+.brand .t{font-size:17px;font-weight:700}
+.brand .s{font-size:11px;color:var(--nw-fg3);margin-top:3px}
+.nav a{display:flex;align-items:center;gap:11px;padding:11px 18px;font-size:var(--nw-navfs);
+ color:var(--nw-fg);text-decoration:none;border-left:3px solid transparent}
+.nav a .dot{width:20px;height:20px;border-radius:5px;flex:0 0 20px;display:inline-flex;
+ align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:700}
+.nav a:hover{background:var(--nw-card2)}
+.nav a.cur{background:var(--nw-card2);border-left-color:var(--nw-blue);font-weight:600}
+.nav a .ar{margin-left:auto;color:var(--nw-fg3);font-size:13px}
+.nav .foot{margin-top:auto;padding:10px 18px 0;border-top:1px solid var(--nw-line2);font-size:10.5px;color:var(--nw-fg3);line-height:1.6}
+.main{flex:1;min-width:0;padding:14px 16px 26px}
+/* ===== KPI ===== */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--nw-card);border:1px solid var(--nw-line);border-radius:7px;padding:11px 13px;box-shadow:var(--nw-shadow)}
+.kpi .k{font-size:11.5px;color:var(--nw-fg3)}
+.kpi .v{font-size:19px;font-weight:700;margin-top:3px;line-height:1.2}
+.kpi .s{font-size:11px;color:var(--nw-fg2);margin-top:2px}
+/* ===== 卡片 ===== */
+.card{background:var(--nw-card);border:1px solid var(--nw-line);border-radius:7px;box-shadow:var(--nw-shadow);margin-bottom:12px}
+.card>.hd{padding:9px 13px;border-bottom:1px solid var(--nw-line2);font-size:13px;font-weight:700;
+ display:flex;align-items:center;gap:8px}
+.card>.bd{padding:12px 13px}
+.cols{display:flex;gap:12px;align-items:flex-start}
+.col-l{flex:1 1 auto;min-width:0}
+.col-r{flex:0 0 620px;max-width:620px}
+@media(max-width:1500px){.col-r{flex:0 0 520px;max-width:520px}}
+@media(max-width:1280px){.cols{flex-direction:column}.col-r{flex:1 1 auto;max-width:none}}
+/* 键值行 */
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px}
+.kv .k{color:var(--nw-fg2);white-space:nowrap}
+.kv .v{font-weight:600;word-break:break-all}
+.sec{font-size:11.5px;color:var(--nw-fg3);letter-spacing:.5px;margin:2px 0 8px;font-weight:700}
+.hr{height:1px;background:var(--nw-line2);margin:11px 0}
+/* 天线条 */
+.sig{display:flex;align-items:center;gap:10px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:22px}
+.bars i{width:6px;background:var(--nw-bar);border-radius:1px;display:block}
+.bars i:nth-child(1){height:30%}.bars i:nth-child(2){height:48%}.bars i:nth-child(3){height:66%}
+.bars i:nth-child(4){height:83%}.bars i:nth-child(5){height:100%}
+.bars.l4 i:nth-child(5),.bars.l3 i:nth-child(4),.bars.l3 i:nth-child(5),
+.bars.l2 i:nth-child(3),.bars.l2 i:nth-child(4),.bars.l2 i:nth-child(5),
+.bars.l1 i:nth-child(2),.bars.l1 i:nth-child(3),.bars.l1 i:nth-child(4),.bars.l1 i:nth-child(5){background:var(--nw-bar)}
+.bars.l5 i{background:var(--nw-green)}
+.bars.l4 i{background:var(--nw-green)}
+.bars.l3 i:nth-child(-n+3){background:var(--nw-warn)}
+.bars.l2 i:nth-child(-n+2){background:var(--nw-org)}
+.bars.l1 i:nth-child(1){background:var(--nw-red)}
+.scale{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;font-size:0}
+.scale i{flex:1;display:block}
+/* Ping */
+.pingbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.pingbar input{height:27px;border:1px solid var(--nw-line);background:var(--nw-card2);color:var(--nw-fg);
+ border-radius:5px;padding:0 8px;font-size:12.5px;width:132px}
+.pstat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.pstat .b{background:var(--nw-card2);border:1px solid var(--nw-line2);border-radius:6px;padding:8px 10px;text-align:center}
+.pstat .k{font-size:10.5px;color:var(--nw-fg3)}
+.pstat .v{font-size:17px;font-weight:700;margin-top:2px}
+.scroll{overflow:auto;border:1px solid var(--nw-line2);border-radius:6px}
+.scroll .hd{position:sticky;top:0;background:var(--nw-card2);z-index:2}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{text-align:left;padding:7px 9px;font-weight:600;color:var(--nw-fg2);
+ border-bottom:1px solid var(--nw-line);white-space:nowrap;font-size:11.5px}
+table.t td{padding:6px 9px;border-bottom:1px solid var(--nw-line2);white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:600;
+ background:var(--nw-card2);border:1px solid var(--nw-line)}
+.tag.ok{color:var(--nw-ok);border-color:currentColor}
+.tag.bad{color:var(--nw-bad);border-color:currentColor}
+.tag.wn{color:var(--nw-warn);border-color:currentColor}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+/* AP 用户表列宽 */
+table.users td.c-name{width:22%;overflow:hidden;text-overflow:ellipsis;max-width:0}
+table.users td.c-mac{width:22%;text-align:left;padding-left:0}
+.more{display:block;width:100%;padding:7px;border:0;background:var(--nw-card2);color:var(--nw-blue);
+ font-size:12px;cursor:pointer;border-top:1px solid var(--nw-line2)}
+/* 开关 */
+.sw{display:inline-flex;border:1px solid var(--nw-line);border-radius:6px;overflow:hidden}
+.sw button{border:0;background:var(--nw-card2);color:var(--nw-fg2);padding:5px 13px;font-size:12.5px;cursor:pointer;font-weight:600}
+.sw button.on{background:var(--nw-blue);color:#fff}
+.note{font-size:11px;color:var(--nw-fg3);margin-top:7px;line-height:1.6}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;
+ background:var(--nw-card2);border:1px solid var(--nw-line);color:var(--nw-fg2)}
+.badge.g{color:var(--nw-ok);border-color:currentColor}
+.badge.o{color:var(--nw-org);border-color:currentColor}
+/* 登录页 */
+.login{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 50px);padding:20px}
+.lbox{width:860px;max-width:100%;background:var(--nw-card);border:1px solid var(--nw-line);
+ border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.18);overflow:hidden;display:flex}
+.l-l{flex:1;padding:26px 24px;border-right:1px solid var(--nw-line2)}
+.l-r{width:340px;flex:0 0 340px;padding:26px 22px;background:var(--nw-card2)}
+.lt{font-size:22px;font-weight:700;text-align:center}
+.ls{font-size:11.5px;color:var(--nw-fg3);text-align:center;margin:5px 0 14px}
+.ltag{text-align:center;font-size:11.5px;padding:5px;border-radius:5px;background:var(--nw-card2);
+ border:1px solid var(--nw-line);color:var(--nw-fg2);margin-bottom:14px}
+.fl{font-size:11.5px;color:var(--nw-fg2);margin:10px 0 4px}
+.in{width:100%;height:34px;border:1px solid var(--nw-line);border-radius:6px;background:var(--nw-card);
+ color:var(--nw-fg);padding:0 10px;font-size:13px}
+.bigbtn{width:100%;height:34px;border:0;border-radius:6px;background:var(--nw-blue);color:#fff;font-size:13.5px;font-weight:700;margin-top:14px;cursor:pointer}
+.rule{font-size:11.5px;color:var(--nw-fg);padding:6px 0 6px 16px;position:relative;line-height:1.5}
+.rule:before{content:"";position:absolute;left:2px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--nw-green)}
+.rule.no:before{background:var(--nw-red)}
+.entr{display:flex;gap:8px;margin-bottom:10px}
+.entr div{flex:1;border:1px solid var(--nw-line);border-radius:6px;padding:9px;text-align:center;font-size:11.5px}
+</style></head>
+<body>
+<div class="top">
+ <div class="cell"><div class="k">本机</div><div class="v"><b>RAX3000Q</b> / 172.10.10.242</div></div>
+ <div class="cell"><div class="k">本机 SSID</div><div class="v">nwrt-wds · 5 GHz</div></div>
+ <div class="cell"><div class="k">无线</div><div class="v">5745 MHz / ch149 · -24 dBm</div></div>
+ <div class="cell"><div class="k">流量</div><div class="v">↑2.4 MB/s / ↓36.6 MB/s</div></div>
+ <div class="cell"><div class="k">CPU</div><div class="v">4% · 负载 0.21</div></div>
+ <div class="cell"><div class="k">内存</div><div class="v">49% · 可用 412 MB</div></div>
+ <div class="cell"><div class="k">运行时长</div><div class="v">3 天 7 小时</div></div>
+ <div class="cell"><div class="k">当前时间</div><div class="v">21:04:37</div></div>
+ <div class="cell" style="border:0;padding:0 8px"><div class="k">信道利用率</div>
+   <div style="height:26px;background:var(--nw-bar);border-radius:3px;width:46%;min-width:60px"></div></div>
+ <div class="sp"></div>
+ <div class="acts"><button class="icobtn" title="深浅切换" onclick="var h=document.documentElement;h.dataset.nwSkin=h.dataset.nwSkin==='dark'?'light':'dark'">☀</button><button class="btn pri" onclick="location.href='/index-wds.html'">⤺ 返回默认界面</button></div>
+</div><div class="wrap"><div class="nav">
+ <div class="brand"><div class="t">WDS 网桥</div><div class="s">6.1.84 · NSS 12.2-156-LOW</div></div>
+ <a href="#"><span class="dot" style="background:var(--nw-blue)">▤</span>仪表盘<span class="ar">›</span></a>
+ <a href="#" class="cur"><span class="dot" style="background:var(--nw-green)">≋</span>无线状态<span class="ar">›</span></a>
+ <a href="#"><span class="dot" style="background:var(--nw-org)">⚙</span>系统<span class="ar">›</span></a>
+ <a href="#"><span class="dot" style="background:var(--nw-cyan)">⚲</span>服务<span class="ar">›</span></a>
+ <a href="#"><span class="dot" style="background:var(--nw-purple)">⌸</span>网络<span class="ar">›</span></a>
+ <a href="#"><span class="dot" style="background:var(--nw-red)">⏻</span>退出</a>
+ <div class="foot">皮肤 R150-UBNT54 · 图标段 R149-UBNT54-ICONS<br>字体 argon.woff2 · 导航 232px / 15.5px</div>
+</div><div class="main"><div class="kpis"><div class="kpi"><div class="k">桥接时长</div><div class="v">3天 7小时</div><div class="s">自 12-13 17:02</div></div><div class="kpi"><div class="k">5G 频段</div><div class="v">5 GHz</div><div class="s">信道 149</div></div><div class="kpi"><div class="k">频率 / 信道</div><div class="v">5745 MHz / 149</div><div class="s">160 MHz 带宽</div></div><div class="kpi"><div class="k">发射功率</div><div class="v">24 dBm</div><div class="s">iwinfo 真值</div></div><div class="kpi"><div class="k">连接模式</div><div class="v"><span class='g1'>WDS</span></div><div class="s">4addr 桥接</div></div><div class="kpi"><div class="k">对端链路</div><div class="v"><span class='g1'>● 已连接</span></div><div class="s">2402 Mbps</div></div></div><div class="cols"><div class="col-l"><div class="card"><div class="hd">本端（本机）</div><div class="bd"><div class="kv"><div class="k">SSID</div><div class="v">nwrt-wds · 5 GHz</div><div class="k">型号 / IP</div><div class="v">__M__ / 172.10.10.242</div><div class="k">MAC</div><div class="v mono">00:0a:eb:11:22:33</div><div class="k">角色</div><div class="v"><span class="badge g">WDS 客</span></div></div><div class="hr"></div><div class="sec">本端 → 对端信号</div><div class="sig"><div class="bars l5"><i></i><i></i><i></i><i></i><i></i></div><div><div class="mono" style="font-size:17px;font-weight:700">-66 dBm</div><div style="font-size:11px;color:var(--nw-fg2)"><span class="g1">5/5 优</span></div></div></div><div class="scale"><i style="background:#dc2626"></i><i style="background:#ea580c"></i><i style="background:#ca8a04"></i><i style="background:#4ade80"></i><i style="background:#16a34a"></i></div><div style="font-size:10px;color:var(--nw-fg3);margin-top:3px">≤-90 红 · -89~-84 橙 · -83~-78 黄 · -77~-70 浅绿 · ≥-69 绿</div></div></div><div class="card"><div class="hd">对端（远端）</div><div class="bd"><div class="kv"><div class="k">设备型号</div><div class="v">CMCC RAX3000Q · 对端</div><div class="k">MAC</div><div class="v mono">00:0a:eb:44:55:66</div><div class="k">IP 地址</div><div class="v mono">172.10.10.242</div><div class="k">角色 / 模式</div><div class="v"><span class="badge o">WDS 客 · 上联主 AP</span> · 4addr 桥接</div></div><div class="hr"></div><div class="sec">对端 → 本端信号</div><div class="sig"><div class="bars l4"><i></i><i></i><i></i><i></i><i></i></div><div><div class="mono" style="font-size:17px;font-weight:700">-72 dBm</div><div style="font-size:11px;color:var(--nw-fg2)"><span class="g1">4/5 良</span></div></div></div><div class="scale"><i style="background:#dc2626"></i><i style="background:#ea580c"></i><i style="background:#ca8a04"></i><i style="background:#4ade80"></i><i style="background:#16a34a"></i></div><div style="font-size:10px;color:var(--nw-fg3);margin-top:3px">≤-90 红 · -89~-84 橙 · -83~-78 黄 · -77~-70 浅绿 · ≥-69 绿</div></div></div><div class="card"><div class="hd">链路</div><div class="bd"><div class="kv"><div class="k">连接速率</div><div class="v">2402 Mbps / 5 GHz · 160 MHz</div><div class="k">实时速率</div><div class="v">↑ 2.4 MB/s · ↓ 36.6 MB/s</div><div class="k">频段 / 频率 / 信道</div><div class="v">5 GHz / 5745 MHz / ch149</div><div class="k">连接距离</div><div class="v">0.038 KM ≈ 38 m <span class="badge">估算</span></div><div class="k">桥接时长</div><div class="v">3 天 7 小时</div></div></div></div><div class="card"><div class="hd">链路几何与方位</div><div class="bd"><div class="kv"><div class="k">本端坐标</div><div class="v mono">39.0842°N 117.2085°E</div><div class="k">对端坐标</div><div class="v mono">39.0839°N 117.2079°E</div><div class="k">方位角</div><div class="v">247.5° 西南 <span class="badge">GPS/自动</span></div><div class="k">回程方位</div><div class="v">67.5° 东北</div><div class="k">两端海拔</div><div class="v">本端 6.2 m / 对端 9.8 m</div><div class="k">高差</div><div class="v">+3.6 m（对端更高）</div><div class="k">架设高度</div><div class="v">本端 3.0 m / 对端 3.5 m</div><div class="k">菲涅尔半径</div><div class="v">中点 5.7 m（5.8G · 38 m）</div></div></div></div></div><div class="col-r"><div class="card"><div class="hd">Ping 对端 <span class="badge">目标 172.10.10.242</span><span class="badge o">最近 10 条</span></div><div class="bd"><div class="pingbar"><input class="mono" value="172.10.10.242"><button class="btn pri">开始</button><button class="btn">停止</button><button class="btn">清空</button><select class="btn"><option>间隔 2s</option><option>间隔 1s</option><option>间隔 5s</option></select></div><div class="pstat"><div class="b"><div class="k">状态</div><div class="v g1">● 通</div></div><div class="b"><div class="k">平均延迟</div><div class="v">3.2 ms</div></div><div class="b"><div class="k">丢包率</div><div class="v">10%</div></div><div class="b"><div class="k">抖动</div><div class="v">0.8 ms</div></div></div><div class="scroll" style="max-height:290px"><table class="t"><thead class="hd"><tr><th>时间</th><th>目标 IP</th><th>序号</th><th>延迟</th><th>状态</th></tr></thead><tbody><tr><td class="mono">21:04:52</td><td class="mono">172.10.10.242</td><td>1</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>3.2</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:50</td><td class="mono">172.10.10.242</td><td>2</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>2.9</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:48</td><td class="mono">172.10.10.242</td><td>3</td><td class="mono"><span class="dot" style="background:var(--nw-warn)"></span>8.7</td><td><span class="tag wn">偏慢</span></td></tr><tr><td class="mono">21:04:46</td><td class="mono">172.10.10.242</td><td>4</td><td class="mono"><span class="dot" style="background:var(--nw-bad)"></span>162</td><td><span class="tag bad">高延迟</span></td></tr><tr><td class="mono">21:04:44</td><td class="mono">172.10.10.242</td><td>5</td><td class="mono"><span class="dot" style="background:var(--nw-bad)"></span>—</td><td><span class="tag bad">超时</span></td></tr><tr><td class="mono">21:04:42</td><td class="mono">172.10.10.242</td><td>6</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>3.4</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:40</td><td class="mono">172.10.10.242</td><td>7</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>3.1</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:38</td><td class="mono">172.10.10.242</td><td>8</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>4.0</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:36</td><td class="mono">172.10.10.242</td><td>9</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>3.3</td><td><span class="tag ok">正常</span></td></tr><tr><td class="mono">21:04:34</td><td class="mono">172.10.10.242</td><td>10</td><td class="mono"><span class="dot" style="background:var(--nw-ok)"></span>3.0</td><td><span class="tag ok">正常</span></td></tr></tbody></table></div><div class="note">延迟为 ICMP 往返，受无线重传影响会跳变，仅表示「通不通 + 大概多快」，不代表实际吞吐。走 LuCI 诊断通道 ping -4 -c 1 -W 1，参数写死不经 shell。</div></div></div></div></div></div></div></body></html>
