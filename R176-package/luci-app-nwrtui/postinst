@@ -1,3 +1,0 @@
-#!/bin/sh
-[ -n "$IPKG_INSTROOT" ] && exit 0   # 编译期不执行
-/usr/libexec/nwrtui-install.sh || true
