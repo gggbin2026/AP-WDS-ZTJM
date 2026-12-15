@@ -6,8 +6,10 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# 同一份 feed 源码，按目标分支的包格式分别出包：
-#   24.10 及更早 (opkg) -> .ipk   25.12 及更新 (apk) -> .apk
+# 稳定版口径固定为 v* tag。两条出包链各司其职：
+#   build  job  -> feed 包（luci-theme-ap-wds-ztjm / ztjm-autoupdate）的 ipk/apk
+#   kernel job  -> 真实三界面主题（nwrt-theme-ubnt-618/54），6.18 出 apk、5.4 出 ipk
+#                  这是设备端点「检查主题更新」实际要装的包。
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,11 +19,9 @@ jobs:
         format: [ipk, apk]
     steps:
       - uses: actions/checkout@v4
-
       - name: 准备 ar
         if: matrix.format == 'ipk'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq binutils
-
       - name: 准备 apk-tools 3
         if: matrix.format == 'apk'
         run: |
@@ -31,12 +31,10 @@ jobs:
           sudo tar xzf /tmp/alpine.tar.gz -C /tmp/alpine
           ALP="/tmp/alpine/lib/ld-musl-x86_64.so.1 --library-path /tmp/alpine/lib:/tmp/alpine/usr/lib /tmp/alpine/sbin/apk"
           $ALP --version
-
       - name: 出包 (${{ matrix.format }})
         run: |
           chmod +x scripts/build-packages.sh
           ALPINE_APK=/tmp/alpine/sbin/apk ./scripts/build-packages.sh "${{ matrix.format }}"
-
       - uses: actions/upload-artifact@v4
         with:
           name: AP-WDS-ZTJM-${{ matrix.format }}
@@ -45,7 +43,6 @@ jobs:
             dist/*.apk
             dist/sha256sums.txt
           if-no-files-found: error
-
       - name: 挂到 Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
@@ -55,11 +52,43 @@ jobs:
             dist/*.apk
             dist/sha256sums.txt
 
-  # 推 main 且 VERSION 变新时自动打 tag，触发上面的 Release 出包
+  # 🔴 新增：把仓库里真实的两套主题源码也编成安装包挂到同一个 v* Release，
+  #    否则自动更新器查 v* 的 latest 时找不到 nwrt-theme-ubnt-* 附件，闭环断掉。
+  kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 准备 ar + apk-tools 3
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq binutils
+          curl -fL -o /tmp/alpine.tar.gz \
+            https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-minirootfs-3.23.8-x86_64.tar.gz
+          sudo mkdir -p /tmp/alpine
+          sudo tar xzf /tmp/alpine.tar.gz -C /tmp/alpine
+      - name: 按内核出真实主题包
+        run: |
+          chmod +x scripts/build-kernel-pkgs.sh
+          ALPINE_APK=/tmp/alpine/sbin/apk ./scripts/build-kernel-pkgs.sh
+          ls -lh dist/nwrt-theme-ubnt-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nwrt-kernel-theme-packages
+          path: |
+            dist/nwrt-theme-ubnt-*
+            dist/kernel-sha256sums.txt
+          if-no-files-found: error
+      - name: 挂到 Release（与 feed 包同一 tag）
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/nwrt-theme-ubnt-*
+            dist/kernel-sha256sums.txt
+
   autotag:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, kernel]
     permissions:
       contents: write
     steps:
