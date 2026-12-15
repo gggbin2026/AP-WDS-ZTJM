@@ -89,7 +89,10 @@ else
 fi
 
 if [ "$PM" = "apk" ]; then
-	apk add --allow-untrusted --force-reinstall "$TMP/$ASSET" >> "$LOG" 2>&1
+	# --network=no：apk add 默认会先刷 /etc/apk/repositories.d 里的 packages.adb，
+	# 设备连不上 downloads.openwrt.org 时会逐源 wget 超时并刷屏（unexpected end of file）。
+	# 主题包是纯静态、无外部依赖，直接离线装即可。
+	apk add --allow-untrusted --network=no --force-reinstall "$TMP/$ASSET" >> "$LOG" 2>&1
 else
 	opkg install --force-reinstall "$TMP/$ASSET" >> "$LOG" 2>&1
 fi
