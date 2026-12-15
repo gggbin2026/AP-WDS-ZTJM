@@ -66,7 +66,7 @@ pack_54_ipk() {
   cp "$S/control/postinst" "$work/ctrl/postinst"
   cp "$S/control/prerm"   "$work/ctrl/prerm"
   chmod 755 "$work/ctrl/postinst" "$work/ctrl/prerm"
-  sed -i "s|^Version: .*|Version: ${VER}-r1|" "$work/ctrl/control"
+  sed -i "s|^Version: .*|Version: ${VER}-1|" "$work/ctrl/control"
   cp -R "$S/resources"/. "$work/data/usr/share/nwrt-theme-54/"
   printf '%s\n' "$VER" > "$work/data/usr/share/nwrt-theme-54/VERSION"
   ( cd "$work/data/usr/share/nwrt-theme-54" && \

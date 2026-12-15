@@ -6,6 +6,12 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write
+  actions: write   # 参考 5.4 老仓 r29.65a：删除旧 run 记录需要
+env:
+  KEEP_RUNS: 5    # 参考 5.4 老仓：Actions 列表只保留最近 5 次 run
+
 # 稳定版口径固定为 v* tag。两条出包链各司其职：
 #   build  job  -> feed 包（luci-theme-ap-wds-ztjm / ztjm-autoupdate）的 ipk/apk
 #   kernel job  -> 真实三界面主题（nwrt-theme-ubnt-618/54），6.18 出 apk、5.4 出 ipk
@@ -18,7 +24,37 @@ jobs:
       matrix:
         format: [ipk, apk]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # 参考 5.4 老仓 vs010-build.yml：每次编译自动只留最近 5 条 run 记录；
+      # 放在最先跑的 job 里，continue-on-error 全容错，只清本 workflow 的旧 run。
+      - name: Keep only latest 5 workflow runs
+        if: matrix.format == 'ipk'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ env.KEEP_RUNS }}
+        run: |
+          set -u
+          WF_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/runs.json || exit 0
+          python3 - <<'PY'
+          import json, os, subprocess
+          KEEP = int(os.environ.get('KEEP', '5'))
+          cur = int(os.environ['GITHUB_RUN_ID'])
+          d = json.load(open('/tmp/runs.json'))
+          rs = [r for r in d.get('workflow_runs', [])
+                if r.get('status') == 'completed' and r['id'] != cur]
+          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          keep_history = max(0, KEEP - 1)
+          drop = rs[keep_history:]
+          for r in drop:
+              print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+              subprocess.run(['gh', 'api', '--method', 'DELETE',
+                              'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
+          PY
       - name: 准备 ar
         if: matrix.format == 'ipk'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq binutils
@@ -57,7 +93,7 @@ jobs:
   kernel:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 准备 ar + apk-tools 3
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq binutils
@@ -92,7 +128,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - name: 按 VERSION 自动打 tag
         run: |

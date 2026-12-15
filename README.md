@@ -122,6 +122,16 @@ apk add --allow-untrusted /tmp/ztjm-autoupdate-1.0.0-r1.apk
 
 本地想自己出包：`./scripts/build-packages.sh all`（apk 分支需 apk-tools 3 的 `apk mkpkg`）。
 
+## 七、来源与声明（打包自检锚点，请勿删除）
+
+本主题包**来源：网络参考**，参考对象为 **UBNT 界面** 与 **猫主题 1.3**（MaoFan 猫点饭主题，`huladabang/luci-theme-maofan`）的公开介绍与实机截图信息项组织思路；5.4 口径静态资源逐字节取自 5.4 老仓 `gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010`。
+
+本仓库**仅供研究**与个人学习、自己编译固件使用，**不得用于商业活动**，**无侵权意思表示**；其他人**下载后请及时删除**。完整声明见 `DISCLAIMER.md`，致谢与「不借鉴」栏见 `CREDITS.md`，逐项对账见 `docs/猫主题1.3-实机截图信息项对账.md`。
+
+口径留痕：曾把「猫主题」误判为 KuCat 酷猫主题，属**历史误判**，已作废并更正为 MaoFan；另设**截图口径防误导**——截图来自另一台设备，其中的机型、网段、速率、温度、核数、运行时间与连接数上限只作示例，不是本仓真值；白底卡片、浅绿胶囊、橙青配色一律不借，本仓保持 UBNT 深蓝。
+
+致谢链接：UBNT 界面风格参考 https://www.ui.com/ ；猫主题 1.3 / MaoFan 猫点饭 https://github.com/huladabang/luci-theme-maofan ；5.4 老仓 https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010
+
 ---
 
 参考：OpenWrt Feeds https://openwrt.org/zh/docs/guide-developer/feeds ；LuCI 主题注册 https://openwrt.org/zh-cn/doc/howto/themes ；luci-app-commands UCI 写法 https://forum.openwrt.org/t/luci-app-commands-configuration-file/149644
