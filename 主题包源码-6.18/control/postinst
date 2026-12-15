@@ -1,0 +1,73 @@
+#!/bin/sh
+# nwrt-theme-ubnt · 主题包投射脚本（opkg 安装后自动跑）
+# 纯静态资源覆盖到 /www 同名路径（overlay 遮蔽 squashfs，不 whiteout、不碰 UCI/驱动/内核）
+# 🔴 固件身份 /etc/nwrt/profile 只读不写；按它选 AP 简版或 WDS 繁版界面，并烤死本方文案。
+#    NWRT_ROOT 仅用于打包时模拟实跑验证，正式安装时为空。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+ROOT=${NWRT_ROOT:-}
+# ── 内核/口径前置判定：装错包也不报错、不写任何文件 ──────────────────
+# NWRT_KERNEL 仅打包模拟用；正式安装取 uname -r。
+K=${NWRT_KERNEL:-$(uname -r 2>/dev/null || echo '')}
+case "$K" in 6.18*) ;; *)
+  echo "[nwrt-theme-ubnt-618] 跳过：本包是 6.18 内核口径，当前 '$K' 不匹配（请装 -54 包）"
+  echo "[nwrt-theme-ubnt-618] 未写入任何文件，设备保持原状"
+  exit 0 ;;
+esac
+if [ -z "$ROOT" ] && [ ! -r /etc/nwrt/profile ]; then
+  echo "[nwrt-theme-ubnt-618] 跳过：缺 /etc/nwrt/profile（不是本仓 6.18 定制固件）"
+  exit 0
+fi
+SRC=$ROOT/usr/share/nwrt-theme
+D=$ROOT/www/luci-static/ubnt
+R=$ROOT/rom/www/luci-static/ubnt
+
+P=$(cat "$ROOT/etc/nwrt/profile" 2>/dev/null || echo ap)
+case "$P" in
+  wds) IDX=index-wds.html; PT='WDS 网桥';  LB='WDS 网桥模式 · 专用固件';  LM='W' ;;
+  *)   IDX=index-ap.html;  PT='AP 接入点'; LB='AP 接入点模式 · 专用固件'; LM='A' ;;
+esac
+mkdir -p "$D/fonts" "$ROOT/www/cgi-bin" 2>/dev/null || true
+
+# ① 界面 / 主题皮 / 图标字体 / 前端 JS / 只读 CGI：与编译期产物逐字节一致
+cp -f "$SRC/$IDX" "$ROOT/www/index.html"
+cp -f "$SRC/ubnt-dark.css" "$D/ubnt-dark.css"
+cp -f "$SRC/fonts/argon.woff2" "$D/fonts/argon.woff2"
+for j in nwrt-port-status.js nwrt-traffic.js nwrt-24h.js nwrt-txpower.js; do
+  cp -f "$SRC/$j" "$D/$j"
+done
+for c in nwrt-state nwrt-scan; do
+  cp -f "$SRC/$c" "$ROOT/www/cgi-bin/$c"; chmod 755 "$ROOT/www/cgi-bin/$c" 2>/dev/null || true
+done
+
+# ② profile 烤死段：复刻 inject-rootfs.sh 的编译期逻辑（--nw-login-title/badge/menu-title/mark）
+#    独立 BEGIN/END 标记 → 重复安装 / --force-reinstall 不叠加、不残留旧值。
+CSS="$D/ubnt-dark.css"
+sed -i '/NWRTHEME-PROFILE-BEGIN/,/NWRTHEME-PROFILE-END/d' "$CSS" 2>/dev/null || true
+cat >> "$CSS" <<EOF
+/* NWRTHEME-PROFILE-BEGIN · 主题包按 profile 投射（勿手删；重跑会自动整段替换） */
+:root{--nw-login-title:"$PT";--nw-login-badge:"$LB";--nw-menu-title:"$PT";--nw-login-mark:"$LM"}
+body:not(.nw-ui):has(input[name="luci_password"])::before{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Crect width='42' height='42' rx='11' fill='%232f7bff'/%3E%3Ctext x='21' y='28' font-size='19' font-weight='700' text-anchor='middle' fill='%23eaf3ff'%3E$LM%3C/text%3E%3C/svg%3E") !important}
+/* NWRTHEME-PROFILE-END */
+EOF
+
+# ③ 其他 CSS 开机由 nwrt-entry-guard / nwrt-theme-fix 自愈；这里补一次"立刻生效"的同款追加
+#    与 entry-guard apply_dark 同口径：缺标记 → 从 /rom 干净源恢复 → 追加整份 ubnt-dark.css。
+for c in cascade.css main.css login.css mobile.css r96-dark.css; do
+  f="$D/$c"; [ -f "$f" ] || continue
+  grep -q 'R150-UBNT-SMOOTH' "$f" && continue
+  [ -f "$R/$c" ] && cp -f "$R/$c" "$f" 2>/dev/null || true
+  cat "$CSS" >> "$f" 2>/dev/null || true
+done
+[ -z "$ROOT" ] && [ -x /usr/sbin/nwrt-theme-fix ] && /usr/sbin/nwrt-theme-fix >/dev/null 2>&1 || true
+[ -z "$ROOT" ] && rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
+
+# ④ 升级固件时保留主题包资源仓与已投射文件（幂等追加，不重复、不改原有行）
+SU=$ROOT/etc/sysupgrade.conf
+for e in /usr/share/nwrt-theme/ /www/index.html /www/luci-static/ubnt/ /www/cgi-bin/nwrt-state /www/cgi-bin/nwrt-scan; do
+  grep -qxF "$e" "$SU" 2>/dev/null || echo "$e" >> "$SU" 2>/dev/null || true
+done
+
+echo "[nwrt-theme-ubnt-618] 安装完成：profile=$P 方块=$LM 界面=$IDX"
+echo "[nwrt-theme-ubnt-618] 浏览器 Ctrl+F5 即可看到新界面（无需重编、无需重启）"
+exit 0

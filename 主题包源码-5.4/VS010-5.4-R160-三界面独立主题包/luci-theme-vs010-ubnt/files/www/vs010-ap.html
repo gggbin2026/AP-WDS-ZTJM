@@ -1,0 +1,99 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AP 接入点 · VS010 UBNT 主题包 R160</title>
+<link rel="stylesheet" href="/luci-static/vs010-ubnt/css/vs010-theme.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"WenQuanYi Micro Hei",system-ui,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#152744,var(--vs010-bg) 70%);color:var(--vs010-tx);min-height:100vh}
+.app{display:flex;max-width:1180px;margin:0 auto;min-height:100vh}
+aside{width:224px;flex:0 0 224px;background:var(--vs010-nav);border-right:1px solid var(--vs010-line);padding:18px 12px}
+.brand{font-size:20px;font-weight:800;letter-spacing:.5px;padding:0 10px 5px}
+.brand em{color:var(--vs010-brand);font-style:normal}
+.sub{font-size:10px;color:var(--vs010-mut);letter-spacing:1px;padding:0 10px 18px}
+.nav a,.nav button{display:block;width:100%;text-align:left;padding:9px 10px;margin:2px 0;border:0;border-radius:8px;background:transparent;color:var(--vs010-mut);font-size:13px;text-decoration:none;cursor:pointer;font-family:inherit}
+.nav .on,.nav a:hover,.nav button:hover{background:var(--vs010-nav2);color:#fff}
+.nav .adv{color:var(--vs010-brand-soft);font-weight:700}
+.side-foot{font-size:10px;color:var(--vs010-mut);padding:14px 10px;line-height:1.7}
+main{flex:1;padding:22px 20px;min-width:0}
+h1{font-size:22px;margin-bottom:4px}
+.desc{font-size:12px;color:var(--vs010-mut);margin-bottom:14px}
+.pill{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.pill span{padding:6px 12px;border:1px solid var(--vs010-line);border-radius:999px;background:var(--vs010-card);font-size:12px}
+.pill .b{background:var(--vs010-brand);border-color:var(--vs010-brand);color:#fff;font-weight:700}
+.pill a{color:var(--vs010-brand-soft);text-decoration:none}
+.card{background:var(--vs010-card);border:1px solid var(--vs010-line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.cell{background:var(--vs010-soft);border:1px solid var(--vs010-line);border-radius:9px;padding:10px 12px}
+.k{font-size:11px;color:var(--vs010-mut)}
+.v{font-size:16px;font-weight:700;margin-top:4px;word-break:break-all}
+.v.blue{color:var(--vs010-brand-soft)}
+.v small{font-size:11px;color:var(--vs010-mut);font-weight:400}
+.note{font-size:11.5px;color:var(--vs010-mut);line-height:1.8;margin-top:10px}
+.port{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.pcard{flex:1;min-width:150px;background:var(--vs010-soft);border:1px solid var(--vs010-line);border-radius:9px;padding:10px}
+.pname{font-weight:700;font-size:13px}.pstate{font-size:11px;color:var(--vs010-ok)}
+.prate{display:inline-block;font-size:11px;color:var(--vs010-brand-soft);margin-top:4px}
+.prate.low{color:var(--vs010-bad)}
+.pbytes{font-size:10px;color:var(--vs010-mut);margin-top:4px}
+.foot{font-size:10.5px;color:var(--vs010-mut);padding:8px 0 18px}
+@media(max-width:720px){.app{flex-direction:column}aside{width:auto;flex:none;border-right:0;border-bottom:1px solid var(--vs010-line)}.nav{display:flex;flex-wrap:wrap}.nav a,.nav button{width:auto}}
+</style></head><body><div class="app">
+<aside><div class="brand">AP</div><div class="sub">UBNT DEEP BLUE · R160 主题包</div>
+<div class="nav">
+  <button class="on">📊 概览</button>
+  <a href="/vs010-setup.html">⚙ 常用设置</a>
+  <a class="adv" href="/cgi-bin/luci/">🔧 高级后台（同款 UBNT 皮）</a>
+  <a href="/index.html">↩ 返回运行界面</a>
+</div>
+<div class="side-foot">三套界面同一套色板<br>改色只需编译本主题包<br>不重编固件 · 不碰网络配置</div>
+</aside>
+<main>
+<h1>AP 接入点</h1><div class="desc">AP · 仿 UBNT 深色主题 · 运行状态（真值来自 /cgi-bin/vs010-nwrt-state）</div>
+<div class="pill"><span class="b">AP</span><span>概览</span><span><a href="/vs010-setup.html">常用设置</a></span><span>运行状态</span><span><a href="/cgi-bin/luci/">系统后台 ↗</a></span></div>
+<div class="card"><h2>系统状态</h2><div class="grid">
+<div class="cell"><div class="k">发射模式</div><div class="v blue" id="r1-mode">—</div></div>
+<div class="cell"><div class="k">SSID / 射频</div><div class="v" id="ssid">—</div></div>
+<div class="cell"><div class="k">5G 频宽 / 信道</div><div class="v" id="ht">—</div></div>
+<div class="cell"><div class="k">2.4G</div><div class="v" id="g24">—</div></div>
+<div class="cell"><div class="k">发射功率</div><div class="v" id="pwr">—</div></div>
+<div class="cell"><div class="k">LED / 常驻</div><div class="v" id="led">—</div></div>
+</div><div class="note">双频同款 UBNT 皮 · 上级 DHCP 取地址，无租约回落 172.10.10.241/22 · 本机不发 DHCP，电脑须手动设 172.10.10.x / 255.255.252.0</div></div>
+<div class="card"><h2>端口状态 <span style="font-size:11px;color:var(--vs010-mut)">真值面板</span></h2>
+<div class="port" id="ports"><div class="pcard">读取中…</div></div>
+<div class="note">已连接恒绿；低于 1G 标红；数据源 port_detail，绝不推测数值。</div></div>
+<div class="foot">VS010 · R160 三界面独立主题包 · 安装/升级本包即可换皮，无需重编固件</div>
+</main></div>
+<script>
+// 本页只取真值；发射模式由端点按 profile/role 给出，页面自身不猜、不嵌入另一档
+var EMIT = '接入点AP';
+function esc(s){return String(s==null?'—':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function set(id,v){var e=document.getElementById(id);if(e)e.textContent=(v==null||v==='')?'—':v}
+function parse(t){var o={},ls=t.split('\n');for(var i=0;i<ls.length;i++){var p=ls[i].indexOf('\t');if(p>0)o[ls[i].slice(0,p)]=ls[i].slice(p+1)}return o}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
+function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(2)+' MiB'}
+function ports(D){
+  var box=document.getElementById('ports'),h='';
+  if(!D.ports){box.innerHTML='<div class="pcard">端点未提供 port_detail</div>';return}
+  var arr=D.ports.split(';'),any=false;
+  for(var i=0;i<arr.length;i++){var kv=arr[i].split('=');if(kv.length<2)continue;
+    var pv=(kv[1]||'').split(':'),c=pv[0]==='1',sp=num(pv[1]||0),rate='',low=false;
+    if(c){any=true;if(sp>0){low=sp<1000;rate=(sp>=1000?'1 Gb/s':sp+' Mb/s')}else rate='速率未上报';}
+    h+='<div class="pcard"><div class="pname">'+esc(kv[0])+'</div><div class="pstate">'+(c?'● 已连接':'● 未连接')+'</div>'
+      +'<span class="prate'+(low?' low':'')+'">'+esc(rate||'—')+'</span>'
+      +'<div class="pbytes">▲ '+esc(human(D['rx_'+kv[0]]||0))+' / ▼ '+esc(human(D['tx_'+kv[0]]||0))+'</div></div>';
+  }
+  box.innerHTML=h||'<div class="pcard">暂无端口数据</div>';
+}
+fetch('/cgi-bin/vs010-nwrt-state?_='+Date.now()).then(function(r){return r.text()}).then(function(t){
+  var D=parse(t);
+  set('r1-mode', D.emit_mode || EMIT);
+  set('ssid', D.r1_ssid);
+  set('ht',(D.r1_ht||'—')+' · ch'+(D.r1_ch||'—'));
+  set('g24',(D.r0_ht||'—')+' · ch'+(D.r0_ch||'—'));
+  set('pwr',D.txpower?D.txpower+' dBm':'—');
+  set('led', D.led || '—');
+  ports(D);
+}).catch(function(){set('r1-mode',EMIT);document.getElementById('ports').innerHTML='<div class="pcard">端点暂不可用</div>'});
+</script>
+</body></html>

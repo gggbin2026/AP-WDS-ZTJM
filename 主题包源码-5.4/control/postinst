@@ -1,0 +1,60 @@
+#!/bin/sh
+# nwrt-theme-ubnt-54 · 5.4 / QSDK 口径主题包投射脚本（opkg 安装后自动跑）
+# 🔴 全部资源逐字节取自 5.4 老仓 OPNWRT5.4-WDS-AP-RAX3000Q-VS010 的
+#    sourcebuild/variant + files + vendor/argon-2.4.3，不夹带任何 6.18 口径。
+#    落点按老仓真实结构：/www/ap / /www/bridge / vs010-ubnt 主题 / Lua sysauth.htm。
+# 纯静态 cp（overlay 遮蔽 squashfs），不 whiteout、不写 UCI、不装常驻/定时器。
+# NWRT_ROOT / NWRT_KERNEL 仅打包时模拟实跑验证用，正式安装均为空。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+ROOT=${NWRT_ROOT:-}
+K=${NWRT_KERNEL:-$(uname -r 2>/dev/null || echo '')}
+case "$K" in 5.4*) ;; *)
+  echo "[nwrt-theme-ubnt-54] 跳过：本包是 5.4 内核口径，当前 '$K' 不匹配（请装 -618 包）"
+  echo "[nwrt-theme-ubnt-54] 未写入任何文件，设备保持原状"
+  exit 0 ;;
+esac
+if [ -z "$ROOT" ] && [ ! -d /www/luci-static/vs010-ubnt ]; then
+  echo "[nwrt-theme-ubnt-54] 跳过：缺 /www/luci-static/vs010-ubnt（不是 5.4 老仓定制固件）"
+  exit 0
+fi
+SRC=$ROOT/usr/share/nwrt-theme-54
+W=$ROOT/www
+T=$ROOT/usr/lib/lua/luci/view/themes/vs010-ubnt
+mkdir -p "$W/ap" "$W/bridge" "$W/luci-static/ubnt" "$W/luci-static/vs010-ubnt/css" \
+         "$W/luci-static/vs010-ubnt/fonts" "$W/luci-static/argon/fonts" \
+         "$ROOT/usr/lib/lua/luci/view" "$W/cgi-bin" 2>/dev/null || true
+
+# ① 三界面：默认运行界面（ubnt-index 单页三标签）/ AP 简 / WDS 繁 / 门户
+cp -f "$SRC/ubnt-index.html" "$W/index.html"
+cp -f "$SRC/ubnt-index.html" "$W/portal.html"
+cp -f "$SRC/portal.html"     "$W/portal-legacy.html"
+cp -f "$SRC/index-ap.html"   "$W/ap/index.html"
+cp -f "$SRC/index-wds.html"  "$W/bridge/index.html"
+# ② 登录页：老仓纯 HTML sysauth.htm（零 Lua 模板标签，避开 500）
+cp -f "$SRC/sysauth.htm" "$ROOT/usr/lib/lua/luci/view/sysauth.htm"
+# ③ 主题皮：vs010-ubnt/cascade.css（老仓单文件合并版）+ UBNT 深色追加段
+cp -f "$SRC/vs010-ubnt-cascade.css" "$W/luci-static/vs010-ubnt/css/cascade.css"
+cp -f "$SRC/ubnt-dark.css"          "$W/luci-static/ubnt/ubnt-dark.css"
+cp -f "$SRC/ubnt-skin.css"          "$W/luci-static/ubnt/ubnt-skin.css"
+CSS="$W/luci-static/vs010-ubnt/css/cascade.css"
+sed -i '/NWRT54-SKIN-BEGIN/,/NWRT54-SKIN-END/d' "$CSS" 2>/dev/null || true
+printf '\n/* NWRT54-SKIN-BEGIN · 主题包追加，重跑整段替换 */\n' >> "$CSS"
+cat "$SRC/ubnt-dark.css" >> "$CSS"
+printf '\n/* NWRT54-SKIN-END */\n' >> "$CSS"
+# ④ 5.4 系统图彩色图标字体（argon.woff2，两套主题路径都放）
+cp -f "$SRC/fonts/argon.woff2" "$W/luci-static/vs010-ubnt/fonts/argon.woff2"
+cp -f "$SRC/fonts/argon.woff2" "$W/luci-static/argon/fonts/argon.woff2"
+# ⑤ 只读状态 CGI
+cp -f "$SRC/vs010-nwrt-state" "$W/cgi-bin/vs010-nwrt-state"
+chmod 755 "$W/cgi-bin/vs010-nwrt-state" 2>/dev/null || true
+# ⑥ 缓存与升级保留（幂等）
+[ -z "$ROOT" ] && rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
+SU=$ROOT/etc/sysupgrade.conf
+for e in /usr/share/nwrt-theme-54/ /www/index.html /www/portal.html /www/ap/index.html \
+         /www/bridge/index.html /www/luci-static/vs010-ubnt/ /www/luci-static/ubnt/ \
+         /usr/lib/lua/luci/view/sysauth.htm /www/cgi-bin/vs010-nwrt-state; do
+  grep -qxF "$e" "$SU" 2>/dev/null || echo "$e" >> "$SU" 2>/dev/null || true
+done
+echo "[nwrt-theme-ubnt-54] 安装完成：5.4/QSDK 口径 · 三界面 + 登录页 + UBNT 深色皮 + 彩色图标"
+echo "[nwrt-theme-ubnt-54] 浏览器 Ctrl+F5 即可生效（无需重编、无需重启）"
+exit 0

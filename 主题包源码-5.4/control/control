@@ -1,0 +1,9 @@
+Package: nwrt-theme-ubnt-54
+Version: 1.0-r150
+Section: base
+Architecture: all
+Maintainer: gggbin2026
+Description: UBNT theme + AP/WDS UI for 5.4 QSDK builds (r29.65ci resources)
+ Static web resources only, taken verbatim from the 5.4 repository.
+ Installs into /usr/share/nwrt-theme-54 and projects onto /www at install time.
+ No kernel, driver, UCI or init.d changes. Wrong-kernel install is a safe no-op.

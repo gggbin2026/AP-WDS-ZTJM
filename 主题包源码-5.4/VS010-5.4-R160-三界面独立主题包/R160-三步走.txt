@@ -1,0 +1,14 @@
+VS010 R160 · 三界面独立主题包 · 三步走
+
+① 解压，得到 luci-theme-vs010-ubnt/（这是一个完整的 OpenWrt package 源码）
+② 只编包（不用跑固件 workflow、不用重编固件）：
+     sh luci-theme-vs010-ubnt/build.sh <你的OpenWrt SDK 或已 defconfig 的构建树>
+   产物：luci-theme-vs010-ubnt_R160-1_all.ipk（main/6.18 线为 .apk）
+③ 装到已刷好的系统：
+     opkg install --force-reinstall /tmp/luci-theme-vs010-ubnt_*.ipk
+   然后浏览器 Ctrl+F5 强刷。改界面只重复 ①②③，几分钟搞定。
+
+改哪里：luci-theme-vs010-ubnt/CHANGE-UI.md
+完整说明：luci-theme-vs010-ubnt/README.md
+离线自检：sh luci-theme-vs010-ubnt/tools/check-theme.py（python3）
+🔴 本包只换皮，不碰 /etc/vs010/profile、出厂无线、开机链与网络配置。

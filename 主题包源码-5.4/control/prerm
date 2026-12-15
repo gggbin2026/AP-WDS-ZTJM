@@ -1,0 +1,5 @@
+#!/bin/sh
+# nwrt-theme-ubnt-54 · 卸载前只清缓存，不删 /www 下任何文件（避免 whiteout 白屏）
+rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
+echo "[nwrt-theme-ubnt-54] 已卸载资源仓；/www 投射文件保留（想回退请用固件自带 /rom 恢复）"
+exit 0

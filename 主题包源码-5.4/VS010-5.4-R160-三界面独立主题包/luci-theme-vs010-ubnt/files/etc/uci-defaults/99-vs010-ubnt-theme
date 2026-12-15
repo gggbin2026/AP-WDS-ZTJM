@@ -1,0 +1,27 @@
+#!/bin/sh
+# R160 · 三界面独立主题包安装钩子
+# 🔴 只做三件事：切 LuCI 主题、清 LuCI 缓存、按 profile 选本模式 setup 模板。
+#    不写网络/无线/固件配置、不 reload 网络、不重启 wifi、
+#    不改 /etc/vs010/*（模式真源由固件负责）。
+set -u
+P=""
+[ -f /etc/vs010/profile ] && P=$(cat /etc/vs010/profile 2>/dev/null)
+[ -f /etc/vs010/variant ] && [ -z "$P" ] && P=$(cat /etc/vs010/variant 2>/dev/null)
+
+# ① 主题名口径统一到 /luci-static/vs010-ubnt
+if [ -x /sbin/uci ]; then
+  /sbin/uci -q set luci.main.mediaurlbase='/luci-static/vs010-ubnt'
+  /sbin/uci -q commit luci
+fi
+
+# ② 清 LuCI 菜单/索引缓存，避免旧主题残留
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* /tmp/luci-sessions/* 2>/dev/null || true
+
+# ③ 常用设置页：两套独立模板，安装期按 profile 落一份 setup.htm（不互相嵌入）
+D=/usr/lib/lua/luci/view/admin_vs010
+case "$P" in
+  ap)  [ -f "$D/setup.ap.htm" ]  && cp -f "$D/setup.ap.htm"  "$D/setup.htm" ;;
+  wds) [ -f "$D/setup.wds.htm" ] && cp -f "$D/setup.wds.htm" "$D/setup.htm" ;;
+  *)   echo "[vs010-theme] 未读到 profile，setup 双模板保留，不猜测模式" ;;
+esac
+exit 0

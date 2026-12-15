@@ -1,0 +1,79 @@
+name: Pack UBNT-style theme ipks (source-credit & disclaimer guard, no firmware build)
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: ipk 版本号
+        required: false
+        default: '1.0-r150'
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 声明与来源锚点自检（删了就判红，防止需求被整理掉）
+        run: |
+          set -e
+          for f in README.md DISCLAIMER.md CREDITS.md docs/参考对照与后续清单.md; do
+            [ -s "$f" ] || { echo "::error::缺 $f"; exit 1; }; done
+          for a in '来源：网络参考' 'UBNT 界面' '猫主题 1.3' '仅供研究' \
+                   '不得用于商业活动' '下载后请及时删除' '无侵权意思表示'; do
+            grep -q "$a" DISCLAIMER.md || { echo "::error::DISCLAIMER.md 缺声明锚点：$a"; exit 1; }
+            grep -q "$a" README.md    || { echo "::error::README.md 缺声明锚点：$a"; exit 1; }
+          done
+          grep -q 'huladabang/luci-theme-maofan' CREDITS.md || { echo "::error::CREDITS 缺猫主题 1.3 / MaoFan 出处"; exit 1; }
+          grep -q '5.4 老仓' CREDITS.md || { echo "::error::CREDITS 缺 5.4 源码出处"; exit 1; }
+          grep -q '不借鉴' CREDITS.md || { echo "::error::CREDITS 缺不借鉴栏"; exit 1; }
+          grep -q '历史误判' CREDITS.md && grep -q '截图口径防误导' CREDITS.md \
+            || { echo "::error::CREDITS 缺勘误留痕/截图口径防误导"; exit 1; }
+          grep -q '历史误判' DISCLAIMER.md && grep -q '截图口径防误导' DISCLAIMER.md \
+            || { echo "::error::DISCLAIMER 缺勘误留痕/截图口径防误导"; exit 1; }
+          [ -s docs/猫主题1.3-实机截图信息项对账.md ] || { echo "::error::缺猫主题 1.3 截图对账"; exit 1; }
+          grep -q '一屏看全' docs/猫主题1.3-实机截图信息项对账.md \
+            || { echo "::error::截图对账缺信息组织口径"; exit 1; }
+          grep -q 'UBNT' docs/参考对照与后续清单.md && grep -q '猫主题 1.3' docs/参考对照与后续清单.md \
+            || { echo "::error::参考对照清单缺两个点名来源"; exit 1; }
+          # 🔴 防误判回流：KuCat 只允许出现在"历史误判/已作废"勘误上下文
+          grep -q 'KuCat' CREDITS.md && grep -q '已作废' CREDITS.md \
+            || { echo "::error::缺 KuCat 误判勘误留痕"; exit 1; }
+          echo "[disclaimer-guard] 声明/来源/致谢/勘误/截图对账锚点齐"
+      - name: 静态自检（资源齐 + 语法 + 双口径判定）
+        run: |
+          set -e
+          for f in 主题包源码-6.18/resources/ubnt-dark.css 主题包源码-6.18/resources/fonts/argon.woff2 \
+                   主题包源码-6.18/resources/index-ap.html 主题包源码-6.18/resources/index-wds.html \
+                   主题包源码-6.18/resources/nwrt-state 主题包源码-6.18/control/postinst \
+                   主题包源码-5.4/resources/ubnt-index.html 主题包源码-5.4/resources/index-ap.html \
+                   主题包源码-5.4/resources/index-wds.html 主题包源码-5.4/resources/sysauth.htm \
+                   主题包源码-5.4/resources/fonts/argon.woff2 主题包源码-5.4/control/postinst; do
+            [ -s "$f" ] || { echo "::error::缺 $f"; exit 1; }; done
+          for f in build-all.sh 主题包源码-6.18/control/postinst 主题包源码-6.18/control/prerm \
+                   主题包源码-6.18/resources/revert.sh 主题包源码-5.4/control/postinst \
+                   主题包源码-5.4/control/prerm 主题包源码-5.4/resources/revert.sh; do sh -n "$f"; done
+          grep -q 'uname -r' 主题包源码-6.18/control/postinst
+          grep -q 'uname -r' 主题包源码-5.4/control/postinst
+          grep -q 'Package: nwrt-theme-ubnt-618' 主题包源码-6.18/control/control
+          grep -q 'Package: nwrt-theme-ubnt-54' 主题包源码-5.4/control/control
+          echo "[static-check] OK"
+      - name: 打包（几秒，不是编译固件）
+        run: sh build-all.sh "${{ github.event.inputs.version || '1.0-r150' }}"
+      - name: 上传 ipk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nwrt-theme-ubnt-dual-ipks
+          path: '*.ipk'
+      - name: 发 Release（默认分支 push 时）
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          V="${{ github.event.inputs.version || '1.0-r150' }}"
+          TAG="theme-$V-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" ./*.ipk \
+            --title "UBNT 风格主题包 $V（5.4 / 6.18 各一包）" \
+            --notes "来源：网络参考（UBNT 界面 / 猫主题 1.3 · MaoFan 猫点饭），仅供个人研究与自己编译固件使用，不得用于商业活动，无侵权意思表示；其他人下载后请及时删除。详见仓库 DISCLAIMER.md / CREDITS.md。装错内核包会友好跳过且不写任何 /www 文件。"

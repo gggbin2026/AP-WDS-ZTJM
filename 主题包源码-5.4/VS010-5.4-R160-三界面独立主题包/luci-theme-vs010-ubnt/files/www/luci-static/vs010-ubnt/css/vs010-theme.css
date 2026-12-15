@@ -1,0 +1,31 @@
+/* ==========================================================================
+   ★ R160 · 唯一改色入口（AP 界面 / WDS 界面 / 高级后台 三套同源）
+   改这里 → 重编主题包 → 安装到系统，三套界面一起变，不用重编固件。
+   用 html:root 提高特异性，压住 argon 原版 :root 变量（@import 在 cascade.css 首条）。
+   只动颜色 / 背景 / 边框 / 阴影 / 字体，不动布局（STANDARDS 第二十三节红线）。
+   ========================================================================== */
+html:root{
+  /* —— UBNT 深蓝色板（改颜色只改这一段） —— */
+  --vs010-nav:#0b1422;        /* 侧栏底 */
+  --vs010-nav2:#132238;       /* 侧栏二级 */
+  --vs010-bg:#0e1520;         /* 页面底 */
+  --vs010-card:#132033;       /* 卡片 */
+  --vs010-soft:#17273c;       /* 输入框 / 次级块 */
+  --vs010-line:#22334b;       /* 边框 */
+  --vs010-brand:#2f7bff;      /* 主色（UBNT 蓝） */
+  --vs010-brand-soft:#a9c9ff; /* 主色浅 */
+  --vs010-tx:#e8eef7;         /* 正文 */
+  --vs010-mut:#8fa3bd;        /* 次要文字 */
+  --vs010-ok:#3ddc97;         /* 正常绿 */
+  --vs010-warn:#ffc46b;       /* 警告橙 */
+  --vs010-bad:#ff7b7b;        /* 异常红 */
+  /* —— 映射到 argon（高级后台 cascade.css 用） —— */
+  --primary:var(--vs010-brand);
+  --dark-primary:var(--vs010-brand);
+  --blur-radius-dark:0px;
+  --blur-opacity-dark:0;
+}
+/* 三套界面共用的轻量皮（可用可不用，不写 display/position 到既有元素） */
+.vs010-skin{background:var(--vs010-bg);color:var(--vs010-tx)}
+.vs010-card{background:var(--vs010-card);border:1px solid var(--vs010-line);border-radius:10px}
+.vs010-btn{background:var(--vs010-brand);color:#fff;border:1px solid #4b8dff;border-radius:8px}
