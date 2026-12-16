@@ -1,0 +1,9 @@
+#!/bin/sh
+# 装完自动把默认主题切到 nwrt，并落一次硬件清单缓存
+chmod +x /usr/lib/nwrt/nwrt-hw.sh 2>/dev/null
+uci -q batch <<-EOC || true
+	set luci.main.mediaurlbase=/luci-static/nwrt
+	commit luci
+EOC
+rm -f /tmp/luci-indexcache /tmp/luci-modulecache/* 2>/dev/null
+exit 0

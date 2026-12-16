@@ -1,0 +1,1 @@
+{ "kernel":"6.18", "release":"R190", "template":"ucode", "static":["cascade.css","nwrt-page.js","nwrt-page.css","icons.svg"], "lua_residue":"forbidden" }
