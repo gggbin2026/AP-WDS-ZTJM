@@ -1,1 +1,1 @@
-{"kernel":"6.18","tpl":"ucode","ext":".ut","shared":["login.htm"],"note":"业务模板用 .ut; login.htm 为两内核共用, 不计入 Lua 残留断言"}
+{ "kernel":"6.18", "release":"R190", "template":"ucode", "static":["cascade.css","nwrt-page.css","nwrt-page.js","nwrt-hw.css","nwrt-hw.js","icons.svg"], "cascade_selfcontained":true, "no_bootstrap_import":true, "lua_residue":"forbidden", "login_shared":"login.htm" }

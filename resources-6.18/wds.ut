@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="/luci-static/ztjm/cascade.css">
 {# nwrt / ztjm - WDS 页面 (LuCI 6.18 / ucode) #}
 {%+ include("themes/ztjm/header.ut", { title: "WDS", mode: ztjm.mode }) %}
 

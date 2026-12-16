@@ -1,1 +1,1 @@
-{"kernel":"5.4","tpl":"lua","ext":".htm","shared":["login.htm"],"note":"业务模板用 .htm(Lua); 不得混入 6.18 的 .ut"}
+{ "kernel":"5.4", "release":"R190", "template":"lua", "static":["cascade.css","nwrt-page.css","nwrt-page.js","nwrt-hw.css","nwrt-hw.js","icons.svg"], "cascade_selfcontained":true, "no_bootstrap_import":true, "ucode_residue":"forbidden", "login_shared":"login.htm" }
