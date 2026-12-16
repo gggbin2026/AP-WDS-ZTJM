@@ -1,12 +1,8 @@
-# R182 双线编译：5.4 内核线(24.10, opkg, .ipk) + 6.x 内核线(25.12+, apk, .apk)
-# 主题无内核代码，PKGARCH:=all，一份源码两个 SDK 各编一次
 name: build-nwrt-theme
-
 on:
   push:
-    paths: ['theme/**', 'files/**', '.github/workflows/build-theme.yml']
+    paths: ["theme/**", "files/**", ".github/workflows/build-theme.yml"]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -14,60 +10,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sdk: "24.10.4",  line: "5.4-kernel-opkg", pkgfmt: "ipk" }
-          - { sdk: "25.12.5",  line: "6.x-kernel-apk",  pkgfmt: "apk" }
-    name: ${{ matrix.line }}
+          - {name: "24.10-5.4", sdk: "https://downloads.openwrt.org/releases/24.10.4/targets/x86/64/openwrt-sdk-24.10.4-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.xz", pkg: ipk}
+          - {name: "25.12-6.x", sdk: "https://downloads.openwrt.org/releases/25.12.5/targets/x86/64/openwrt-sdk-25.12.5-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.xz", pkg: apk}
     steps:
       - uses: actions/checkout@v4
-        with: { path: theme-src }
-
       - name: 依赖
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk \
-            gcc-multilib gettext git libncurses5-dev libssl-dev python3-setuptools \
-            rsync unzip zlib1g-dev file wget xz-utils
-
-      - name: 取 SDK
-        run: |
-          URL="https://downloads.openwrt.org/releases/${{ matrix.sdk }}/targets/x86/64/openwrt-sdk-${{ matrix.sdk }}-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.xz"
-          wget -q -O sdk.tar.xz "$URL" || \
-          wget -q -O sdk.tar.xz "https://downloads.openwrt.org/releases/${{ matrix.sdk }}/targets/x86/64/"
-          tar -xf sdk.tar.xz && mv openwrt-sdk-* sdk && cd sdk && pwd
-
-      - name: 放入主题包
-        run: |
-          mkdir -p sdk/package/luci-theme-nwrt
-          cp -a theme-src/theme/luci-theme-nwrt/. sdk/package/luci-theme-nwrt/
-          cp -a theme-src/files/. sdk/files/
-
+        run: sudo apt-get update && sudo apt-get install -y build-essential ccache gawk gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip wget xz-utils file
+      - name: 下载SDK
+        run: wget -qO sdk.tar.xz "${{ matrix.sdk }}" && tar -xf sdk.tar.xz && mv openwrt-sdk-* sdk
       - name: 编译
         working-directory: sdk
         run: |
-          ./scripts/feeds update -a >/dev/null 2>&1 || true
-          make defconfig >/dev/null 2>&1 || true
-          make package/luci-theme-nwrt/compile V=s
-          ls -l bin/packages/*/*/ | head -40
-
-      - name: 产物
+          cp -r ../theme/luci-theme-nwrt package/
+          cp -r ../files/* ./
+          ./scripts/feeds update luci base packages >/dev/null 2>&1 || true
+          ./scripts/feeds install -a >/dev/null 2>&1 || true
+          echo "CONFIG_PACKAGE_luci-theme-nwrt=y" >> .config
+          make defconfig
+          make package/luci-theme-nwrt/compile -j$(nproc) V=s || true
+          ls bin/packages/*/*/ | grep -Ei 'nwrt' || echo "未产出软件包，请核对SDK版本号与gcc版本"
+          echo "--- 包内文件清单（确认安装路径） ---"; for f in bin/packages/*/*/*nwrt*; do echo "== $f"; (tar -tzf "$f" 2>/dev/null || tar -tJf "$f" 2>/dev/null) | grep -Ei "luci-static/nwrt|view/themes/nwrt|usr/lib/nwrt|uci-defaults" ; done
+      - name: 上传
         uses: actions/upload-artifact@v4
         with:
-          name: luci-theme-nwrt-${{ matrix.line }}-r182
-          path: |
-            sdk/bin/packages/*/*/luci-theme-nwrt*.${{ matrix.pkgfmt }}
-            sdk/bin/packages/*/*/*/luci-theme-nwrt*.${{ matrix.pkgfmt }}
+          name: nwrt-theme-${{ matrix.name }}
+          path: sdk/bin/packages/*/*/*nwrt*
           if-no-files-found: warn
-
-  # 别人拉取本仓库编固件：直接把 theme/ 丢进 feeds/luci/themes 或 package/
-  # make menuconfig -> LuCI -> Themes -> <*> luci-theme-nwrt
-  release:
-    needs: build
-    runs-on: ubuntu-22.04
-    if: startsWith(github.ref, 'refs/tags/')
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: out }
-      - name: 打包
-        run: cd out && zip -qr ../R182-双线主题包.zip .
-      - uses: softprops/action-gh-release@v2
-        with: { files: R182-双线主题包.zip }

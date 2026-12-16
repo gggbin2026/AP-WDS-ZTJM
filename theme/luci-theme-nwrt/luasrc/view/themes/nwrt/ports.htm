@@ -1,0 +1,83 @@
+<%#
+	nwrt ports/radios — 按本机物理数量渲染，不写死 5 口 2 频
+	数据来源: /usr/lib/nwrt/nwrt-hw.sh (可 --cache)，兜底 UCI
+-%>
+<%
+	local json = require "luci.jsonc"
+	local sys  = require "luci.sys"
+	local util = require "luci.util"
+
+	local hw = { ports = {}, radios = {} }
+	local raw = sys.exec("/usr/lib/nwrt/nwrt-hw.sh 2>/dev/null")
+	if raw and #raw > 0 then
+		local ok, p = pcall(json.parse, raw)
+		if ok and type(p) == "table" then hw = p end
+	end
+	-- 兜底：脚本缺失时至少按 sysfs 数物理口
+	if not hw.ports or #hw.ports == 0 then
+		for f in util.glob("/sys/class/net/*/device") do
+			local n = f:match("/([^/]+)/device$")
+			if n and not n:match("^lo$") and not n:match("^br%-") and not n:match("^veth") and not n:match("^tap") then
+				hw.ports[#hw.ports+1] = { ifname=n, role=(n:match("^wan") and "WAN" or "LAN"),
+					speed_mbps=tonumber(sys.exec("cat /sys/class/net/"..n.."/speed 2>/dev/null")) or 0,
+					up=(sys.exec("cat /sys/class/net/"..n.."/operstate 2>/dev/null"):match("up") and true or false) }
+			end
+		end
+	end
+	local ports, radios = hw.ports or {}, hw.radios or {}
+	local np, nr = #ports, #radios
+
+	-- ≥1G 绿 · <1G 红 · 已连接恒绿
+	local function spd(m)
+		m = tonumber(m) or 0
+		if m >= 1000 then
+			return string.format("%.1f Gbps", m/1000), "ok"
+		elseif m > 0 then
+			return string.format("%d Mbps", m), "bad"
+		end
+		return "未连接", "off"
+	end
+-%>
+
+<%-- 射频区：几个射频出几张卡；无 2.4G 就整块不出现 --%>
+<div class="nw-card nw-radios" data-nradios="<%=nr%>">
+	<div class="nw-card-h">
+		<span class="nw-t">射频</span>
+		<span class="nw-sub"><%=nr%> 个射频<% if nr>0 then %>· <% local bs={}; for _,r in ipairs(radios) do bs[r.band]=true end
+			local ks={}; for k in pairs(bs) do ks[#ks+1]=k end; table.sort(ks);
+			out=#ks>0 and table.concat(ks," / ") or "-" end %></span>
+	</div>
+	<div class="nw-radio-grid nw-cols-<%=nr%>">
+		<% for _, r in ipairs(radios) do %>
+		<div class="nw-radio" data-band="<%=r.band%>">
+			<div class="nw-radio-t"><%=r.radio%> · <%=r.band%></div>
+			<div class="nw-radio-m">信道 <%=r.channel%> · <%=r.bw%></div>
+		</div>
+		<% end %>
+		<% if nr == 0 then %><div class="nw-empty">未检测到射频</div><% end %>
+	</div>
+</div>
+
+<%-- 网口区：几口出几张卡，列宽随数量自适应 --%>
+<div class="nw-card nw-ports" data-nports="<%=np%>">
+	<div class="nw-card-h">
+		<span class="nw-t">有线网口</span>
+		<span class="nw-sub">本机 <%=np%> 口 · ≥1G 绿 · &lt;1G 红 · 已连接恒绿</span>
+	</div>
+	<div class="nw-port-grid nw-cols-<%=np%>">
+		<% for _, p in ipairs(ports) do
+			local txt, cls = spd(p.speed_mbps)
+			local duplex = (p.duplex and p.duplex ~= "-") and p.duplex or ""
+		%>
+		<div class="nw-port <%=cls%> <%=p.up and "is-up" or "is-down"%>" data-if="<%=p.ifname%>">
+			<div class="nw-port-h">
+				<span class="nw-port-n"><%=p.role%> · <%=p.ifname%></span>
+				<span class="nw-dot <%=p.up and "g" or "o"%>"></span>
+			</div>
+			<div class="nw-port-s <%=cls%>"><%=txt%><% if duplex ~= "" then %> <em><%=duplex%></em><% end %></div>
+			<div class="nw-port-st"><%=p.up and "● 已连接" or "○ 未连接"%></div>
+		</div>
+		<% end %>
+		<% if np == 0 then %><div class="nw-empty">未检测到物理网口</div><% end %>
+	</div>
+</div>
