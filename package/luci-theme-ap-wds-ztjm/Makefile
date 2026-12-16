@@ -1,79 +1,91 @@
-# ============================================================
-#  luci-theme-ap-wds-ztjm  —  AP / WDS / 后台 三套同款 UBNT 深色主题
-#  特点：按“内核大版本”自动选择资源目录（5.4 / 6.18），一份 Makefile 通吃
-#        编译期把 主题包源码-5.4 或 主题包源码-6.18 的 resources 装进固件
-# ============================================================
+# ZTJM 主题 Makefile —— 一份通吃 5.4(ipk)/6.18(apk)，按 LINUX_VERSION 选资源
+# 覆盖到主题仓: package/luci-theme-ap-wds-ztjm/Makefile
+# 与固件仓 nwrt/scripts/ci/nwrt-sync-ztjm-theme.sh 配套：
+#   - 编译固件(浅克隆直取)路径：标识由 nwrt-sync-ztjm-theme.sh 写(/etc/ztjm-release)
+#   - 单独打包 ipk/apk 路径  ：标识由本 Makefile 的 Build/Compile 写进包内
 include $(TOPDIR)/rules.mk
 
-LUCI_TITLE:=AP-WDS-ZTJM Theme (UBNT dark, kernel-aware)
-LUCI_DEPENDS:=+luci-base
+LUCI_TITLE:=ZTJM AP/WDS Theme (UBNT dark, full-width)
+LUCI_DEPENDS:=
 LUCI_PKGARCH:=all
 PKG_NAME:=luci-theme-ap-wds-ztjm
 PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
-PKG_MAINTAINER:=gggbin2026
+PKG_LICENSE:=MIT
+
+# ---- 按内核大版本选资源目录（绝不可混用）----
+#  LINUX_VERSION 由 buildroot 传入(如 6.18.64 / 5.4.284)，取首段判大版本
+_KVER:=$(firstword $(subst ., ,$(LINUX_VERSION)))
+ifeq ($(_KVER),5)
+  ZTJM_FAM:=5.4
+  ZTJM_PKGFMT:=ipk
+else ifeq ($(_KVER),6)
+  ZTJM_FAM:=6.18
+  ZTJM_PKGFMT:=apk
+else
+  # 识别不了默认按 6.18，并告警（不静默用错）
+  ZTJM_FAM:=6.18
+  ZTJM_PKGFMT:=apk
+  $(warning [ztjm] 无法识别 LINUX_VERSION='$(LINUX_VERSION)'，默认按 6.18 选资源)
+endif
+
+# 资源目录候选：主题包源码-<fam>/resources → 主题包源码-<fam> → resources
+ZTJM_RES_DIR:=$(if $(wildcard $(CURDIR)/../../主题包源码-$(ZTJM_FAM)/resources),$(CURDIR)/../../主题包源码-$(ZTJM_FAM)/resources,$(if $(wildcard $(CURDIR)/../../主题包源码-$(ZTJM_FAM)),$(CURDIR)/../../主题包源码-$(ZTJM_FAM),$(CURDIR)/../../resources))
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
-# ------------------------------------------------------------
-#  内核大版本判定：从 buildroot 传入的 $(LINUX_VERSION)（如 5.4.234 / 6.18.0）
-#  取第一段大版本号，决定用哪套资源目录
-# ------------------------------------------------------------
-ZTJM_KVER:=$(firstword $(subst ., ,$(LINUX_VERSION)))
-
-ifeq ($(ZTJM_KVER),6)
-  ZTJM_RES_DIR:=主题包源码-6.18/resources
-  ZTJM_KVER_NAME:=6.18
-else ifeq ($(ZTJM_KVER),5)
-  ZTJM_RES_DIR:=主题包源码-5.4/resources
-  ZTJM_KVER_NAME:=5.4
-else
-  # 识别不了时默认走 6.18，并打出告警，避免静默用错
-  ZTJM_RES_DIR:=主题包源码-6.18/resources
-  ZTJM_KVER_NAME:=6.18-unknown
-  $(warning [ztjm-theme] 未能从 LINUX_VERSION='$(LINUX_VERSION)' 判定内核，默认使用 6.18 资源)
-endif
-
-# 主题在固件里的落地路径
-ZTJM_WWW:=/www/luci-static/ztjm
-
-# 资源根目录：优先用“内核专属”目录，缺失则回退到仓库根 resources/
-ZTJM_SRC_KERNEL:=$(CURDIR)/../../$(ZTJM_RES_DIR)
-ZTJM_SRC_FALLBACK:=$(CURDIR)/../../resources
-
-define Package/luci-theme-ap-wds-ztjm/description
-  AP / WDS / 后台 三套同款 UBNT 深色主题。
-  按内核大版本自动选用 主题包源码-5.4 或 主题包源码-6.18 的静态资源，
-  纯静态 CSS + 一次性 uci-defaults，无常驻服务、无内核模块。
-  当前选定内核: $(ZTJM_KVER_NAME)   资源: $(ZTJM_RES_DIR)
-endef
-
-# ------------------------------------------------------------
-#  安装：把选定内核的 resources 拷进 /www/luci-static/ztjm
-# ------------------------------------------------------------
+# ---------- 编译期：把选定资源拷进暂存 + 写内核/大小标识 ----------
 define Build/Compile
-	rm -rf $(CURDIR)/.ztjm-build
-	mkdir -p $(CURDIR)/.ztjm-build
-	if [ -d "$(ZTJM_SRC_KERNEL)" ]; then \
-		cp -a "$(ZTJM_SRC_KERNEL)/." "$(CURDIR)/.ztjm-build/"; \
-	elif [ -d "$(ZTJM_SRC_FALLBACK)" ]; then \
-		echo "[ztjm-theme] 警告: 未找到 $(ZTJM_RES_DIR)，回退到 resources/"; \
-		cp -a "$(ZTJM_SRC_FALLBACK)/." "$(CURDIR)/.ztjm-build/"; \
+	rm -rf $(PKG_BUILD_DIR)/ztjm
+	mkdir -p $(PKG_BUILD_DIR)/ztjm
+	cp -R $(ZTJM_RES_DIR)/. $(PKG_BUILD_DIR)/ztjm/ 2>/dev/null || true
+	# 剔除异内核模板：6.18 用 .ut，5.4 用 .htm（login.htm 两代通用保留）
+	@if [ "$(ZTJM_FAM)" = "6.18" ]; then \
+		find $(PKG_BUILD_DIR)/ztjm -type f -name '*.htm' ! -name 'login.htm' -delete 2>/dev/null || true; \
 	else \
-		echo "[ztjm-theme] 错误: 既无 $(ZTJM_RES_DIR) 也无 resources/"; \
-		exit 1; \
+		find $(PKG_BUILD_DIR)/ztjm -type f -name '*.ut' -delete 2>/dev/null || true; \
 	fi
-	# 去掉可能的编辑器/系统垃圾，保持固件干净
-	find "$(CURDIR)/.ztjm-build" -type f \( -name '.DS_Store' -o -name 'Thumbs.db' -o -name '*.swp' \) -delete
+	# 统计大小（KB/Bytes/文件数）
+	$(eval ZTJM_SZ_KB:=$(shell du -sk $(PKG_BUILD_DIR)/ztjm 2>/dev/null | awk '{print $$1}'))
+	$(eval ZTJM_SZ_B:=$(shell du -sb $(PKG_BUILD_DIR)/ztjm 2>/dev/null | awk '{print $$1}'))
+	$(eval ZTJM_NFILE:=$(shell find $(PKG_BUILD_DIR)/ztjm -type f 2>/dev/null | wc -l))
+	# 主题级标识（进包内 /www/luci-static/ztjm/.ztjm-kernel）
+	@echo "kernel=$(ZTJM_FAM)"         >  $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "kernel_full=$(LINUX_VERSION)" >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "pkg_fmt=$(ZTJM_PKGFMT)"     >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "theme_ver=$(PKG_VERSION)-$(PKG_RELEASE)" >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "res_dir=$(ZTJM_RES_DIR)"    >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "pkg_size_kb=$(ZTJM_SZ_KB)"  >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "pkg_size_bytes=$(ZTJM_SZ_B)">> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "res_size_kb=$(ZTJM_SZ_KB)"  >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "file_count=$(ZTJM_NFILE)"   >> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	@echo "theme_size_kb=$(ZTJM_SZ_KB)">> $(PKG_BUILD_DIR)/ztjm/.ztjm-kernel
+	# 固件级标识（打包路径也会落到 /etc/ztjm-release）
+	@mkdir -p $(PKG_BUILD_DIR)/etc
+	@echo "# ZTJM 主题标识(打包路径生成)"        >  $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_KERNEL=$(ZTJM_FAM)"             >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_LINUX_FULL=$(LINUX_VERSION)"    >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_PKG_FMT=$(ZTJM_PKGFMT)"         >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_THEME_VER=$(PKG_VERSION)-$(PKG_RELEASE)" >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_THEME_RES=$(ZTJM_RES_DIR)"      >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_PKG_SIZE_KB=$(ZTJM_SZ_KB)"      >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_PKG_SIZE_BYTES=$(ZTJM_SZ_B)"    >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_RES_SIZE_KB=$(ZTJM_SZ_KB)"      >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_THEME_SIZE_KB=$(ZTJM_SZ_KB)"    >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_FILE_COUNT=$(ZTJM_NFILE)"       >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "ZTJM_THEME_SIZE=$(ZTJM_SZ_KB)K"      >> $(PKG_BUILD_DIR)/etc/ztjm-release
+	@echo "[ztjm] family=$(ZTJM_FAM) fmt=$(ZTJM_PKGFMT) size=$(ZTJM_SZ_KB)KB files=$(ZTJM_NFILE)"
 endef
 
+# ---------- install：落地到固件树 ----------
 define Package/luci-theme-ap-wds-ztjm/install
-	$(INSTALL_DIR) $(1)$(ZTJM_WWW)
-	$(CP) -a $(CURDIR)/.ztjm-build/. $(1)$(ZTJM_WWW)/
-	# 内核标识文件：刷机后 cat /www/luci-static/ztjm/.ztjm-kernel 即可区分 5.4 / 6.18
-	printf 'ZTJM_KERNEL=%s\nZTJM_KERNEL_RAW=%s\nZTJM_RES=%s\nZTJM_THEME_VER=%s-%s\n' \
-		"$(ZTJM_KVER_NAME)" "$(LINUX_VERSION)" "$(ZTJM_RES_DIR)" "$(PKG_VERSION)" "$(PKG_RELEASE)" \
-		> $(1)$(ZTJM_WWW)/.ztjm-kernel
+	$(INSTALL_DIR) $(1)/www/luci-static/ztjm
+	cp -R $(PKG_BUILD_DIR)/ztjm/. $(1)/www/luci-static/ztjm/
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_DATA) ./files/root/etc/uci-defaults/30_luci-theme-ap-wds-ztjm \
+		$(1)/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+	$(INSTALL_DIR) $(1)/etc
+	$(CP) $(PKG_BUILD_DIR)/etc/ztjm-release $(1)/etc/ztjm-release 2>/dev/null || true
 endef
 
 # 首次开机把媒体路径指到本主题（幂等，仅写一次）
