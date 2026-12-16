@@ -1,7 +1,0 @@
-#!/bin/sh
-# nwrt-theme-ubnt-618 · 卸载前：只清缓存，不删 /www 下任何文件
-# 🔴 刻意不 whiteout：/www 同名资源是固件 squashfs 自带的，删掉会白屏。
-#    想回到固件自带界面，安装后手动执行 /usr/share/nwrt-theme/revert.sh。
-rm -rf /tmp/luci-templatecache* /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
-echo "[nwrt-theme-ubnt-618] 已卸载资源仓；/www 下的投射文件保留（想回退请跑 revert.sh）"
-exit 0

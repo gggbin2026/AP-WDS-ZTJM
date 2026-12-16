@@ -23,7 +23,7 @@
 })();
 </script>
 
-<div class="ztjm-page">
+<div class="ztjm-page" data-ztjm-mode="wds" data-ztjm-title="WDS 网桥控制台">
 
   <!-- 顶部 KPI：桥接模式 / 两端 IP / 网桥两端距离 -->
   <div class="ztjm-kpi">

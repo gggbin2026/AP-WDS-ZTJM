@@ -1,61 +1,12 @@
+{# nwrt/ztjm - AP 页面 (LuCI 6.18 / ucode)  口径: 纯 AP, 不含任何 WDS 字样 #}
+{# 标记: AP-MODE-ONLY  页面标题固定 "AP 控制台", 不得出现 "WDS/AP" 或 "WDS-Z" #}
 <link rel="stylesheet" href="/luci-static/ztjm/cascade.css">
-{# nwrt / ztjm - AP 页面 (LuCI 6.18 / ucode) #}
-{%+ include("themes/ztjm/header.ut", { title: "AP", mode: "ap" }) %}
-
-<div class="ztjm-page">
-
+{%+ "header" %}
+<div class="ztjm-page" data-ztjm-mode="ap" data-ztjm-title="AP 控制台">
   <div class="ztjm-kpi">
     <div class="kpi"><span class="k">工作模式</span><b>AP 路由</b><i>{{ ztjm.mode_text }}</i></div>
-    <div class="kpi"><span class="k">本端 IP</span><b>{{ ztjm.local_ip }}</b></div>
-    <div class="kpi"><span class="k">射频</span><b>{{ ztjm.radio_n }}</b><i>{{ ztjm.radio_note }}</i></div>
     <div class="kpi"><span class="k">在线用户</span><b>{{ ztjm.client_n }}</b></div>
   </div>
-
-  <!-- 连接用户表：可滚动 + 信号色标 -->
-  <div class="ztjm-clients">
-    <h4>连接用户 <em>{{ ztjm.client_n }} 台</em></h4>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>主机名</th><th>MAC</th><th>频段</th><th>速率</th><th>信号</th><th>时长</th></tr></thead>
-        <tbody>
-          {% for c in ztjm.clients: %}
-          <tr>
-            <td>{{ c.host }}</td>
-            <td>{{ c.mac }}</td>
-            <td>{{ c.band }}</td>
-            <td>{{ c.rate }}</td>
-            <td><i class="dot {{ c.sig_class }}"></i>{{ c.signal }}</td>
-            <td>{{ c.uptime }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="note">信号色标：≥-50 优 · -50~-60 良 · -60~-70 中 · -70~-80 弱 · &lt;-80 差</p>
-  </div>
-
-  <!-- 射频：2.4G / 5GHz 都显示（有几个显示几个） -->
-  <div class="ztjm-hw">
-    <h4>射频 <em>{{ ztjm.radio_note }}</em></h4>
-    <div class="radios">
-      {% for r in ztjm.radios: %}
-      <div class="radio"><b>{{ r.ifname }}</b><span>{{ r.band }}</span><i>{{ r.channel }}</i>
-        <em>用户 {{ r.client_n }}</em></div>
-      {% endfor %}
-    </div>
-
-    <h4>网口 <em>按物理数量</em></h4>
-    <div class="ports cols-{{ ztjm.port_n }}">
-      {% for p in ztjm.ports: %}
-      <div class="port">
-        <b>{{ p.n }}</b>
-        <span class="sp {{ p.sp_class }}">{{ p.speed }}</span>
-        <i class="lk {{ p.link_class }}">{{ p.link }}</i>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-
+  {%+ "themes/ztjm/clients" %}
 </div>
-
-{%+ include("themes/ztjm/footer.ut") %}
+{%+ "footer" %}
