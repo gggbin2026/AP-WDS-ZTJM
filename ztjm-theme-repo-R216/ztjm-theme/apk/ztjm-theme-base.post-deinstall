@@ -1,0 +1,5 @@
+#!/bin/sh
+# 卸载：仅移除自身写入的 uci 默认与落地页；不动用户配置与 LuCI
+rm -f /etc/uci-defaults/99-ztjm-theme
+/etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+exit 0

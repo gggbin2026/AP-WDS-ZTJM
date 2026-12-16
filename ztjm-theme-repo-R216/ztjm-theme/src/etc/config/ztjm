@@ -1,0 +1,5 @@
+config theme 'main'
+	option mode 'ap'
+	option default_page 'ap'
+	option root_redirect '1'
+	option theme 'dark'

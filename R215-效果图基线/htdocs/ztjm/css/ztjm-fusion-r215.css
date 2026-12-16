@@ -1,0 +1,30 @@
+/* ztjm-fusion-r215.css — R214 效果图基线的实现契约 + R215 浅色主题补全
+   原则：只提供变量与组件样式，不改 DOM 结构；与 ztjm-fusion-r214.css 同目录引入。
+   性能：仅使用 transform/opacity 做过渡，避免 layout 抖动；无滤镜、无阴影动画。 */
+:root{
+  /* 暗色（= 效果图基线，冻结） */
+  --ztjm-bg:#0d1b26; --ztjm-panel:#12283a; --ztjm-line:#1d3a52;
+  --ztjm-text:#e6f1f8; --ztjm-sub:#8fa8bb; --ztjm-cyan:#2fd8c5;
+  --ztjm-ok:#39d98a; --ztjm-warn:#f5c451; --ztjm-bad:#ff6b6b;
+  --ztjm-radius-card:10px; --ztjm-radius-inner:8px; --ztjm-radius-pill:999px;
+  --ztjm-fs:13px; --ztjm-row:26px; --ztjm-side:240px; --ztjm-top:56px;
+  --ztjm-sig-w:120px; --ztjm-sig-h:6px;
+}
+html[data-ztjm-theme="light"]{
+  /* 浅色：仅换底色与字色，版式/字号/圆角/标识位置完全一致 */
+  --ztjm-bg:#f3f5f7; --ztjm-panel:#ffffff; --ztjm-line:#e2e8ee;
+  --ztjm-text:#1d2b36; --ztjm-sub:#6b7f91; --ztjm-cyan:#0f9e8f;
+  --ztjm-ok:#1f9e5a; --ztjm-warn:#c98a11; --ztjm-bad:#d9433f;
+}
+/* 信号条：全站唯一组件，.label 固定为“信号值” */
+.ztjm-sig{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.ztjm-sig .ztjm-sig-label{color:var(--ztjm-sub);font-size:var(--ztjm-fs)}
+.ztjm-sig .ztjm-sig-bar{width:var(--ztjm-sig-w);height:var(--ztjm-sig-h);border-radius:var(--ztjm-radius-pill);background:var(--ztjm-line);overflow:hidden}
+.ztjm-sig .ztjm-sig-fill{height:100%;border-radius:inherit;transform-origin:left center;transition:width .25s ease-out}
+.ztjm-sig[data-level="ok"]   .ztjm-sig-fill{background:var(--ztjm-ok)}    /* ≥ −55 dBm */
+.ztjm-sig[data-level="warn"] .ztjm-sig-fill{background:var(--ztjm-warn)}  /* −55 ~ −65 */
+.ztjm-sig[data-level="bad"]  .ztjm-sig-fill{background:var(--ztjm-bad)}   /* < −65 */
+/* 滚动区：10 条可视，超出滚动；不触发整页重排 */
+.ztjm-scroll{max-height:calc(var(--ztjm-row) * 10 + 34px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* 内核兼容：5.4 / 6.18 均为旧版浏览器内核，禁用其后特性 */
+.ztjm-scroll{scrollbar-width:thin}

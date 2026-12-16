@@ -1,0 +1,42 @@
+#!/usr/bin/lua
+-- 无线：5G/2.4G 射频卡。频段·信道·频率·带宽·信号值·发射功率
+local NA="—"
+print("Content-Type: application/json; charset=utf-8"); print("Cache-Control: no-store"); print("")
+local radios={}
+local iw=io.popen("iwinfo 2>/dev/null")
+local devs={}
+if iw then for l in iw:lines() do local d=l:match("^(wlan%d+)"); if d then devs[#devs+1]=d end end; iw:close() end
+-- 信道→频率（MHz），带宽由信道推导口径：20/40/80
+local function ch2freq(ch,band)
+  ch=tonumber(ch); if not ch then return NA end
+  if band=="5G" then
+    if ch<=144 then return 5000+5*ch end
+    return 5000+5*ch
+  end
+  if ch>=1 and ch<=13 then return 2407+5*ch end
+  return NA
+end
+local function bw(ch,band)
+  ch=tonumber(ch); if not ch then return NA end
+  if band=="5G" then
+    if ch>=36 and ch<=64 then return "80 MHz" end
+    if ch>=149 and ch<=165 then return "80 MHz" end
+    return "40 MHz"
+  end
+  return "20 MHz"
+end
+for _,d in ipairs(devs) do
+  local f=io.popen("iwinfo "..d.." info 2>/dev/null"); local s=f and f:read("*a") or nil; if f then f:close() end
+  local band=(s and s:match("5%.%d+ GHz") or s:match("5 GHz")) and "5G" or "2.4G"
+  local ch=s and s:match("Channel: (%d+)") or NA
+  local tx=s and s:match("Tx%-Power:%s*(%d+%.?%d*)") or NA
+  local sig=NA
+  local a=io.popen("iwinfo "..d.." assoc 2>/dev/null")
+  if a then local t=a:read("*a"); a:close()
+    local n=t and t:match("Signal:%s*(%-?%d+)") ; if n then sig=n.." dBm" end
+  end
+  radios[#radios+1]=string.format(
+    '{"ifname":"%s","band":"%s","channel":"%s","freq":"%s","bw":"%s","signal":"%s","txpwr":"%s"}',
+    d,band,ch,ch2freq(ch,band),bw(ch,band),sig,(tx~=NA and tx.." dBm" or NA))
+end
+print('{"radios":['..table.concat(radios,",")..']}')
