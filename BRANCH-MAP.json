@@ -1,9 +1,0 @@
-{
-  "scheme": "kernel->branch",
-  "branches": { "6.18": "6.18", "5.4": "5.4", "fallback": "main" },
-  "layout": {
-    "6.18": "resources-6.18/",
-    "5.4":  "resources-5.4/"
-  },
-  "note": "固件仓按内核取分支; 取不到分支时退回 main 的同名 resources-<kernel>/ 目录. 绝不用默认分支混装两套."
-}
