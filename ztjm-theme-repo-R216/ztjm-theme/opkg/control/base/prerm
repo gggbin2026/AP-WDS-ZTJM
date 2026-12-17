@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$IPKG_INSTROOT" ] && exit 0
+rm -f /etc/uci-defaults/99-ztjm-theme
+exit 0

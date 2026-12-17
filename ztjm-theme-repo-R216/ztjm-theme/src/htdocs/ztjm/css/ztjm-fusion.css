@@ -1,0 +1,220 @@
+/* =============================================================
+   ZTJM Fusion Theme — 视觉契约（效果图基线 R214 / 文案基线 R215）
+   适用：OpenWrt 5.4 / 6.18 内核（opkg 分支）与 25.x（APK 分支）
+   原则：纯 CSS 变量 + 原生 JS；无框架、无构建链、无滤镜、
+        无 backdrop-filter；过渡仅 transform/opacity，保证低配
+        路由也丝滑不卡顿。
+   冻结：画布 1920x1080 / 侧栏 240px / 顶栏 56px / 圆角 10·8·999
+        字号 13px / 行高 26px —— 改动须先立 R2xx 条款。
+   ============================================================= */
+
+:root {
+  /* —— 暗色（默认，效果图准绳） —— */
+  --ztjm-bg:        #0d1b26;
+  --ztjm-panel:     #132634;
+  --ztjm-panel-2:   #173042;
+  --ztjm-stroke:    #1f3d52;
+  --ztjm-text:      #e6f1f8;
+  --ztjm-text-dim:  #8fa8bb;
+  --ztjm-brand:     #2fd8c5;
+  --ztjm-brand-dim: #1f8f85;
+  --ztjm-warn:      #e8c14b;
+  --ztjm-bad:       #e35d5d;
+  --ztjm-good:      #3ecf6e;
+
+  /* —— 信号三档（全站唯一阈值，勿在页面里另写） —— */
+  --ztjm-sig-good:  #3ecf6e;   /* >= -55 dBm */
+  --ztjm-sig-mid:   #e8c14b;   /* -55 ~ -65 */
+  --ztjm-sig-bad:   #e35d5d;   /* <  -65     */
+
+  /* —— 几何（冻结） —— */
+  --ztjm-r-lg: 10px;
+  --ztjm-r-md: 8px;
+  --ztjm-r-pill: 999px;
+  --ztjm-side: 240px;
+  --ztjm-top: 56px;
+  --ztjm-fs: 13px;
+  --ztjm-lh: 26px;
+  --ztjm-gap: 12px;
+
+  /* —— 性能开关 —— */
+  --ztjm-ease: cubic-bezier(.4, 0, .2, 1);
+}
+
+/* 浅色：只映射颜色，布局/字号/圆角/图标/间距与暗色逐项一致 */
+html[data-ztjm-theme="light"] {
+  --ztjm-bg:        #f4f6f8;
+  --ztjm-panel:     #ffffff;
+  --ztjm-panel-2:   #eef2f6;
+  --ztjm-stroke:    #dce3ea;
+  --ztjm-text:      #1b2b38;
+  --ztjm-text-dim:  #5d7285;
+  --ztjm-brand:     #0f9d8f;
+  --ztjm-brand-dim: #6fc9bf;
+  --ztjm-sig-good:  #1f9e4d;
+  --ztjm-sig-mid:   #b8860b;
+  --ztjm-sig-bad:   #c63939;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0; padding: 0;
+  background: var(--ztjm-bg);
+  color: var(--ztjm-text);
+  font-family: "WenQuanYi Micro Hei", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  font-size: var(--ztjm-fs);
+  line-height: var(--ztjm-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* —— 骨架 —— */
+.ztjm-app { display: flex; min-height: 100vh; }
+
+.ztjm-side {
+  width: var(--ztjm-side); flex: 0 0 var(--ztjm-side);
+  background: var(--ztjm-panel); border-right: 1px solid var(--ztjm-stroke);
+  padding: 14px 10px;
+}
+.ztjm-main { flex: 1 1 auto; min-width: 0; }
+
+.ztjm-top {
+  height: var(--ztjm-top);
+  display: flex; align-items: center; gap: var(--ztjm-gap);
+  padding: 0 16px;
+  background: var(--ztjm-panel); border-bottom: 1px solid var(--ztjm-stroke);
+}
+.ztjm-body { padding: 14px 16px 24px; }
+
+/* —— 卡片：圆润、不溢出 —— */
+.ztjm-card {
+  background: var(--ztjm-panel);
+  border: 1px solid var(--ztjm-stroke);
+  border-radius: var(--ztjm-r-lg);
+  padding: 12px 14px;
+  margin-bottom: var(--ztjm-gap);
+  overflow: hidden;              /* 框内裁剪，绝不超标 */
+}
+.ztjm-card > h3 {
+  margin: 0 0 8px; font-size: var(--ztjm-fs); font-weight: 600;
+  color: var(--ztjm-text);
+}
+.ztjm-card .ztjm-sub { color: var(--ztjm-text-dim); font-size: 12px; }
+
+.ztjm-kpis { display: flex; flex-wrap: wrap; gap: var(--ztjm-gap); }
+.ztjm-kpi {
+  flex: 1 1 150px; min-width: 130px;
+  background: var(--ztjm-panel-2);
+  border: 1px solid var(--ztjm-stroke);
+  border-radius: var(--ztjm-r-md);
+  padding: 10px 12px;
+}
+.ztjm-kpi .k { color: var(--ztjm-text-dim); font-size: 12px; }
+.ztjm-kpi .v { font-size: 18px; font-weight: 600; letter-spacing: .2px; }
+
+/* —— 本端 / 对等 双卡：7 行等高，逐行对齐 —— */
+.ztjm-peer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ztjm-gap); }
+.ztjm-peer {
+  background: var(--ztjm-panel-2);
+  border: 1px solid var(--ztjm-stroke);
+  border-radius: var(--ztjm-r-md);
+  padding: 10px 12px;
+}
+.ztjm-peer .row {
+  height: var(--ztjm-lh); line-height: var(--ztjm-lh);
+  display: flex; align-items: center; gap: 8px;
+}
+.ztjm-peer .row .k { flex: 0 0 76px; color: var(--ztjm-text-dim); font-size: 12px; }
+.ztjm-peer .row .v {
+  flex: 1 1 auto; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* —— 信号值条：全站唯一组件，禁止页面自造 —— */
+.ztjm-sig { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ztjm-sig .ztjm-sig-label { flex: 0 0 auto; color: var(--ztjm-text-dim); font-size: 12px; }
+.ztjm-sig .ztjm-sig-val   { flex: 0 0 62px; font-variant-numeric: tabular-nums; }
+.ztjm-sig .ztjm-sig-track {
+  flex: 1 1 auto; min-width: 40px; height: 6px;
+  background: var(--ztjm-stroke); border-radius: var(--ztjm-r-pill); overflow: hidden;
+}
+.ztjm-sig .ztjm-sig-fill { display: block; height: 100%; border-radius: var(--ztjm-r-pill); }
+.ztjm-sig[data-level="good"] .ztjm-sig-fill { background: var(--ztjm-sig-good); }
+.ztjm-sig[data-level="mid"]  .ztjm-sig-fill { background: var(--ztjm-sig-mid); }
+.ztjm-sig[data-level="bad"]  .ztjm-sig-fill { background: var(--ztjm-sig-bad); }
+
+/* —— 表格：列序冻结；单元格只放数值，单位进表头 —— */
+.ztjm-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ztjm-table th, .ztjm-table td {
+  height: var(--ztjm-lh); padding: 0 8px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-bottom: 1px solid var(--ztjm-stroke);
+}
+.ztjm-table th { color: var(--ztjm-text-dim); font-weight: 500; font-size: 12px; }
+.ztjm-table td { font-variant-numeric: tabular-nums; }
+
+/* —— 滚动区：Ping 10 条 / 用户 10 条 —— */
+.ztjm-scroll {
+  max-height: calc(10 * var(--ztjm-lh) + 8px); /* 10 条可视，超出滚动 */
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ztjm-stroke) transparent;
+}
+.ztjm-scroll::-webkit-scrollbar { width: 8px; }
+.ztjm-scroll::-webkit-scrollbar-thumb { background: var(--ztjm-stroke); border-radius: var(--ztjm-r-pill); }
+.ztjm-scroll-note { color: var(--ztjm-text-dim); font-size: 12px; padding: 6px 2px 0; }
+
+/* —— 按钮 / 胶囊 / 徽标 —— */
+.ztjm-btn {
+  height: 26px; padding: 0 12px; line-height: 24px;
+  background: var(--ztjm-panel-2); color: var(--ztjm-text);
+  border: 1px solid var(--ztjm-stroke); border-radius: var(--ztjm-r-md);
+  cursor: pointer; font-size: 12px;
+  transition: background .15s var(--ztjm-ease), transform .1s var(--ztjm-ease);
+}
+.ztjm-btn:hover { background: var(--ztjm-stroke); }
+.ztjm-btn:active { transform: translateY(1px); }
+.ztjm-btn-primary { background: var(--ztjm-brand); border-color: var(--ztjm-brand); color: #04222 0; color: #042220; }
+.ztjm-btn-danger  { color: var(--ztjm-bad); }
+
+.ztjm-pill { display: inline-flex; border: 1px solid var(--ztjm-stroke); border-radius: var(--ztjm-r-pill); overflow: hidden; }
+.ztjm-pill button {
+  height: 24px; padding: 0 12px; line-height: 22px; border: 0; cursor: pointer;
+  background: transparent; color: var(--ztjm-text-dim); font-size: 12px;
+}
+.ztjm-pill button[aria-pressed="true"] { background: var(--ztjm-brand); color: #042220; }
+
+.ztjm-badge {
+  display: inline-block; padding: 0 8px; line-height: 18px;
+  background: var(--ztjm-panel-2); border: 1px solid var(--ztjm-stroke);
+  border-radius: var(--ztjm-r-pill); font-size: 11px; color: var(--ztjm-text-dim);
+}
+.ztjm-badge-ch { background: var(--ztjm-brand); color: #042220; border-color: var(--ztjm-brand); }
+
+/* —— 射频卡：5G / 2.4G —— */
+.ztjm-rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ztjm-gap); }
+.ztjm-rf {
+  background: var(--ztjm-panel-2); border: 1px solid var(--ztjm-stroke);
+  border-radius: var(--ztjm-r-md); padding: 10px 12px;
+}
+.ztjm-rf .ztjm-rf-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ztjm-rf .ztjm-rf-name { font-weight: 600; }
+
+/* —— 页脚 —— */
+.ztjm-foot {
+  color: var(--ztjm-text-dim); font-size: 11px;
+  padding: 10px 16px; border-top: 1px solid var(--ztjm-stroke);
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+
+/* —— 取不到值 —— */
+.ztjm-na { color: var(--ztjm-text-dim); }
+
+/* 低配降级：关掉所有过渡 */
+html.ztjm-lowfx * { transition: none !important; animation: none !important; }
+
+@media (max-width: 900px) {
+  .ztjm-peer-grid, .ztjm-rf-grid { grid-template-columns: 1fr; }
+}

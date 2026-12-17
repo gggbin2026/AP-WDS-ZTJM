@@ -1,0 +1,19 @@
+#!/usr/bin/lua
+-- 有线网口：按本机实际物理端口数量渲染（不固定 3/4 个）
+print("Content-Type: application/json; charset=utf-8"); print("Cache-Control: no-store"); print("")
+local NA="—"
+local ports={}
+local ls=io.popen("ls /sys/class/net 2>/dev/null")
+local names={}
+if ls then for l in ls:lines() do
+  local n=l:gsub("%s+$","")
+  if n:match("^eth%d+$") or n:match("^lan%d+$") or n:match("^wan$") then names[#names+1]=n end
+end; ls:close() end
+table.sort(names)
+for _,n in ipairs(names) do
+  local sp=io.popen("ethtool "..n.." 2>/dev/null"); local s=sp and sp:read("*a") or ""; if sp then sp:close() end
+  local up=s:match("Link detected: (%w+)") or "no"
+  local speed= s:match("Speed:%s*(%d+Mb/s)") or (up=="yes" and NA or "断开")
+  ports[#ports+1]='{"name":"'..n..'","link":"'..(up=="yes" and "up" or "down")..'","speed":"'..speed..'"}'
+end
+print('{"ports":['..table.concat(ports,",")..'],"count":'..#ports..'}')

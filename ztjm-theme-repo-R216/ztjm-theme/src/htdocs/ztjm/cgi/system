@@ -1,0 +1,75 @@
+#!/usr/bin/lua
+-- ZTJM 取数 CGI：系统信息
+-- 兼容 5.4 / 6.18 旧 LuCI 与 25.x；ubus 缺失时逐项回落 NA，绝不返回示例数。
+package.path = "/usr/lib/lua/?.lua;/usr/lib/lua/luci/?.lua;" .. package.path
+package.cpath = "/usr/lib/lua/?.so;" .. package.cpath
+
+local NA = "—"
+
+local function json_ok(t)
+  print("Content-Type: application/json; charset=utf-8")
+  print("Cache-Control: no-store")
+  print("")
+  local parts = {}
+  local function esc(s) return (tostring(s):gsub('"', '\\"'):gsub("[\r\n]", " ")) end
+  for k, v in pairs(t) do
+    parts[#parts + 1] = '"' .. k .. '":"' .. esc(v) .. '"'
+  end
+  print("{" .. table.concat(parts, ",") .. "}")
+end
+
+local function ubus_call(obj, method, args)
+  local ok, mod = pcall(require, "luci.jsonrpc")
+  if ok and mod then
+    local c, e = pcall(require, "luci.ubus")
+    if c and e and e.call then
+      local r = e.call(obj, method, args or {})
+      if r then return r end
+    end
+  end
+  -- 降级：直接调 ubus 命令行
+  local f = io.popen("ubus call " .. obj .. " " .. method .. " 2>/dev/null")
+  if not f then return nil end
+  local s = f:read("*a"); f:close()
+  if not s or s == "" then return nil end
+  local dj = require("luci.jsonc") or nil
+  if dj and dj.parse then return dj.parse(s) end
+  return nil
+end
+
+local r = {}
+r.hostname = NA
+r.board    = NA
+r.lanip    = NA
+r.uptime   = NA
+r.localtime= NA
+r.load     = NA
+r.cpu      = NA
+r.mem      = NA
+
+local sys = ubus_call("system", "board")
+if type(sys) == "table" then
+  r.hostname = sys.hostname or NA
+  r.board    = sys.model or sys.board_name or NA
+end
+local info = ubus_call("system", "info")
+if type(info) == "table" then
+  local up = tonumber(info.uptime)
+  if up then
+    local d = math.floor(up / 86400); local h = math.floor((up % 86400) / 3600)
+    local m = math.floor((up % 3600) / 60)
+    r.uptime = (d > 0 and (d .. "天") or "") .. h .. "小时" .. m .. "分"
+  end
+  if info.load then r.load = table.concat(info.load, " / ") end
+  if info.memory and info.memory.total then
+    local u = tonumber(info.memory.used or 0) / 1024
+    local t = tonumber(info.memory.total) / 1024
+    r.mem = string.format("%.1f / %.1f MB", u, t)
+  end
+end
+local f = io.popen("date '+%Y-%m-%d %H:%M:%S' 2>/dev/null")
+if f then local s = f:read("*l"); f:close(); if s then r.localtime = s end end
+f = io.popen("uci get network.lan.ipaddr 2>/dev/null")
+if f then local s = f:read("*l"); f:close(); if s and s ~= "" then r.lanip = s end end
+
+json_ok(r)

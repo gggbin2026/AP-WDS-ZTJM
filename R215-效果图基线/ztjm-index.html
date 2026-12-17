@@ -1,0 +1,8 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>ZTJM 无线网桥</title>
+<script>
+/* 根路径落地：默认进 AP 界面；?to=wds 进 WDS；?to=backend 进后台；?nojump=1 不跳 */
+(function(){var q=location.search,m=/[?&]to=(ap|wds|backend)(?:&|$)/.exec(q);
+var t=m?m[1]:'ap',u={ap:'/ztjm/ap',wds:'/ztjm/wds',backend:'/cgi-bin/luci/admin/ztjm/backend'}[t];
+if(/[?&]nojump=1/.test(q))return;location.replace(u);})();
+</script></head><body>正在进入界面…</body></html>
