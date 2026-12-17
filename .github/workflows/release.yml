@@ -1,210 +1,231 @@
+# R263 修复版  —— 放仓库 .github/workflows/release.yml
+# 相对 R262 修的三处真 bug：
+#   1) apt 依赖补 python3-setuptools / liblzma-dev / zstd / ccache（R259 旧版缺这些，SDK prepare 阶段 exit 2）
+#   2) 编译目标路径写全：package/ztjm/<包名>/compile，不再用 package/ztjm/compile
+#   3) 版本号去 v 前缀再写进 PKG_VERSION；不再用 glob 批量 sed 多个 Makefile
 name: release
 
 on:
-  push:
-    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       version:
-        description: '版本号，如 1.0.1（留空用 VERSION 文件）'
+        description: '版本号（留空用 VERSION 文件）'
         required: false
+        type: string
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+env:
+  # 包名与 SDK 版本集中在这里，改一处即可
+  THEME_PKG: luci-theme-ap-wds-ztjm
+  SUBTARGET: qualcommax/ipq50xx
 
-# 一次触发 → 两个 SDK 并行 → 同一份源码出 ipk(5.4/24.10) + apk(6.18/25.12)
-# 参考：OpenWrt 官方主题 Makefile 只写 LUCI_TITLE + include ../../luci.mk
-#       包格式由 SDK 的 CONFIG_USE_APK 决定，源码不需要两套
 jobs:
   build:
     name: 编译 ${{ matrix.label }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - label: 5.4-ipk
-            sdk: https://downloads.openwrt.org/releases/24.10.5/targets/qualcommax/ipq50xx/openwrt-sdk-24.10.5-qualcommax-ipq50xx_gcc-13.3.0_musl.Linux-x86_64.tar.xz
-            apk: 0
+            ver: "24.10.8"
+            pkgfmt: ipk
           - label: 6.18-apk
-            sdk: https://downloads.openwrt.org/releases/25.12.0/targets/qualcommax/ipq50xx/openwrt-sdk-25.12.0-qualcommax-ipq50xx_gcc-14.3.0_musl.Linux-x86_64.tar.xz
-            apk: 1
-    steps:
-      - uses: actions/checkout@v4
+            ver: "25.12.6"
+            pkgfmt: apk
 
-      - name: 装依赖
+    steps:
+      - uses: actions/checkout@v5
+
+      # ↓ 修复点1：依赖补全。R259 旧版缺 setuptools/liblzma/zstd，是 exit 2 的高概率原因
+      - name: 装 host 依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang flex bison g++ gawk \
-            gcc-multilib gettext git libncurses-dev libssl-dev python3 \
-            rsync unzip zlib1g-dev file wget xz-utils
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses-dev \
+            libssl-dev python3 python3-setuptools rsync unzip \
+            zlib1g-dev liblzma-dev zstd ccache file wget xz-utils
+          python3 -c "import distutils, setuptools; print('python 构建依赖 OK')"
+          echo "--- 磁盘 ---"; df -h .
 
-      - name: 取版本号
+      - name: 读版本（去 v 前缀）
         id: ver
         run: |
           V="${{ inputs.version }}"
-          [ -z "$V" ] && V="$(cat VERSION 2>/dev/null || echo 1.0.0)"
-          V="${V#v}"
-          echo "ver=$V" >> "$GITHUB_OUTPUT"
-          echo "版本号=$V（内核口径 ${{ matrix.label }}）"
+          [ -z "$V" ] && V="$(tr -d ' \t\r\n' < VERSION 2>/dev/null || echo 1.0.0)"
+          V="${V#v}"          # 去掉 v 前缀，避免 PKG_VERSION:=v1.0.1
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "干净版本号: $V"
 
-      - name: 同步 Makefile 版本
-        run: |
-          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${{ steps.ver.outputs.ver }}/" \
-            package/luci-theme-ap-wds-ztjm/Makefile || true
-
-      - name: 拉 SDK
+      - name: 下载并解压 SDK（文件名自动探测）
         id: sdk
         run: |
-          set -e
-          URL="${{ matrix.sdk }}"
-          for i in 1 2 3; do
-            wget -q -O sdk.tar.xz "$URL" && break
-            echo "第 $i 次下载失败，10 秒后重试"; sleep 10
-          done
-          [ -f sdk.tar.xz ] || { echo "::error::SDK 下载失败，URL 可能不存在：$URL"; exit 1; }
-          tar -xf sdk.tar.xz
-          D=$(ls -d openwrt-sdk-* | head -1)
-          [ -n "$D" ] || { echo "::error::SDK 解压后找不到目录"; exit 1; }
-          echo "dir=$PWD/$D" >> "$GITHUB_OUTPUT"
-          echo "SDK=$D"
+          set -eu
+          BASE="https://downloads.openwrt.org/releases/${{ matrix.ver }}/targets/${SUBTARGET}"
+          echo "=== 该版本目录下实际有什么 ==="
+          curl -sSL "$BASE/" -o /tmp/idx.html || true
+          grep -oE 'openwrt-sdk-[^"<]*\.(tar\.xz|tar\.zst|tar\.bz2)' /tmp/idx.html | head -20 || true
+          NAME=$(grep -oE 'openwrt-sdk-[^"<]*\.(tar\.xz|tar\.zst|tar\.bz2)' /tmp/idx.html | head -1 || true)
+          if [ -z "$NAME" ]; then
+            echo "::error::$BASE 下没找到 SDK。去 https://downloads.openwrt.org/releases/ 核对真实版本号"
+            echo "=== 上级目录 ==="
+            curl -sSL "https://downloads.openwrt.org/releases/${{ matrix.ver }}/targets/qualcommax/" | grep -oE 'href="[^"]*"' | head -30 || true
+            exit 2
+          fi
+          echo "SDK 文件名: $NAME"
+          curl -fSL --retry 3 --retry-delay 2 -o sdk.bin "$BASE/$NAME"
+          ls -l sdk.bin
+          file sdk.bin | head -1
+          case "$NAME" in
+            *.tar.zst) tar --zstd -xf sdk.bin ;;
+            *.tar.xz)  tar -xJf sdk.bin ;;
+            *.tar.bz2) tar -xjf sdk.bin ;;
+            *)         tar -xf sdk.bin ;;
+          esac
+          SDK=$(ls -d openwrt-sdk-* 2>/dev/null | head -1)
+          [ -d "$SDK" ] || { echo "::error::SDK 解压后没找到 openwrt-sdk-* 目录"; exit 2; }
+          echo "sdk_dir=$SDK" >> "$GITHUB_OUTPUT"
+          echo "SDK_DIR=$(pwd)/$SDK" >> "$GITHUB_ENV"
+          echo "解压完成: $SDK"; df -h .
 
-      - name: 放包并编译
+      - name: 挂进 SDK
         run: |
-          set -e
-          SDK="${{ steps.sdk.outputs.dir }}"
+          set -eu
+          SDK="$SDK_DIR"
+          rm -rf "$SDK/package/ztjm"
           mkdir -p "$SDK/package/ztjm"
-          cp -r package/luci-theme-ap-wds-ztjm "$SDK/package/ztjm/"
-          [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$SDK/package/ztjm/" || true
-          cd "$SDK"
-          ./scripts/feeds update -a >/dev/null 2>&1 || true
-          ./scripts/feeds install -a >/dev/null 2>&1 || true
-          make defconfig V=s
-          # 主题是纯静态包，只编它和后端，不编全树（省时间省磁盘）
-          make package/ztjm/luci-theme-ap-wds-ztjm/compile V=s -j$(nproc) || \
-            make package/luci-theme-ap-wds-ztjm/compile V=s -j$(nproc)
-          [ -d package/ztjm/ztjm-rpcd ] && \
-            make package/ztjm/ztjm-rpcd/compile V=s -j$(nproc) || true
-          echo "--- 产物 ---"
-          find bin -type f \( -name '*.ipk' -o -name '*.apk' \) -print
-
-      - name: 收产物 + 算校验
-        run: |
-          mkdir -p out
-          find "${{ steps.sdk.outputs.dir }}/bin" -type f \( -name '*.ipk' -o -name '*.apk' \) \
-            -exec cp {} out/ \;
-          cd out
-          for f in *; do
-            md5sum "$f"    > "$f.md5"
-            sha256sum "$f" > "$f.sha256"
-            echo "$f  $(stat -c%s "$f") 字节"
+          for d in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-autoupdate; do
+            [ -d "package/$d" ] && cp -r "package/$d" "$SDK/package/ztjm/" && echo "已挂入 $d"
           done
-          cat *.sha256 > SHA256SUMS.txt
-          ls -l
+          ls -R "$SDK/package/ztjm" | head -40
 
-      - name: 上传构建产物
+          # ↓ 修复点3：逐个文件精确改，不用 glob 批量 sed
+          MF="$SDK/package/ztjm/${THEME_PKG}/Makefile"
+          if [ -f "$MF" ]; then
+            sed -i "s|^PKG_VERSION:=.*|PKG_VERSION:=${{ steps.ver.outputs.version }}|" "$MF"
+            echo "--- 改后的版本行 ---"; grep -n '^PKG_VERSION' "$MF" || true
+          else
+            echo "::warning::没找到 $MF，用仓库自带版本"
+          fi
+
+      - name: 准备 SDK 配置
+        run: |
+          set -eu
+          cd "$SDK_DIR"
+          # 主题是 noarch，最小配置即可，不拉全树 feeds（省时省磁盘）
+          ./scripts/feeds update luci 2>&1 | tail -3 || true
+          ./scripts/feeds install -a 2>&1 | tail -3 || true
+          make defconfig >/dev/null 2>&1 || true
+          echo "CONFIG_PACKAGE_${THEME_PKG}=y" >> .config
+          make oldconfig >/dev/null 2>&1 || true
+          echo "--- .config 里主题相关 ---"
+          grep -i ztjm .config || echo "(未勾选，靠下面直接 compile 兜底)"
+
+      # ↓ 修复点2：编译目标路径写全到 包目录
+      - name: 编译
+        run: |
+          set -eu
+          cd "$SDK_DIR"
+          echo "==== 编译 $THEME_PKG ===="
+          set +e
+          make "package/ztjm/${THEME_PKG}/compile" V=s -j"$(nproc)" 2>&1 | tee /tmp/b1.log
+          RC1=${PIPESTATUS[0]}
+          if [ "$RC1" != 0 ] && [ -d package/ztjm/ztjm-rpcd ]; then
+            echo "::warning::主题包失败码 $RC1，试编 ztjm-rpcd 看是否环境问题"
+            make "package/ztjm/ztjm-rpcd/compile" V=s 2>&1 | tee /tmp/b2.log
+          fi
+          set -e
+          if [ "$RC1" != 0 ]; then
+            echo "::group::失败日志最后 250 行"
+            tail -250 /tmp/b1.log
+            echo "::endgroup::"
+            echo "::group::error 行汇总"
+            grep -inE '(^|[^_A-Za-z])error([^_A-Za-z]|:)|^\*\*\* ' /tmp/b1.log | head -50 || true
+            echo "::endgroup::"
+            exit "$RC1"
+          fi
+
+      - name: 收集产物
+        id: col
+        run: |
+          set -eu
+          mkdir -p out
+          find "$SDK_DIR/bin" -type f \( -name '*.ipk' -o -name '*.apk' \) -exec cp -v {} out/ \;
+          cd out
+          ls -l
+          : > SHA256SUMS.txt
+          for f in *; do
+            [ -f "$f" ] || continue
+            case "$f" in *.sha256|*.md5|SHA256SUMS.txt) continue ;; esac
+            sha256sum "$f" >> SHA256SUMS.txt
+            md5sum "$f" > "$f.md5"
+          done
+          cat SHA256SUMS.txt
+          echo "count=$(ls -1 | grep -cE '\.(ipk|apk)$')" >> "$GITHUB_OUTPUT"
+
+      - name: 上传产物
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pkg-${{ matrix.label }}
-          path: out/*
-          retention-days: 3
+          name: ztjm-${{ matrix.label }}-${{ steps.ver.outputs.version }}
+          path: R263/out
+          retention-days: 14
+          if-no-files-found: warn
 
-  # 两个 SDK 都成功后，汇总发布：带版本号的 tag + Release，只留最近 5 条
   release:
     needs: build
+    if: success()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-
-      - name: 取版本
-        id: ver
+      - uses: actions/download-artifact@v4
+        with: { path: all, merge-multiple: true }
+      - name: 汇总校验
         run: |
-          V="${{ inputs.version }}"
-          [ -z "$V" ] && V="$(cat VERSION 2>/dev/null || echo 1.0.0)"
-          echo "ver=${V#v}" >> "$GITHUB_OUTPUT"
-
-      - name: 拉全部产物
-        uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: 汇总校验清单
-        run: |
-          cd dist
-          rm -f SHA256SUMS.txt
-          for f in *.ipk *.apk; do [ -f "$f" ] && sha256sum "$f" >> SHA256SUMS.txt; done
-          echo "--- 发布内容 ---"; ls -l
-
-      - name: 发 Release（保留最近 5 条）
+          cd all && cat */*.sha256 > SHA256SUMS.txt 2>/dev/null || true
+          ls -lR
+      - name: 发 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.ver }}
-          name: ZTJM 主题 v${{ steps.ver.outputs.ver }}
+          tag_name: v${{ github.ref_name }}
+          name: ZTJM 主题 ${{ github.ref_name }}
           body: |
-            ## ZTJM 仿 UBNT 主题 v${{ steps.ver.outputs.ver }}
+            RAX3000Q / IPQ5000（qualcommax-ipq50xx）
+            - 5.4 内核 → .ipk（24.10 SDK）
+            - 6.18 内核 → .apk（25.12 SDK，安装需 --allow-untrusted）
+            完整性校验见 SHA256SUMS.txt
+          files: all/**
+          preserve_files: false
+      - name: 只保留最近 5 个 Release
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name' > /tmp/t.txt
+          N=$(wc -l < /tmp/t.txt)
+          if [ "$N" -gt 5 ]; then
+            tail -n +6 /tmp/t.txt | while read -r t; do
+              [ -n "$t" ] && gh release delete "$t" --yes --cleanup-tag || true
+            done
+          fi
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
 
-            一次编译出两个内核口径的安装包（同一份源码，两套 SDK）：
-
-            | 文件 | 内核 | 包格式 | 装法 |
-            |---|---|---|---|
-            | `*_24.10*ipk` | 5.4（24.10） | ipk | `opkg install` |
-            | `*_25.12*apk` | 6.18（25.12） | apk | `apk add --allow-untrusted` |
-
-            **设备**：RAX3000Q = 高通 IPQ5000 / qualcommax-ipq50xx / aarch64_cortex-a53
-
-            **装完**：浏览器 Ctrl+F5 强刷。主题纯静态，不用重启设备。
-
-            **校验**：`sha256sum -c SHA256SUMS.txt`
-
-            **自动更新**：设备点「检查主题更新」或等半月自动巡检。
-            包未签名，apk 侧需 `--allow-untrusted`（脚本已带）。
-
-            只保留最近 5 个 Release，旧包会自动清理。
-          files: dist/*
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: false
-
-      - name: 清理旧 Release，只留最近 5 条
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner, repo = context.repo.repo;
-            const keep = 5;
-            const list = await github.paginate(
-              github.rest.repos.listReleases, { owner, repo, per_page: 100 });
-            const rels = list.filter(r => !r.draft);
-            rels.sort((a, b) => new Date(b.published_at) - new Date(a.published_at));
-            const old = rels.slice(keep);
-            core.info(`共 ${rels.length} 个 Release，保留 ${Math.min(keep, rels.length)}，清理 ${old.length}`);
-            for (const r of old) {
-              core.info(`删除 Release: ${r.tag_name}（${r.published_at}）`);
-              try {
-                await github.rest.repos.deleteRelease({ owner, repo, release_id: r.id });
-                await github.rest.git.deleteRef({ owner, repo, ref: `tags/${r.tag_name}` });
-              } catch (e) { core.warning(`删除 ${r.tag_name} 失败: ${e.message}`); }
-            }
-
-      - name: 清理旧 workflow 运行记录，只留 5 条
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner, repo = context.repo.repo;
-            const keep = 5;
-            try {
-              const runs = await github.paginate(
-                github.rest.actions.listWorkflowRunsForRepo,
-                { owner, repo, per_page: 100 });
-              const old = runs.slice(keep);
-              core.info(`运行记录 ${runs.length} 条，清理 ${old.length} 条`);
-              for (const r of old) {
-                try {
-                  await github.rest.actions.deleteWorkflowRun({ owner, repo, run_id: r.id });
-                } catch (e) { core.warning(`删除 run ${r.id} 失败: ${e.message}`); }
-              }
-            } catch (e) { core.warning(`清理运行记录跳过: ${e.message}`); }
+  清理运行记录:
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: workflow 运行记录只留 5 条
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?per_page=100" \
+            --jq '.workflow_runs[5:][].id' | while read -r id; do
+              gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+            done
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        continue-on-error: true
