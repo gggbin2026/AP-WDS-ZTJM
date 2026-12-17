@@ -1,8 +1,8 @@
-# R263 修复版  —— 放仓库 .github/workflows/release.yml
-# 相对 R262 修的三处真 bug：
-#   1) apt 依赖补 python3-setuptools / liblzma-dev / zstd / ccache（R259 旧版缺这些，SDK prepare 阶段 exit 2）
-#   2) 编译目标路径写全：package/ztjm/<包名>/compile，不再用 package/ztjm/compile
-#   3) 版本号去 v 前缀再写进 PKG_VERSION；不再用 glob 批量 sed 多个 Makefile
+# R264 —— 下载健壮版
+# 修三点：① SDK 版本自动探测（不再写死，目录变了也不炸）
+#        ② 下载后 file 校验（404 页面当场识别，不等 tar 才炸）
+#        ③ x86_64 备选 matrix（主题 noarch，qualcommax SDK 拉不动时一键切换）
+# 沿用 R263 已修：apt 依赖补全 / 编译路径写全到包目录 / 版本号去 v 前缀
 name: release
 
 on:
@@ -12,6 +12,11 @@ on:
         description: '版本号（留空用 VERSION 文件）'
         required: false
         type: string
+      sdkmode:
+        description: 'SDK 来源'
+        type: choice
+        default: auto
+        options: [auto, target, x86_64]
   push:
     tags: ['v*']
 
@@ -23,9 +28,11 @@ permissions:
   contents: write
 
 env:
-  # 包名与 SDK 版本集中在这里，改一处即可
   THEME_PKG: luci-theme-ap-wds-ztjm
   SUBTARGET: qualcommax/ipq50xx
+  # 候选版本，从新到旧依次试，第一个有 SDK 的就用它
+  VER_CANDIDATES_5: "24.10.8 24.10.7 24.10.6 24.10.5"
+  VER_CANDIDATES_6: "25.12.6 25.12.5 25.12.0"
 
 jobs:
   build:
@@ -37,148 +44,171 @@ jobs:
       matrix:
         include:
           - label: 5.4-ipk
-            ver: "24.10.8"
             pkgfmt: ipk
+            verpool: "24.10.8 24.10.7 24.10.6 24.10.5"
+            snapver: "24.10-SNAPSHOT"
           - label: 6.18-apk
-            ver: "25.12.6"
             pkgfmt: apk
+            verpool: "25.12.6 25.12.5 25.12.0"
+            snapver: "SNAPSHOT"
 
     steps:
       - uses: actions/checkout@v5
 
-      # ↓ 修复点1：依赖补全。R259 旧版缺 setuptools/liblzma/zstd，是 exit 2 的高概率原因
       - name: 装 host 依赖
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential clang flex bison g++ gawk \
-            gcc-multilib g++-multilib gettext git libncurses-dev \
-            libssl-dev python3 python3-setuptools rsync unzip \
-            zlib1g-dev liblzma-dev zstd ccache file wget xz-utils
+            build-essential clang flex bison g++ gawk gcc-multilib \
+            g++-multilib gettext git libncurses-dev libssl-dev python3 \
+            python3-setuptools rsync unzip zlib1g-dev liblzma-dev \
+            zstd ccache file wget xz-utils
           python3 -c "import distutils, setuptools; print('python 构建依赖 OK')"
-          echo "--- 磁盘 ---"; df -h .
+          df -h .
 
-      - name: 读版本（去 v 前缀）
+      - name: 读版本
         id: ver
         run: |
           V="${{ inputs.version }}"
           [ -z "$V" ] && V="$(tr -d ' \t\r\n' < VERSION 2>/dev/null || echo 1.0.0)"
-          V="${V#v}"          # 去掉 v 前缀，避免 PKG_VERSION:=v1.0.1
+          V="${V#v}"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "干净版本号: $V"
 
-      - name: 下载并解压 SDK（文件名自动探测）
+      # ↓ 核心：探测真实 SDK 文件名，先按 target 架构，失败退回 x86_64
+      - name: 探测并下载 SDK
         id: sdk
         run: |
-          set -eu
-          BASE="https://downloads.openwrt.org/releases/${{ matrix.ver }}/targets/${SUBTARGET}"
-          echo "=== 该版本目录下实际有什么 ==="
-          curl -sSL "$BASE/" -o /tmp/idx.html || true
-          grep -oE 'openwrt-sdk-[^"<]*\.(tar\.xz|tar\.zst|tar\.bz2)' /tmp/idx.html | head -20 || true
-          NAME=$(grep -oE 'openwrt-sdk-[^"<]*\.(tar\.xz|tar\.zst|tar\.bz2)' /tmp/idx.html | head -1 || true)
-          if [ -z "$NAME" ]; then
-            echo "::error::$BASE 下没找到 SDK。去 https://downloads.openwrt.org/releases/ 核对真实版本号"
-            echo "=== 上级目录 ==="
-            curl -sSL "https://downloads.openwrt.org/releases/${{ matrix.ver }}/targets/qualcommax/" | grep -oE 'href="[^"]*"' | head -30 || true
-            exit 2
+          set -u
+          MODE="${{ inputs.sdkmode }}"
+          POOL="${{ matrix.verpool }}"
+          SUB="${SUBTARGET}"
+          BASE_R="https://downloads.openwrt.org/releases"
+          BASE_S="https://downloads.openwrt.org/snapshots/targets"
+
+          pick() {  # pick <子目标路径>  -> 输出文件名
+            local sub="$1" u name
+            for v in $POOL; do
+              u="$BASE_R/$v/targets/$sub/"
+              name=$(curl -sSL --max-time 25 "$u" 2>/dev/null \
+                     | grep -oE 'openwrt-sdk-[^"<]+\.(tar\.xz|tar\.zst|tar\.bz2)' | head -1 || true)
+              if [ -n "$name" ]; then echo "$v|$u$name"; return 0; fi
+              echo "  · $v/$sub 无 SDK，试下一个"
+            done
+            for s in "${{ matrix.snapver }}"; do
+              u="$BASE_S/$sub/"
+              name=$(curl -sSL --max-time 25 "$u" 2>/dev/null \
+                     | grep -oE 'openwrt-sdk-[^"<]+\.(tar\.xz|tar\.zst|tar\.bz2)' | head -1 || true)
+              if [ -n "$name" ]; then echo "snapshot|$u$name"; return 0; fi
+            done
+            return 1
+          }
+
+          echo "=== 模式: $MODE ==="
+          URL=""; TAG=""
+          if [ "$MODE" != "x86_64" ]; then
+            if r=$(pick "$SUB"); then TAG="target"; URL="${r#*|}"; echo "命中目标架构 SDK: ${r%%|*}"; fi
           fi
-          echo "SDK 文件名: $NAME"
-          curl -fSL --retry 3 --retry-delay 2 -o sdk.bin "$BASE/$NAME"
-          ls -l sdk.bin
-          file sdk.bin | head -1
-          case "$NAME" in
-            *.tar.zst) tar --zstd -xf sdk.bin ;;
-            *.tar.xz)  tar -xJf sdk.bin ;;
-            *.tar.bz2) tar -xjf sdk.bin ;;
-            *)         tar -xf sdk.bin ;;
-          esac
-          SDK=$(ls -d openwrt-sdk-* 2>/dev/null | head -1)
-          [ -d "$SDK" ] || { echo "::error::SDK 解压后没找到 openwrt-sdk-* 目录"; exit 2; }
-          echo "sdk_dir=$SDK" >> "$GITHUB_OUTPUT"
-          echo "SDK_DIR=$(pwd)/$SDK" >> "$GITHUB_ENV"
-          echo "解压完成: $SDK"; df -h .
+          if [ -z "$URL" ] && [ "$MODE" != "target" ]; then
+            echo "--- 目标架构 SDK 不可用，退回 x86_64（主题 noarch，装到 IPQ5000 无影响）---"
+            if r=$(pick "x86/64"); then TAG="x86_64"; URL="${r#*|}"; echo "命中 x86_64 SDK: ${r%%|*}"; fi
+          fi
+          [ -n "$URL" ] || { echo "::error::所有候选版本都找不到 SDK，见下方目录实况"; \
+            curl -sSL "$BASE_R/" | grep -oE 'href="2[0-9.]*/"' | head -20; exit 1; }
+
+          echo "下载: $URL"
+          for i in 1 2 3; do
+            wget -q -O sdk.bin "$URL" && break
+            echo "第 $i 次失败，10s 后重试"; sleep 10
+          done
+          [ -s sdk.bin ] || { echo "::error::下载后文件为空"; exit 1; }
+
+          # ↓ 关键：404 页面当场识别，不等 tar
+          FT=$(file -b sdk.bin | cut -c1-80)
+          echo "文件类型: $FT"
+          if ! echo "$FT" | grep -qiE 'xz|zstd|bzip2|tar|gzip'; then
+            echo "::error::下来的不是压缩包（$FT），多半是 404 页面"
+            echo "--- 内容前 300 字节 ---"; head -c 300 sdk.bin; echo
+            exit 1
+          fi
+          SZ=$(stat -c%s sdk.bin)
+          [ "$SZ" -gt 10000000 ] || { echo "::warning::仅 $SZ 字节，可能不完整（正常 100MB+）"; }
+
+          case "$FT" in
+            *Zstandard*|*zstd*) tar --zstd -xf sdk.bin ;;
+            *XZ*|*xz*)          tar -xJf sdk.bin ;;
+            *bzip2*)            tar -xjf sdk.bin ;;
+            *)                  tar -xf sdk.bin ;;
+          esac || { echo "::error::解压失败"; exit 2; }
+          D=$(ls -d openwrt-sdk-* 2>/dev/null | head -1)
+          [ -n "$D" ] || { echo "::error::解压后找不到 openwrt-sdk-* 目录"; ls -l; exit 1; }
+          echo "sdk_dir=$PWD/$D" >> "$GITHUB_OUTPUT"
+          echo "sdk_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "SDK_DIR=$PWD/$D" >> "$GITHUB_ENV"
+          echo "OK: $D ($TAG, $SZ 字节)"; df -h .
 
       - name: 挂进 SDK
         run: |
           set -eu
-          SDK="$SDK_DIR"
-          rm -rf "$SDK/package/ztjm"
-          mkdir -p "$SDK/package/ztjm"
+          rm -rf "$SDK_DIR/package/ztjm"
+          mkdir -p "$SDK_DIR/package/ztjm"
           for d in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-autoupdate; do
-            [ -d "package/$d" ] && cp -r "package/$d" "$SDK/package/ztjm/" && echo "已挂入 $d"
+            [ -d "package/$d" ] && cp -r "package/$d" "$SDK_DIR/package/ztjm/" && echo "挂入 $d"
           done
-          ls -R "$SDK/package/ztjm" | head -40
-
-          # ↓ 修复点3：逐个文件精确改，不用 glob 批量 sed
-          MF="$SDK/package/ztjm/${THEME_PKG}/Makefile"
+          MF="$SDK_DIR/package/ztjm/${THEME_PKG}/Makefile"
           if [ -f "$MF" ]; then
             sed -i "s|^PKG_VERSION:=.*|PKG_VERSION:=${{ steps.ver.outputs.version }}|" "$MF"
-            echo "--- 改后的版本行 ---"; grep -n '^PKG_VERSION' "$MF" || true
+            echo "--- 版本行 ---"; grep -n '^PKG_VERSION' "$MF"
           else
-            echo "::warning::没找到 $MF，用仓库自带版本"
+            echo "::warning::没找到 $MF"
           fi
 
-      - name: 准备 SDK 配置
+      - name: 准备配置
         run: |
-          set -eu
           cd "$SDK_DIR"
-          # 主题是 noarch，最小配置即可，不拉全树 feeds（省时省磁盘）
           ./scripts/feeds update luci 2>&1 | tail -3 || true
           ./scripts/feeds install -a 2>&1 | tail -3 || true
           make defconfig >/dev/null 2>&1 || true
           echo "CONFIG_PACKAGE_${THEME_PKG}=y" >> .config
           make oldconfig >/dev/null 2>&1 || true
-          echo "--- .config 里主题相关 ---"
-          grep -i ztjm .config || echo "(未勾选，靠下面直接 compile 兜底)"
 
-      # ↓ 修复点2：编译目标路径写全到 包目录
       - name: 编译
         run: |
           set -eu
           cd "$SDK_DIR"
-          echo "==== 编译 $THEME_PKG ===="
           set +e
           make "package/ztjm/${THEME_PKG}/compile" V=s -j"$(nproc)" 2>&1 | tee /tmp/b1.log
-          RC1=${PIPESTATUS[0]}
-          if [ "$RC1" != 0 ] && [ -d package/ztjm/ztjm-rpcd ]; then
-            echo "::warning::主题包失败码 $RC1，试编 ztjm-rpcd 看是否环境问题"
-            make "package/ztjm/ztjm-rpcd/compile" V=s 2>&1 | tee /tmp/b2.log
-          fi
+          RC=$?
           set -e
-          if [ "$RC1" != 0 ]; then
-            echo "::group::失败日志最后 250 行"
-            tail -250 /tmp/b1.log
-            echo "::endgroup::"
-            echo "::group::error 行汇总"
+          if [ "$RC" != 0 ]; then
+            echo "::group::失败日志最后 250 行"; tail -250 /tmp/b1.log; echo "::endgroup::"
+            echo "::group::error 汇总"
             grep -inE '(^|[^_A-Za-z])error([^_A-Za-z]|:)|^\*\*\* ' /tmp/b1.log | head -50 || true
             echo "::endgroup::"
-            exit "$RC1"
+            exit "$RC"
           fi
 
       - name: 收集产物
         id: col
         run: |
-          set -eu
           mkdir -p out
           find "$SDK_DIR/bin" -type f \( -name '*.ipk' -o -name '*.apk' \) -exec cp -v {} out/ \;
-          cd out
-          ls -l
+          cd out && ls -l
           : > SHA256SUMS.txt
           for f in *; do
             [ -f "$f" ] || continue
             case "$f" in *.sha256|*.md5|SHA256SUMS.txt) continue ;; esac
-            sha256sum "$f" >> SHA256SUMS.txt
-            md5sum "$f" > "$f.md5"
+            sha256sum "$f" >> SHA256SUMS.txt; md5sum "$f" > "$f.md5"
           done
           cat SHA256SUMS.txt
+          echo "sdk_tag=${{ steps.sdk.outputs.sdk_tag }}" > buildinfo.txt
           echo "count=$(ls -1 | grep -cE '\.(ipk|apk)$')" >> "$GITHUB_OUTPUT"
 
-      - name: 上传产物
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: ztjm-${{ matrix.label }}-${{ steps.ver.outputs.version }}
-          path: R263/out
+          path: R264/out
           retention-days: 14
           if-no-files-found: warn
 
@@ -189,31 +219,23 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: all, merge-multiple: true }
-      - name: 汇总校验
-        run: |
-          cd all && cat */*.sha256 > SHA256SUMS.txt 2>/dev/null || true
-          ls -lR
-      - name: 发 Release
-        uses: softprops/action-gh-release@v2
+      - run: cd all && cat */*.sha256 > SHA256SUMS.txt 2>/dev/null || true; ls -lR
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.ref_name }}
           name: ZTJM 主题 ${{ github.ref_name }}
           body: |
             RAX3000Q / IPQ5000（qualcommax-ipq50xx）
-            - 5.4 内核 → .ipk（24.10 SDK）
-            - 6.18 内核 → .apk（25.12 SDK，安装需 --allow-untrusted）
+            - 5.4 → .ipk　- 6.18 → .apk（安装需 --allow-untrusted）
             完整性校验见 SHA256SUMS.txt
           files: all/**
           preserve_files: false
-      - name: 只保留最近 5 个 Release
+      - name: 只留 5 个 Release
         run: |
           gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name' > /tmp/t.txt
           N=$(wc -l < /tmp/t.txt)
-          if [ "$N" -gt 5 ]; then
-            tail -n +6 /tmp/t.txt | while read -r t; do
-              [ -n "$t" ] && gh release delete "$t" --yes --cleanup-tag || true
-            done
-          fi
+          if [ "$N" -gt 5 ]; then tail -n +6 /tmp/t.txt | while read -r t; do
+            [ -n "$t" ] && gh release delete "$t" --yes --cleanup-tag || true; done; fi
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
 
   清理运行记录:
@@ -221,11 +243,9 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: workflow 运行记录只留 5 条
-        run: |
+      - run: |
           gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?per_page=100" \
             --jq '.workflow_runs[5:][].id' | while read -r id; do
-              gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
-            done
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true; done
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         continue-on-error: true
