@@ -1,0 +1,60 @@
+diff -ruN -x .git orig/files/usr/lib/nwrt/nwrt-hw.sh repo/files/usr/lib/nwrt/nwrt-hw.sh
+--- orig/files/usr/lib/nwrt/nwrt-hw.sh	2026-12-17 10:33:40.000000000 +0800
++++ repo/files/usr/lib/nwrt/nwrt-hw.sh	2026-12-17 10:27:37.000000000 +0800
+@@ -32,7 +32,7 @@
+ _port_duplex() {
+ 	local f="$1" d=""
+ 	command -v ethtool >/dev/null 2>&1 && d=$(ethtool "$f" 2>/dev/null | awk -F: '/Duplex/{gsub(/^[ \t]+/,"",$2); print $2}')
+-	case "$d" in Full|full) echo "全双工";; Half|half) echo "半双工";; *) echo "-";; esac
++	case "$d" in Full|full|Half|half) echo "";; *) echo "";; esac  # R242: 双工字样不再对外显示
+ }
+ 
+ _port_role() {
+diff -ruN -x .git orig/package/luci-theme-ap-wds-ztjm/htdocs/luci-static/ztjm/nwrt-hw.js repo/package/luci-theme-ap-wds-ztjm/htdocs/luci-static/ztjm/nwrt-hw.js
+--- orig/package/luci-theme-ap-wds-ztjm/htdocs/luci-static/ztjm/nwrt-hw.js	2026-12-17 10:33:53.000000000 +0800
++++ repo/package/luci-theme-ap-wds-ztjm/htdocs/luci-static/ztjm/nwrt-hw.js	2026-12-17 10:27:29.000000000 +0800
+@@ -43,7 +43,7 @@
+       it.appendChild(hh);
+       var sv = el('div', 'nw-port-s ' + s.c);
+       sv.appendChild(d.createTextNode(s.t));
+-      if (p.duplex && p.duplex !== '-') sv.appendChild(el('em', null, ' ' + p.duplex));
++      /* R242: 不再显示双工字样（全双工/半双工已移除） */
+       it.appendChild(sv);
+       it.appendChild(el('div', 'nw-port-st', p.up ? '● 已连接' : '○ 未连接'));
+       grid.appendChild(it);
+diff -ruN -x .git orig/package/luci-theme-ap-wds-ztjm/root/usr/lib/nwrt/nwrt-hw.sh repo/package/luci-theme-ap-wds-ztjm/root/usr/lib/nwrt/nwrt-hw.sh
+--- orig/package/luci-theme-ap-wds-ztjm/root/usr/lib/nwrt/nwrt-hw.sh	2026-12-17 10:33:45.000000000 +0800
++++ repo/package/luci-theme-ap-wds-ztjm/root/usr/lib/nwrt/nwrt-hw.sh	2026-12-17 10:27:38.000000000 +0800
+@@ -32,7 +32,7 @@
+ _port_duplex() {
+ 	local f="$1" d=""
+ 	command -v ethtool >/dev/null 2>&1 && d=$(ethtool "$f" 2>/dev/null | awk -F: '/Duplex/{gsub(/^[ \t]+/,"",$2); print $2}')
+-	case "$d" in Full|full) echo "全双工";; Half|half) echo "半双工";; *) echo "-";; esac
++	case "$d" in Full|full|Half|half) echo "";; *) echo "";; esac  # R242: 双工字样不再对外显示
+ }
+ 
+ _port_role() {
+diff -ruN -x .git orig/resources-5.4/nwrt-hw.js repo/resources-5.4/nwrt-hw.js
+--- orig/resources-5.4/nwrt-hw.js	2026-12-17 10:33:53.000000000 +0800
++++ repo/resources-5.4/nwrt-hw.js	2026-12-17 10:27:30.000000000 +0800
+@@ -43,7 +43,7 @@
+       it.appendChild(hh);
+       var sv = el('div', 'nw-port-s ' + s.c);
+       sv.appendChild(d.createTextNode(s.t));
+-      if (p.duplex && p.duplex !== '-') sv.appendChild(el('em', null, ' ' + p.duplex));
++      /* R242: 不再显示双工字样（全双工/半双工已移除） */
+       it.appendChild(sv);
+       it.appendChild(el('div', 'nw-port-st', p.up ? '● 已连接' : '○ 未连接'));
+       grid.appendChild(it);
+diff -ruN -x .git orig/resources-6.18/nwrt-hw.js repo/resources-6.18/nwrt-hw.js
+--- orig/resources-6.18/nwrt-hw.js	2026-12-17 10:33:54.000000000 +0800
++++ repo/resources-6.18/nwrt-hw.js	2026-12-17 10:27:30.000000000 +0800
+@@ -43,7 +43,7 @@
+       it.appendChild(hh);
+       var sv = el('div', 'nw-port-s ' + s.c);
+       sv.appendChild(d.createTextNode(s.t));
+-      if (p.duplex && p.duplex !== '-') sv.appendChild(el('em', null, ' ' + p.duplex));
++      /* R242: 不再显示双工字样（全双工/半双工已移除） */
+       it.appendChild(sv);
+       it.appendChild(el('div', 'nw-port-st', p.up ? '● 已连接' : '○ 未连接'));
+       grid.appendChild(it);
