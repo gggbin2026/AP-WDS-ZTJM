@@ -1,6 +1,0 @@
-#!/bin/sh
-[ "$IPKG_INSTROOT" ] && exit 0
-[ -x /etc/uci-defaults/99-ztjm-theme ] && /etc/uci-defaults/99-ztjm-theme
-chmod +x /www/cgi-bin/ztjm/* 2>/dev/null || true
-/etc/init.d/uhttpd reload >/dev/null 2>&1 || /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
-exit 0
