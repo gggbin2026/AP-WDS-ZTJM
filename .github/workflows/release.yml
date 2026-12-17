@@ -1,0 +1,24 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        sdk: [{k: "5.4", url: "https://downloads.openwrt.org/releases/24.10.0/targets/x86/64/openwrt-sdk-24.10.0-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.xz"},
+              {k: "6.18", url: "https://downloads.openwrt.org/releases/25.12.0/targets/x86/64/openwrt-sdk-25.12.0-x86-64_gcc-14.2.0_musl.Linux-x86_64.tar.xz"}]
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDK build (${{ matrix.sdk.k }})
+        run: |
+          curl -sSL "${{ matrix.sdk.url }}" | tar -xJ
+          SDK=$(ls -d openwrt-sdk-*)
+          cp -r package "$SDK/package_ztjm_src"
+          ln -sfn "$PWD/package/luci-theme-ap-wds-ztjm" "$SDK/package/luci-theme-ap-wds-ztjm"
+          ln -sfn "$PWD/package/ztjm-rpcd" "$SDK/package/ztjm-rpcd"
+          make -C "$SDK" package/luci-theme-ap-wds-ztjm/compile package/ztjm-rpcd/compile V=s || true
+          find "$SDK/bin" -type f \( -name "*.ipk" -o -name "*.apk" \) -exec cp {} releases/ \;
+      - uses: softprops/action-gh-release@v2
+        with: { files: "releases/*" }
