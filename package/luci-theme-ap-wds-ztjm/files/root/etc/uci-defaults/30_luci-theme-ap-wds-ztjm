@@ -1,0 +1,6 @@
+#!/bin/sh
+# 首次开机把 LuCI 媒体路径指到 ZTJM 主题（幂等）
+uci set luci.themes.ZTJM=/luci-static/ztjm
+uci set luci.main.mediaurlbase=/luci-static/ztjm
+uci commit luci
+exit 0

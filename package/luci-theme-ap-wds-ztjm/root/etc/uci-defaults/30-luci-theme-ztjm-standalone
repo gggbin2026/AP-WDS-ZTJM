@@ -1,0 +1,6 @@
+#!/bin/sh
+# 仅"单独装 ipk/apk"路径生效: 编译进固件时此文件不进镜像(由固件侧 luci-fix 设 mediaurlbase)
+[ -f /tmp/ztjm-skip-mediaurl ] && exit 0   # 固件注入阶段打标后自动让位
+uci -q set luci.main.mediaurlbase=/luci-static/ztjm
+uci -q commit luci
+exit 0
