@@ -1,0 +1,73 @@
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=ztjm-role
+PKG_VERSION:=1.0
+PKG_RELEASE:=R276
+PKG_MAINTAINER:=ztjm
+# noarch：纯 shell，无 .c，5.4(21.02) 与 6.18 通用，IPQ5000 与 x86_64 SDK 产物互通
+PKG_LICENSE:=MIT
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/ztjm-role
+	SECTION:=luci
+	CATEGORY:=LuCI
+	SUBMENU:=3. Applications
+	TITLE:=ZTJM WDS/AP role switch engine
+	PKGARCH:=all
+	DEPENDS:=+rpcd +uci +uhttpd +iwinfo
+endef
+
+define Package/ztjm-role/description
+ WDS 主(172.10.10.241) / WDS 客户端(172.10.10.242) / AP 三角色一键切换引擎。
+ 移植自 5.4 仓 vs010-role+vs010-wds-pair 与 6.18 仓 nwrt-apply-mode。
+ 纯 shell、noarch、不带内核模块；含 30 秒失联自动回滚、ubus+CGI 双调用口、
+ 主机名带 MAC 防重名、NTP 内网授时。默认值全部可 uci 覆盖。
+endef
+
+define Build/Compile
+	# 纯脚本，无需编译
+endef
+
+define Package/ztjm-role/install
+	$(INSTALL_DIR) $(1)/usr/sbin
+	$(INSTALL_BIN) ./files/usr/sbin/ztjm-role $(1)/usr/sbin/ztjm-role
+
+	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
+	$(INSTALL_BIN) ./files/usr/libexec/rpcd/ztjm $(1)/usr/libexec/rpcd/ztjm
+
+	$(INSTALL_DIR) $(1)/usr/lib/rpcd/acl.d
+	$(INSTALL_DATA) ./files/usr/lib/rpcd/acl.d/ztjm.json $(1)/usr/lib/rpcd/acl.d/ztjm.json
+
+	$(INSTALL_DIR) $(1)/usr/lib/ztjm
+	$(INSTALL_DATA) ./files/usr/lib/ztjm/ztjm-role.js $(1)/usr/lib/ztjm/ztjm-role.js
+
+	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
+	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-role.json $(1)/usr/share/luci/menu.d/ztjm-role.json
+
+	$(INSTALL_DIR) $(1)/www/cgi-bin
+	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-role $(1)/www/cgi-bin/ztjm-role
+
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_CONF) ./files/etc/config/ztjm $(1)/etc/config/ztjm
+
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/ztjm-role $(1)/etc/init.d/ztjm-role
+
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/30_ztjm-role $(1)/etc/uci-defaults/30_ztjm-role
+endef
+
+define Package/ztjm-role/postinst
+#!/bin/sh
+[ -n "$$IPKG_INSTROOT" ] && exit 0
+# 装完清 LuCI 缓存，防白屏
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
+/etc/init.d/rpcd reload 2>/dev/null
+/etc/init.d/uhttpd reload 2>/dev/null
+echo "ztjm-role 已安装：开 http://172.10.10.241/cgi-bin/luci/admin/ztjm/role"
+echo "首次请修改 root 密码（默认 root/admin）"
+exit 0
+endef
+
+$(eval $(call BuildPackage,ztjm-role))

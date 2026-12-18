@@ -42,6 +42,7 @@ concurrency:
 env:
   THEME_PKG: luci-theme-ap-wds-ztjm
   RPCD_PKG: ztjm-rpcd
+  ROLE_PKG: ztjm-role
 
 jobs:
   # ---------------- 准备：算版本号、定 SDK ----------------
@@ -194,6 +195,7 @@ jobs:
           cp -r package/luci-theme-ap-wds-ztjm "$D/package/ztjm/" 2>/dev/null \
             || { echo "::error::找不到 package/luci-theme-ap-wds-ztjm"; ls -R package; exit 1; }
           [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$D/package/ztjm/" || true
+          [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || [ -d pkg/ztjm-role ] && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
           # 版本号去掉 v 前缀
           for m in "$D"/package/ztjm/*/Makefile; do
             sed -i -E "s/^(PKG_VERSION:=)v?[0-9][0-9A-Za-z.\-]*/\1${V}/" "$m"
@@ -216,8 +218,13 @@ jobs:
             make package/ztjm/${{ env.RPCD_PKG }}/compile V=s -j$(nproc) \
               || echo "::warning::ztjm-rpcd 编译失败，仅发布主题包"
           fi
+          if [ -d package/ztjm/${{ env.ROLE_PKG }} ]; then
+            make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j$(nproc) \
+              || make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j1 \
+              || echo "::warning::ztjm-role build failed, keep theme+rpcd"
+          fi
           echo "--- 产物 ---"
-          find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" \) -print
+          find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" \) -print
 
       - name: 收集产物并生成校验
         id: col
@@ -227,7 +234,8 @@ jobs:
           OUT="R266/out/${{ matrix.label }}"
           rm -rf R266 && mkdir -p "$OUT"
           find "$D/bin" -type f \( -name "*${{ env.THEME_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.RPCD_PKG }}*${{ matrix.fmt }}" \) \
+                                  -o -name "*${{ env.RPCD_PKG }}*${{ matrix.fmt }}" \
+                                  -o -name "*${{ env.ROLE_PKG }}*${{ matrix.fmt }}" \) \
             -exec cp -v {} "$OUT/" \;
           [ -n "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "::error::没有产出安装包"; exit 1; }
           cd "$OUT"

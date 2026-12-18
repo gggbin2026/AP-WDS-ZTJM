@@ -1,0 +1,17 @@
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ env 段（THEME_PKG/RPCD_PKG 那几行）
+   THEME_PKG: luci-theme-ap-wds-ztjm
+   RPCD_PKG: ztjm-rpcd
++  ROLE_PKG: ztjm-role
+@@ 编译 job：cp 包进 SDK 那段（约 192-196 行）
+           cp -r package/luci-theme-ap-wds-ztjm "$D/package/ztjm/" ...
+           [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$D/package/ztjm/" || true
++          [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || true
+@@ 编译命令段（约 215-216 行之后）
+             make package/ztjm/${{ env.RPCD_PKG }}/compile ...
++          make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j$(nproc) \
++            || make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j1
+@@ 汇编/上传段（find R266/out ... 之前）
++          # 把 ztjm-role 产物一并收进上传目录
++          find "$D/bin" -type f \( -name "ztjm-role*.ipk" -o -name "ztjm-role*.apk" \) -exec cp {} R266/out/ \; 2>/dev/null || true
