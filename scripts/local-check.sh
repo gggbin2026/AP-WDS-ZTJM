@@ -68,5 +68,31 @@ else
   echo "FAIL 资源隔离不符 R190: B6=$B6 B5=$B5 N6=$N6"; fail=1
 fi
 echo
+echo "== 8. R291 稳定性护栏（不许回退成堆积式轮询） =="
+J=package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
+D=package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
+U=package/ztjm-role/files/etc/uci-defaults/30_ztjm-role
+if grep -q 'setInterval(pull' "$J"; then echo "FAIL 前端退回 setInterval 轮询"; fail=1
+else echo "OK  前端为链式 setTimeout 轮询"; fi
+grep -q 'visibilitychange' "$J" && grep -q 'schedule()' "$J"   && echo "OK  隐藏页停表 / 串行排程" || { echo "FAIL 缺停表或排程"; fail=1; }
+grep -q 'sigCache' "$J" && echo "OK  表格数据签名跳过重建" || { echo "FAIL 缺表格签名"; fail=1; }
+grep -q 'CACHE_TTL' "$D" && grep -q 'mkdir "$LOCK"' "$D"   && echo "OK  后端 TTL 缓存 + 并发锁" || { echo "FAIL 缺后端缓存/锁"; fail=1; }
+LAST=$(grep -n '^exit 0' "$U" | tail -1 | cut -d: -f1)
+TOTAL=$(wc -l < "$U")
+[ "$LAST" -ge $((TOTAL - 1)) ]   && echo "OK  uci-defaults 无提前 exit（清缓存不是死代码）"   || { echo "FAIL uci-defaults 在 ${LAST}/${TOTAL} 行提前 exit"; fail=1; }
+echo
+echo "== 9. R291 覆盖更新与配置保护 =="
+UP=package/ztjm-role/files/usr/sbin/ztjm-update
+[ -x "$UP" ] && echo "OK  ztjm-update 可执行" || { echo "FAIL 缺/不可执行 ztjm-update"; fail=1; }
+for q in check apply auto; do grep -q "$q)" "$UP" || { echo "FAIL 缺 $q 子命令"; fail=1; }; done
+grep -q 'ztjm-update' package/ztjm-role/Makefile   && grep -q '/etc/config/ztjm' package/ztjm-role/Makefile   && echo "OK  Makefile 装更新脚本 + conffiles 保护用户配置"   || { echo "FAIL 更新脚本未进包或配置未保护"; fail=1; }
+echo
+echo "== 10. 日志合并口径（不再散落带版本号报告） =="
+BAD=$(find . -maxdepth 1 -name '核验报告-R*.md' -o -maxdepth 1 -name '删除清单-R*.md'         -o -maxdepth 1 -name '清空重建步骤-R*.md' -o -maxdepth 1 -name '固件仓对接约定-R*.md')
+if [ -z "$BAD" ] && [ -f 修改日志.md ] && [ -f 核验报告.md ]; then
+  echo "OK  唯一日志(修改日志.md) + 唯一核验报告(核验报告.md)"
+else echo "FAIL 又出现散落报告: $BAD"; fail=1; fi
+[ -f scripts/ztjm-data.sh ] && { echo "FAIL scripts/ 下又出现旧数据脚本副本"; fail=1; }   || echo "OK  scripts/ 无旧版数据脚本副本"
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

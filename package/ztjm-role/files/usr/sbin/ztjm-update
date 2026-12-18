@@ -1,0 +1,116 @@
+#!/bin/sh
+# ============================================================
+#  ztjm-update —— 主题仓三包的「覆盖更新 / 可选自动更新」(R291)
+# ------------------------------------------------------------
+#  设计铁律：
+#   1) 默认绝不联网、绝不自动改配置；只有显式 check / apply / auto 才动作。
+#   2) 只覆盖安装本仓三个包（主题 / rpcd / role），不碰固件、内核、
+#      网络、wireless、IP、/etc/config/ztjm（uci-defaults 只在缺失时写）。
+#   3) 下载失败、校验失败、安装失败一律退出，不动现有文件。
+#   4) 装完清 LuCI 缓存，防"更新完白屏"。
+#   5) 想自动：自己加 crontab 调 `ztjm-update auto`（脚本不主动建定时任务）。
+#
+#  用法：
+#    ztjm-update check   只查最新 Release tag 与本地标记，输出文本
+#    ztjm-update apply   下载三包对应格式资产并覆盖安装
+#    ztjm-update auto    有新 tag 才 apply（供 crontab 用，默认不开）
+# ============================================================
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+REPO=gggbin2026/AP-WDS-ZTJM
+API=https://api.github.com/repos/$REPO/releases/latest
+STATE=/etc/ztjm
+TAGFILE=$STATE/release-tag
+WORK=/tmp/ztjm-upgrade
+PKGS="luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role"
+
+say(){ echo "[ztjm-update] $*"; }
+die(){ echo "[ztjm-update] 错误: $*" >&2; exit 1; }
+
+# 当前包格式：apk 存在按 apk，否则按 ipk（与双格式矩阵口径一致）
+if command -v apk >/dev/null 2>&1; then FMT=apk; EXT=apk
+else FMT=ipk; EXT=ipk; fi
+
+# 下载工具：优先 wget（OpenWrt 自带 uclient-fetch 软链），退 curl
+fetch(){
+  u="$1"; out="$2"
+  if command -v wget >/dev/null 2>&1; then wget -q -O "$out" "$u" 2>/dev/null && return 0; fi
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$out" "$u" 2>/dev/null && return 0; fi
+  if command -v uclient-fetch >/dev/null 2>&1; then uclient-fetch -q -O "$out" "$u" 2>/dev/null && return 0; fi
+  return 1
+}
+
+latest_tag(){
+  fetch "$API" "$WORK/release.json" || die "拉不到 Release 信息（设备需能访问 api.github.com）"
+  command -v jsonfilter >/dev/null 2>&1 || die "缺 jsonfilter（ztjm-rpcd 已声明依赖）"
+  T="$(jsonfilter -i "$WORK/release.json" -e '@.tag_name' 2>/dev/null)"
+  [ -n "$T" ] || die "Release 信息里没有 tag_name"
+  printf '%s' "$T"
+}
+
+check(){
+  mkdir -p "$WORK" 2>/dev/null
+  T="$(latest_tag)"
+  L="$(cat "$TAGFILE" 2>/dev/null)"
+  say "本地标记: ${L:-无}  最新 Release: $T  格式: $FMT"
+  if [ "$T" = "$L" ]; then say "已是最新"; return 0; fi
+  say "有可用更新: $T（执行 ztjm-update apply 覆盖安装）"; return 0
+}
+
+apply(){
+  mkdir -p "$WORK" 2>/dev/null
+  T="$(latest_tag)"
+  say "目标 Release: $T / $FMT"
+  # 列出资产名，只挑本仓三包的当前格式安装包
+  NAMES="$(jsonfilter -i "$WORK/release.json" -e '@.assets[].name' 2>/dev/null \
+    | tr -d '"' | grep -E "^($(echo "$PKGS" | tr ' ' '|')).*\\.${EXT}$")"
+  [ -n "$NAMES" ] || die "Release 里没有找到三包的 .$EXT 资产"
+
+  FILES=""
+  for n in $NAMES; do
+    U="$(jsonfilter -i "$WORK/release.json" -e "@.assets[@.name=\"$n\"].browser_download_url" 2>/dev/null)"
+    [ -n "$U" ] || die "取不到 $n 的下载地址"
+    fetch "$U" "$WORK/$n" || die "下载失败: $n"
+    [ -s "$WORK/$n" ] || die "下载为空: $n"
+    # 有同名 .sha256 资产就校验，没有则跳过（不因此失败）
+    S="$(jsonfilter -i "$WORK/release.json" -e "@.assets[@.name=\"$n.sha256\"].browser_download_url" 2>/dev/null)"
+    if [ -n "$S" ] && fetch "$S" "$WORK/$n.sha256"; then
+      want="$(awk '{print $1}' "$WORK/$n.sha256" 2>/dev/null | head -1)"
+      got="$(sha256sum "$WORK/$n" 2>/dev/null | awk '{print $1}')"
+      [ -n "$want" ] && [ "$want" = "$got" ] || die "SHA256 不符: $n"
+      say "校验通过 $n"
+    fi
+    FILES="$FILES $WORK/$n"
+  done
+
+  say "覆盖安装（不改任何 uci 配置）"
+  if [ "$FMT" = apk ]; then
+    # shellcheck disable=SC2086
+    apk add --allow-untrusted $FILES >/dev/null 2>&1 || die "apk 覆盖安装失败，原包未动"
+  else
+    command -v opkg >/dev/null 2>&1 || die "缺 opkg"
+    # shellcheck disable=SC2086
+    opkg install --force-reinstall $FILES >/dev/null 2>&1 || die "opkg 覆盖安装失败，原包未动"
+  fi
+
+  mkdir -p "$STATE" 2>/dev/null
+  printf '%s' "$T" > "$TAGFILE"
+  # 清缓存三件套，与首次安装一致
+  rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
+  luci-reload >/dev/null 2>&1
+  [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload 2>/dev/null
+  [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload 2>/dev/null
+  rm -f "$WORK"/*.ipk "$WORK"/*.apk "$WORK"/*.sha256 "$WORK"/release.json 2>/dev/null
+  say "完成: $T（配置与网络口径未改动，刷新浏览器 Ctrl+F5）"
+}
+
+case "${1:-}" in
+  check) check ;;
+  apply) apply ;;
+  auto)
+    mkdir -p "$WORK" 2>/dev/null
+    T="$(latest_tag)"; L="$(cat "$TAGFILE" 2>/dev/null)"
+    if [ "$T" = "$L" ]; then say "已是最新 $T"; exit 0; fi
+    say "发现新版本 $T，执行覆盖安装"; apply ;;
+  *) echo "用法: ztjm-update check|apply|auto  （格式自动识别: $FMT）"; exit 1 ;;
+esac
+exit 0

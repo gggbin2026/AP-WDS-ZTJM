@@ -1,5 +1,5 @@
 /* ============================================================
- *  ZTJM 主题 · 前端取数引擎   (R254)
+ *  ZTJM 主题 · 前端取数引擎   (R254 / R291 稳定性与高清优化)
  * ------------------------------------------------------------
  *  【铁律 · 改代码前先读】
  *   1) 本文件与所有 htm 页面 **禁止出现任何硬编码实测值**：
@@ -14,20 +14,42 @@
  *
  *  数据来源：GET /www/cgi-bin/ztjm-data  (ztjm-rpcd 提供)
  *  无后端（本地预览）时：全部保持 "--"，不加载任何演示数据。
+ *
+ *  R291 稳定性口径（不许回退成 setInterval 轮询）：
+ *   - 链式 setTimeout：上一次请求彻底完成后才排下一次，杜绝请求堆积；
+ *   - 页面隐藏/卸载时停表，回来再续，后台标签不空转；
+ *   - 表格按数据签名增量重建，数据不变不动 DOM；
+ *   - 时钟只用一个 1s 定时器，基准由最近一次成功响应更新。
  * ============================================================ */
 (function () {
   'use strict';
 
   var API = '/www/cgi-bin/ztjm-data';
   var NA = '--';
+  var POLL_MS = 5000;
   var timerClock = null, timerPoll = null, timerTick = null;
+  var inflight = false, stopped = false;
   var bootEpoch = null;      /* 后端给出的设备开机时刻(epoch) */
-  var links = [];            /* 连接时长基准 */
-  var lastOk = false;
+  var clockBase = 0, clockT0 = 0, clockDev = false;
+  var lastData = null;       /* 最近一次成功数据：本地走秒与连接时长都用它 */
+  var sigCache = {};         /* 表格数据签名：不变就不重建 DOM */
+  var domCache = null;       /* 静态节点集合，启动后只查一次 */
 
   /* ---------- 工具 ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function nodes() {
+    if (!domCache) domCache = {
+      k: $$('[data-k]'), meter: $$('[data-meter]'), uptime: $$('[data-uptime]'),
+      bar: $$('[data-bar]'), linkstate: $$('[data-linkstate]'),
+      modeLabel: $$('[data-mode-label]'), modePill: $$('[data-mode-pill]')
+    };
+    return domCache;
+  }
+  /* 轻量签名：只序列化参与表格渲染的字段，不引第三方库 */
+  function sigOf(o) {
+    try { return JSON.stringify(o === undefined ? null : o); } catch (e) { return String(Math.random()); }
+  }
 
   /* 空值归一：undefined/null/''/'null'/'unknown'/NaN → NA */
   function v(x) {
@@ -43,39 +65,36 @@
   function txt(el, val) { if (el) el.textContent = v(val); }
 
   /* ---------- 1. 实时时钟（与设备时间同步） ----------
-   * 优先用后端返回的设备 epoch（设备是权威），前端只做本地走秒；
-   * 后端不可用时退化为浏览器本地时间，并在角标标注"本地"。
+   * 只保留一个 1s 定时器；每次成功响应只更新基准，不再反复 setInterval。
    */
-  function syncClock(d) {
-    var elT = $('#devTime'), elU = $('#devUp'), src = $('#timeSrc');
+  function clockTick() {
+    var elT = $('#devTime'), elU = $('#devUp');
     if (!elT) return;
-
+    var now = clockDev ? clockBase + Math.floor((Date.now() - clockT0) / 1000)
+                       : Math.floor(Date.now() / 1000);
+    elT.textContent = fmtClock(now);
+    if (elU && clockDev) elU.textContent = fmtDur(now - bootEpoch);
+  }
+  function ensureClock() {
+    if (timerClock) return;
+    clockTick();
+    timerClock = setInterval(clockTick, 1000);
+  }
+  function syncClock(d) {
+    var src = $('#timeSrc');
     if (d && d.time && isFinite(d.time.epoch)) {
       bootEpoch = Number(d.time.epoch) - (Number(d.time.uptime_s) || 0);
-      var base = Number(d.time.epoch);
-      var t0 = Date.now();
-      var tick = function () {
-        var now = base + Math.floor((Date.now() - t0) / 1000);
-        elT.textContent = fmtClock(now);
-        if (elU) elU.textContent = fmtDur(now - bootEpoch);
-      };
-      tick();
-      if (timerClock) clearInterval(timerClock);
-      timerClock = setInterval(tick, 1000);
+      clockBase = Number(d.time.epoch);
+      clockT0 = Date.now();
+      clockDev = true;
       if (src) { src.textContent = '设备时间'; src.dataset.src = 'dev'; }
-      lastOk = true;
-    } else {
-      /* 无后端：不编造设备时间，用浏览器本地并如实标注 */
-      var lb = function () {
-        var n = new Date();
-        elT.textContent = fmtClock(Math.floor(n.getTime() / 1000));
-      };
-      lb();
-      if (timerClock) clearInterval(timerClock);
-      timerClock = setInterval(lb, 1000);
-      if (src) { src.textContent = '本地时间（未连设备）'; src.dataset.src = 'local'; }
-      lastOk = false;
+      ensureClock();
+      return true;
     }
+    clockDev = false;
+    if (src) { src.textContent = '本地时间（未连设备）'; src.dataset.src = 'local'; }
+    ensureClock();
+    return false;
   }
   function fmtClock(ep) {
     var d = new Date(ep * 1000), p = function (n) { return n < 10 ? '0' + n : '' + n; };
@@ -108,22 +127,17 @@
     var hit = null, key = String(v(mode) === NA ? '' : mode).trim();
     for (var i = 0; i < MODE_MAP.length; i++) if (MODE_MAP[i].re.test(key)) { hit = MODE_MAP[i]; break; }
     var label = hit ? hit.label : NA;
-
-    $$('[data-mode-label]').forEach(function (el) { el.textContent = label; });
-    /* 胶囊互斥高亮 */
-    $$('[data-mode-pill]').forEach(function (el) {
+    nodes().modeLabel.forEach(function (el) { el.textContent = label; });
+    nodes().modePill.forEach(function (el) {
       var on = hit && el.dataset.modePill === hit.label;
       el.classList.toggle('is-on', !!on);
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    /* 页面标题后缀 */
     if (hit) document.title = document.title.split(' · ')[0] + ' · ' + hit.label;
     return label;
   }
 
-  /* ---------- 3. 信号条 ----------
-   * 数值在色条右侧同一基线；无值 → 整条置灰 + 游标居中 + "--"
-   */
+  /* ---------- 3. 信号条 ---------- */
   function paintMeter(box, rssi) {
     if (!box) return;
     var fill = $('.meter-fill', box), cur = $('.meter-cursor', box),
@@ -163,12 +177,13 @@
     d = d || {};
     var W = d.wireless || {}, S = d.system || {}, N = d.network || {},
       P = d.peer || {}, L = d.links || [], I = d.interfaces || [];
+    var C = nodes();
+    lastData = d;
 
     applyMode(W.mode);
-    syncClock(d);
+    var ok = syncClock(d);
 
-    /* 通用键值 */
-    $$('[data-k]').forEach(function (el) {
+    C.k.forEach(function (el) {
       var k = el.dataset.k, val = null;
       var seg = k.split('.');
       if (seg[0] === 'wireless') val = W[seg[1]];
@@ -177,20 +192,17 @@
       else if (seg[0] === 'peer') val = P[seg[1]];
       else if (seg[0] === 'self') val = (d.self || {})[seg[1]];
       if (val === undefined || val === null) return;   /* 保留 HTML 里的 -- */
-      if (typeof val === 'object') {
-        if (seg[2]) txt(el, val[seg[2]]);
-      } else txt(el, val);
+      if (typeof val === 'object') { if (seg[2]) txt(el, val[seg[2]]); }
+      else txt(el, val);
     });
 
-    /* 信号条 */
-    $$('[data-meter]').forEach(function (box) {
+    C.meter.forEach(function (box) {
       var src = box.dataset.meter;
       var r = src.indexOf('peer') === 0 ? P.rssi : W.rssi;
       if (src.indexOf('peerAvg') === 0) r = P.rssi_avg;
       paintMeter(box, r);
     });
 
-    /* 坐标 + 距离（缺坐标 → --，不估算） */
     var sc = (d.self || {}).coord, pc = P.coord;
     txt($('#selfCoord'), fmtCoord(sc));
     txt($('#peerCoord'), fmtCoord(pc));
@@ -198,22 +210,21 @@
     txt($('#linkDist'), km === null ? NA : (km < 1 ? (Math.round(km * 1000) + ' m') : (km.toFixed(2) + ' km')));
 
     /* 连接时长：用后端给的 since(epoch) 或 uptime_s */
-    $$('[data-uptime]').forEach(function (el) {
+    C.uptime.forEach(function (el) {
       var s = el.dataset.uptime;
       var ep = (s === 'link') ? W.link_since : (s === 'peer' ? P.link_since : bootEpoch);
       if (!ep) { txt(el, W.link_uptime || NA); return; }
       el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
     });
 
-    /* 表格：关联终端 / 接口 / 路由 / 租约 / 日志 */
+    /* 表格：数据签名相同则跳过重建，避免长时间运行 DOM 反复抖动 */
     fillTable('#tblClients', L, ['mac', 'ip', 'rssi', 'rate', 'dist']);
     fillTable('#tblIfaces', I, ['name', 'proto', 'ip', 'mac', 'rx', 'tx']);
     fillTable('#tblRoutes', d.routes || [], ['dst', 'gw', 'dev', 'metric']);
     fillTable('#tblLeases', d.leases || [], ['mac', 'ip', 'host', 'expire']);
     fillLog(d.log || []);
 
-    /* 进度条 */
-    $$('[data-bar]').forEach(function (el) {
+    C.bar.forEach(function (el) {
       var k = el.dataset.bar, pct = null;
       if (k === 'mem') pct = S.mem_pct; else if (k === 'load') pct = S.load_pct;
       else if (k === 'disk') pct = S.disk_pct; else if (k === 'temp') pct = S.temp_pct;
@@ -225,14 +236,13 @@
       if (lab) lab.textContent = pct === null ? NA : (Math.round(pct) + '%');
     });
 
-    /* 连接状态灯：只有真的连上才绿 */
-    $$('[data-linkstate]').forEach(function (el) {
+    C.linkstate.forEach(function (el) {
       var on = W.associated;
       el.dataset.state = (on === true) ? 'up' : (on === false ? 'down' : 'na');
       txt($('[data-linkstate-txt]'), on === true ? '已连接' : (on === false ? '未连接' : NA));
     });
 
-    document.body.dataset.haveData = lastOk ? '1' : '0';
+    document.body.dataset.haveData = ok ? '1' : '0';
   }
   function fmtCoord(c) {
     if (!c) return NA;
@@ -244,6 +254,9 @@
   function fillTable(sel, rows, cols) {
     var tb = $(sel); if (!tb) return;
     var body = tb.tagName === 'TBODY' ? tb : $('tbody', tb); if (!body) return;
+    var sig = sigOf(rows);
+    if (sigCache[sel] === sig) return;
+    sigCache[sel] = sig;
     body.textContent = '';
     if (!rows || !rows.length) {
       var tr = document.createElement('tr');
@@ -266,6 +279,9 @@
   }
   function fillLog(rows) {
     var body = $('#tblLog tbody') || $('#logBox'); if (!body) return;
+    var sig = sigOf(rows);
+    if (sigCache.log === sig) return;
+    sigCache.log = sig;
     body.textContent = '';
     if (!rows || !rows.length) {
       var d = document.createElement('div');
@@ -279,39 +295,72 @@
     });
   }
 
-  /* ---------- 6. 拉取 ---------- */
+  /* ---------- 6. 拉取：链式 setTimeout，杜绝并发堆积 ---------- */
+  function failed() {
+    syncClock(null); applyMode(null);
+    document.body.dataset.haveData = '0';
+  }
   function pull() {
+    if (stopped || inflight || (document.hidden === true)) { schedule(); return; }
+    inflight = true;
     var done = false;
     var x = new XMLHttpRequest();
+    var finish = function () {
+      if (done || stopped) return;
+      done = true; inflight = false; schedule();
+    };
     x.open('GET', API + '?_=' + Date.now(), true);
     x.timeout = 4000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4 || done) return;
-      done = true;
       if (x.status === 200) {
         try { fill(JSON.parse(x.responseText)); }
-        catch (e) { syncClock(null); applyMode(null); lastOk = false; }
-      } else { syncClock(null); applyMode(null); lastOk = false; document.body.dataset.haveData = '0'; }
+        catch (e) { failed(); }
+      } else failed();
+      finish();
     };
-    x.onerror = x.ontimeout = function () { if (!done) { done = true; syncClock(null); applyMode(null); document.body.dataset.haveData = '0'; } };
-    try { x.send(); } catch (e) { }
+    x.onerror = x.ontimeout = function () { failed(); finish(); };
+    try { x.send(); } catch (e) { failed(); finish(); }
+  }
+  function schedule() {
+    if (timerPoll) clearTimeout(timerPoll);
+    if (stopped) return;
+    timerPoll = setTimeout(pull, POLL_MS);
+  }
+  function pause() {
+    stopped = true;
+    if (timerPoll) { clearTimeout(timerPoll); timerPoll = null; }
+  }
+  function resume() {
+    if (!stopped) return;
+    stopped = false;
+    schedule();
   }
 
   /* ---------- 7. 启动 ---------- */
   function boot() {
     applyMode(null); syncClock(null);      /* 先全部置 --，不闪假值 */
-    $$('[data-meter]').forEach(function (b) { paintMeter(b, null); });
-    pull();
-    if (timerPoll) clearInterval(timerPoll);
-    timerPoll = setInterval(pull, 5000);   /* 5s 轮询，与 UBNT 观感一致 */
+    nodes().meter.forEach(function (b) { paintMeter(b, null); });
     if (timerTick) clearInterval(timerTick);
     timerTick = setInterval(function () {   /* 连接时长本地走秒 */
-      $$('[data-uptime]').forEach(function (el) {
+      var d = lastData || {}, W = d.wireless || {}, P = d.peer || {};
+      nodes().uptime.forEach(function (el) {
         var s = el.dataset.uptime;
-        var ep = (s === 'link') ? (window.__ls || 0) : (s === 'peer' ? (window.__ps || 0) : bootEpoch || 0);
+        var ep = (s === 'link') ? W.link_since : (s === 'peer' ? P.link_since : bootEpoch);
         if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
       });
     }, 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) pause(); else resume();
+    });
+    if (window.addEventListener) {
+      window.addEventListener('pagehide', function () {
+        pause();
+        if (timerClock) { clearInterval(timerClock); timerClock = null; }
+        if (timerTick) { clearInterval(timerTick); timerTick = null; }
+      });
+    }
+    pull();   /* 首次立即拉一次，之后由 schedule() 串行排 */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

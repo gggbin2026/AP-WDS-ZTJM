@@ -19,6 +19,33 @@
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
+# ---------- CGI 头（R291：显式 JSON 头 + 禁缓存） ----------
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+
+# ---------- 轻量结果缓存（R291 稳定性：防多标签/慢后端反复 fork） ----------
+# 主题前端 5s 拉一次；后端一次采集要 fork 几十个 uci/iw/iwinfo/awk。
+# 3 秒内的重复请求直接复用 /tmp(tmpfs) 上几 KB 的 JSON，不额外起进程链。
+CACHE=/tmp/ztjm-data.cache
+CACHE_TS=/tmp/ztjm-data.ts
+LOCK=/tmp/ztjm-data.lock
+CACHE_TTL=3
+NOW="$(date +%s 2>/dev/null)"; case "$NOW" in ''|*[!0-9]*) NOW=0 ;; esac
+if [ "$NOW" -gt 0 ] && [ -f "$CACHE" ] && [ -f "$CACHE_TS" ]; then
+  TS="$(cat "$CACHE_TS" 2>/dev/null)"; case "$TS" in ''|*[!0-9]*) TS=0 ;; esac
+  if [ $((NOW - TS)) -lt "$CACHE_TTL" ]; then cat "$CACHE" 2>/dev/null; exit 0; fi
+fi
+# 并发锁：已有 CGI 在采集时回上一份缓存（略旧但有真值），不排队、不堆叠
+if ! mkdir "$LOCK" 2>/dev/null; then
+  LOCKTS="$(cat "$LOCK/ts" 2>/dev/null)"; case "$LOCKTS" in ''|*[!0-9]*) LOCKTS=0 ;; esac
+  if [ "$NOW" -gt 0 ] && [ $((NOW - LOCKTS)) -lt 15 ]; then
+    [ -f "$CACHE" ] && cat "$CACHE" 2>/dev/null
+    exit 0
+  fi
+  rm -rf "$LOCK" 2>/dev/null
+  mkdir "$LOCK" 2>/dev/null
+fi
+[ -d "$LOCK" ] && echo "$NOW" > "$LOCK/ts" 2>/dev/null
+
 # ---------- JSON 基础 ----------
 jstr() { # 转义字符串
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/ /g' | tr -d '\n\r'
@@ -173,54 +200,69 @@ peer_ip_from_arp() {
 }
 
 # ---------- 主输出 ----------
+# R291：一次采集内复用的值先算好，避免同一次 CGI 重复 fork 同名命令
 STA_MAC="$(pick_sta)"
-MODE="$(wlan_mode)"
+V_mode="$(wlan_mode)"
+V_ssid="$(wlan_ssid)"; V_chan="$(wlan_chan)"; V_freq="$(wlan_freq)"
+V_rate="$(wlan_rate)"; V_rssi="$(wlan_rssi)"; V_noise="$(wlan_noise)"
+V_txpower="$(wlan_txpower)"; V_assoc="$(wlan_assoc)"
+V_host="$(hostname)"; V_model="$(board_model)"; V_board="$(board_name)"
+V_fw="$(firmware)"; V_kernel="$(kernel)"
+V_uptime="$(uptime_s)"; V_epoch="$(epoch_now)"
+V_mem="$(mem_pct)"; V_load="$(load_pct)"; V_disk="$(disk_pct)"; V_temp="$(temp_c)"
+V_coord="$(coord_or_null)"
+V_selfip="$(self_ipmac)"; V_selfmac="$(self_mac)"; V_peerip="$(peer_ip_from_arp)"
+V_peermac="$(peer_mac)"
+
+TMP=/tmp/ztjm-data.tmp.$$
+trap 'rm -rf "$LOCK" "$TMP" 2>/dev/null' EXIT
+exec 3>&1 1>"$TMP"
 
 printf '{'
 # --- wireless ---
 printf '"wireless":{'
-printf '%s,' "$(kv_s mode "$MODE")"
-printf '%s,' "$(kv_s ssid "$(wlan_ssid)")"
-printf '%s,' "$(kv_n channel "$(wlan_chan)")"
-printf '%s,' "$(kv_n freq_mhz "$(wlan_freq)")"
-printf '%s,' "$(kv_n rate_mbps "$(wlan_rate)")"
-printf '%s,' "$(kv_n rssi "$(wlan_rssi)")"
-printf '%s,' "$(kv_n noise "$(wlan_noise)")"
-printf '%s,' "$(kv_s txpower "$(wlan_txpower)")"
-printf '%s,' "$(kv_n assoc_count "$(wlan_assoc)")"
+printf '%s,' "$(kv_s mode "$V_mode")"
+printf '%s,' "$(kv_s ssid "$V_ssid")"
+printf '%s,' "$(kv_n channel "$V_chan")"
+printf '%s,' "$(kv_n freq_mhz "$V_freq")"
+printf '%s,' "$(kv_n rate_mbps "$V_rate")"
+printf '%s,' "$(kv_n rssi "$V_rssi")"
+printf '%s,' "$(kv_n noise "$V_noise")"
+printf '%s,' "$(kv_s txpower "$V_txpower")"
+printf '%s,' "$(kv_n assoc_count "$V_assoc")"
 printf '%s,' "$(kv_b associated "$([ -n "$STA_MAC" ] && echo true || echo false)")"
 printf '%s'  '"_if":"'"$(jstr "$WL_IF")"'"'
 printf '},'
 # --- self ---
 printf '"self":{'
-printf '%s,' "$(kv_s hostname "$(hostname)")"
-printf '%s,' "$(kv_s model "$(board_model)")"
-printf '%s,' "$(kv_s board "$(board_name)")"
-printf '%s,' "$(kv_s ip "$(self_ipmac)")"
-printf '%s,' "$(kv_s mac "$(self_mac)")"
-printf '%s,' "$(kv_s role "$MODE")"
-printf '"coord":%s' "$(coord_or_null)"
+printf '%s,' "$(kv_s hostname "$V_host")"
+printf '%s,' "$(kv_s model "$V_model")"
+printf '%s,' "$(kv_s board "$V_board")"
+printf '%s,' "$(kv_s ip "$V_selfip")"
+printf '%s,' "$(kv_s mac "$V_selfmac")"
+printf '%s,' "$(kv_s role "$V_mode")"
+printf '"coord":%s' "$V_coord"
 printf '},'
 # --- peer（本端只能看到 MAC；其余需对端回报）---
 printf '"peer":{'
-printf '%s,' "$(kv_s mac "$(peer_mac)")"
-printf '%s,' "$(kv_s ip "$(peer_ip_from_arp)")"
-printf '%s,' "$(kv_n rssi "$(wlan_rssi)")"
+printf '%s,' "$(kv_s mac "$V_peermac")"
+printf '%s,' "$(kv_s ip "$V_peerip")"
+printf '%s,' "$(kv_n rssi "$V_rssi")"
 printf '%s'  '"coord":null'
 printf '},'
 # --- system ---
 printf '"system":{'
-printf '%s,' "$(kv_s hostname "$(hostname)")"
-printf '%s,' "$(kv_s model "$(board_model)")"
-printf '%s,' "$(kv_s firmware "$(firmware)")"
-printf '%s,' "$(kv_s kernel "$(kernel)")"
-printf '%s,' "$(kv_s board "$(board_name)")"
-printf '%s,' "$(kv_n uptime_s "$(uptime_s)")"
-printf '%s,' "$(kv_n mem_pct "$(mem_pct)")"
-printf '%s,' "$(kv_n load_pct "$(load_pct)")"
-printf '%s,' "$(kv_n disk_pct "$(disk_pct)")"
-printf '%s,' "$(kv_n temp_c "$(temp_c)")"
-printf '"coord":%s' "$(coord_or_null)"
+printf '%s,' "$(kv_s hostname "$V_host")"
+printf '%s,' "$(kv_s model "$V_model")"
+printf '%s,' "$(kv_s firmware "$V_fw")"
+printf '%s,' "$(kv_s kernel "$V_kernel")"
+printf '%s,' "$(kv_s board "$V_board")"
+printf '%s,' "$(kv_n uptime_s "$V_uptime")"
+printf '%s,' "$(kv_n mem_pct "$V_mem")"
+printf '%s,' "$(kv_n load_pct "$V_load")"
+printf '%s,' "$(kv_n disk_pct "$V_disk")"
+printf '%s,' "$(kv_n temp_c "$V_temp")"
+printf '"coord":%s' "$V_coord"
 printf '},'
 # --- network：网口只报网口速率 ---
 printf '"network":{'
@@ -239,7 +281,16 @@ for p in $(ls /sys/class/net 2>/dev/null | grep -E '^(eth|wan|lan)' | head -8); 
 done
 printf ']},'
 # --- time：设备时间权威 ---
-printf '"time":{"epoch":%s,"uptime_s":%s},' "$(num_or_null "$(epoch_now)")" "$(num_or_null "$(uptime_s)")"
+printf '"time":{"epoch":%s,"uptime_s":%s},' "$(num_or_null "$V_epoch")" "$(num_or_null "$V_uptime")"
 # --- 列表：无数据给空数组，页面显示 -- ---
 printf '"links":[],"interfaces":[],"routes":[],"leases":[],"log":[]'
 printf '}\n'
+
+# ---------- 输出并落缓存（原子 mv，读端永远看到完整 JSON） ----------
+exec 1>&3
+cat "$TMP" 2>/dev/null
+mv -f "$TMP" "$CACHE" 2>/dev/null
+[ "$NOW" -gt 0 ] && echo "$NOW" > "$CACHE_TS" 2>/dev/null
+rm -rf "$LOCK" "$TMP" 2>/dev/null
+trap - EXIT
+exit 0

@@ -19,8 +19,23 @@ body{
   background:var(--uf-bg); color:var(--uf-tx);
   font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
   font-variant-numeric:tabular-nums;
+  /* R291 高清：高 DPI 屏字体不发虚、字距稳定 */
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
 }
 a{color:inherit;text-decoration:none}
+
+/* R291 稳定性：局部重排隔离 + 高 DPI 细边框 + 尊重减少动效 */
+.uf-card,.logbox,.uf-tb{contain:layout paint}
+@media (min-resolution:2dppx){
+  .uf-card,.uf-tb th,.uf-tb td,.uf-kv{border-bottom-width:.5px}
+  .uf-top,.uf-side{border-width:0 0 .5px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  .meter-cursor,.bar>i{transition:none}
+}
+.uf-kv>b{overflow-wrap:anywhere}
 
 /* ---- 顶栏 ---- */
 .uf-top{height:56px;display:flex;align-items:center;justify-content:space-between;

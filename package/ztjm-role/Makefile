@@ -25,13 +25,23 @@ define Package/ztjm-role/description
  主机名带 MAC 防重名、NTP 内网授时。默认值全部可 uci 覆盖。
 endef
 
+# R291 按配置清单 17 节同构约束：与另两包一样显式定义空 Build/Configure，
+# 不继承 package-defaults.mk 里可能在空 PKG_BUILD_DIR 跑 configure 的缺省规则。
+define Build/Configure
+endef
 define Build/Compile
-	# 纯脚本，无需编译
+endef
+
+# R291 覆盖更新：把 /etc/config/ztjm 标为 conffile，
+# opkg 升级时用户改过的 SSID/密码/IP/NTP 不被默认值回滚。
+define Package/ztjm-role/conffiles
+/etc/config/ztjm
 endef
 
 define Package/ztjm-role/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/sbin/ztjm-role $(1)/usr/sbin/ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/sbin/ztjm-update $(1)/usr/sbin/ztjm-update
 
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/libexec/rpcd/ztjm $(1)/usr/libexec/rpcd/ztjm

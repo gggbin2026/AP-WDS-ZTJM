@@ -56,15 +56,14 @@ fi
 # cgi 可执行
 chmod +x /www/cgi-bin/ztjm-role 2>/dev/null
 chmod +x /usr/sbin/ztjm-role 2>/dev/null
+chmod +x /usr/sbin/ztjm-update 2>/dev/null
 chmod +x /usr/libexec/rpcd/ztjm 2>/dev/null
 
 # 装完清 LuCI 缓存 —— 这是"装完白屏"最常见原因
-rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
+# R291 修复：旧版这里提前 exit 0，导致下面 luci-reload 是死代码，缓存没清干净
+rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
+luci-reload >/dev/null 2>&1
 [ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload 2>/dev/null
 [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload 2>/dev/null
 
 exit 0
-
-# 装完清 LuCI 缓存，避免装完白屏/按钮不出现
-rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
-luci-reload >/dev/null 2>&1
