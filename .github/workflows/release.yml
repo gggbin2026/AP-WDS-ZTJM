@@ -278,6 +278,29 @@ jobs:
           echo "--- 可用编译目标 ---"
           ( cd "$D" && make help 2>/dev/null | grep -i ztjm || echo "(make help 未列出，继续)" )
 
+          # ===== #20 根因：包必须被 .config 选中 =====
+          # OpenWrt subdir.mk 只为 $(package/builddirs) 里的路径生成
+          # package/<path>/compile 目标；builddirs 由 .packagedeps 的
+          # package-$(CONFIG_PACKAGE_x) 决定。未写 CONFIG_PACKAGE_x=m 时
+          # 目标不存在 → "No rule to make target"，且单线程重试也一样挂。
+          # 这是 SDK 单包编译的标准前提（gh-action-sdk 也这么做）。
+          echo "--- 写入 .config 并 defconfig ---"
+          cd "$D"
+          for p in "${{ env.THEME_PKG }}" "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}"; do
+            [ -d "package/ztjm/$p" ] || continue
+            if grep -q "^CONFIG_PACKAGE_${p}=" .config; then
+              sed -i "s|^CONFIG_PACKAGE_${p}=.*|CONFIG_PACKAGE_${p}=m|" .config
+            else
+              echo "CONFIG_PACKAGE_${p}=m" >> .config
+            fi
+          done
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
+          make defconfig || echo "::warning::make defconfig 失败，编译步用直接进目录方式兜底"
+          echo "--- defconfig 后三包选中状态 ---"
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
+          echo "--- .packagedeps 里三包路径 ---"
+          grep -E 'package-\$\(CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)\)' tmp/.packagedeps 2>/dev/null || echo "(未生成，编译步将用直接进目录方式兜底)"
+
       - name: 编译
         run: |
           set -e
@@ -294,30 +317,32 @@ jobs:
           done
           echo "--- 包源码清单 ---"
           find package/ztjm -maxdepth 3 -type f | sort | head -60
+          echo "--- .config 选中状态（#20 修复点）---"
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
 
-          # 关键：路径必须写全到包目录；pipefail 保证 make 失败能被捕获
-          if ! make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-theme1.log; then
-            echo "::warning::主题编译失败，重试一次（单线程，便于看错误）"
-            if ! make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j1 2>&1 | tee /tmp/build-theme2.log; then
-              echo "--- 主题编译错误摘要（末尾，防日志截断）---"
-              grep -inE 'error|no such file|no rule|missing|failed|cannot|undefined|未定义' \
-                /tmp/build-theme2.log | tail -40 || true
-              exit 1
-            fi
-          fi
-          if [ -d package/ztjm/${{ env.RPCD_PKG }} ]; then
-            if ! make package/ztjm/${{ env.RPCD_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-rpcd.log; then
-              echo "::warning::ztjm-rpcd 编译失败，仅发布主题包"
-              grep -inE 'error|no such file|no rule|missing|failed' /tmp/build-rpcd.log | tail -20 || true
-            fi
-          fi
-          if [ -d package/ztjm/${{ env.ROLE_PKG }} ]; then
-            if ! make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-role1.log \
-               && ! make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j1 2>&1 | tee /tmp/build-role2.log; then
-              echo "::warning::ztjm-role build failed, keep theme+rpcd"
-              grep -inE 'error|no such file|no rule|missing|failed' /tmp/build-role2.log | tail -20 || true
-            fi
-          fi
+          # 统一编译函数：① 路径目标并行 ② 路径目标单线程
+          # ③ 直接进包目录（绕开 metadata/subdir.mk，不依赖 .config 选中）
+          # 三级都失败才报错，且把错误摘要放步骤末尾防 GitHub 日志截断
+          build_pkg() {
+            p="$1"
+            echo "=== 编译 $p ==="
+            if make "package/ztjm/$p/compile" V=s -j$(nproc) 2>&1 | tee "/tmp/build-$p-1.log"; then return 0; fi
+            echo "::warning::$p 首次失败，单线程重试"
+            if make "package/ztjm/$p/compile" V=s -j1 2>&1 | tee "/tmp/build-$p-2.log"; then return 0; fi
+            echo "::warning::$p 路径目标失败，改用直接进包目录方式兜底"
+            if make -C "package/ztjm/$p" TOPDIR="$D" INCLUDE_DIR="$D/include" \
+                 compile V=s -j1 2>&1 | tee "/tmp/build-$p-3.log"; then return 0; fi
+            echo "--- $p 编译错误摘要（防日志截断）---"
+            grep -inE 'error|no such file|no rule|missing|failed|cannot|undefined' \
+              /tmp/build-$p-*.log | tail -50 || true
+            return 1
+          }
+
+          build_pkg "${{ env.THEME_PKG }}" || exit 1
+          for p in "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}"; do
+            [ -d "package/ztjm/$p" ] || continue
+            build_pkg "$p" || echo "::warning::$p 编译失败，仅发布其余包"
+          done
           echo "--- 产物 ---"
           find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" \) -print
 

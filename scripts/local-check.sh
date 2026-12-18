@@ -55,5 +55,18 @@ grep -q "/www/cgi-bin/ztjm-data" package/ztjm-rpcd/Makefile \
   && grep -q "rate_mbps" package/ztjm-rpcd/files/usr/bin/ztjm-data.sh \
   && echo "OK  速率 CGI 与 rate_mbps" || { echo "FAIL 数据链路断"; fail=1; }
 echo
+echo "== 7. R190 资源隔离（6.18=.ut / 5.4=.htm + login.htm） =="
+Z6=resources-6.18/resources/luci-static/ztjm; Z5=resources-5.4/resources/luci-static/ztjm
+B6=$(find "$Z6" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1)
+B5=$(find "$Z5" -maxdepth 1 -name '*.ut' | head -1)
+N6=$(find "$Z6" -maxdepth 1 -name '*.ut' | wc -l)
+if [ -z "$B6" ] && [ -z "$B5" ] && [ "$N6" -ge 3 ] \
+   && [ -f "$Z6/login.htm" ] && [ -f "$Z5/login.htm" ] \
+   && [ -f "$Z6/css/cascade.css" ] && [ -f "$Z5/css/cascade.css" ]; then
+  echo "OK  6.18 无业务.htm($N6 个.ut) / 5.4 无.ut / 两内核 login.htm+cascade.css 齐"
+else
+  echo "FAIL 资源隔离不符 R190: B6=$B6 B5=$B5 N6=$N6"; fail=1
+fi
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
