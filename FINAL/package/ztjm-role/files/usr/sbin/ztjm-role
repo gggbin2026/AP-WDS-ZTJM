@@ -1,0 +1,287 @@
+#!/bin/sh
+# ztjm-role —— WDS主 / WDS客户端 / AP 三角色切换引擎（noarch，纯shell）
+# 移植自 5.4仓 vs010-role / vs010-wds-pair / vs010-apply-config 与 6.18仓 nwrt-apply-mode
+#
+# 用法:
+#   ztjm-role show                 查看当前角色
+#   ztjm-role master|client|ap     切到指定角色
+#   ztjm-role commit <mode>        应用副作用(无线/主机名/NTP)——内部调用
+#   ztjm-role rollback             回滚到上一角色——内部/守护调用
+#   ztjm-role confirm              确认当前角色可用，取消回滚——守护调用
+#
+# 设计铁律(与固件仓一致):
+#   * 主 .241 / 客 .242 / AP .241，掩码 /22，本机不发DHCP、防火墙关
+#   * WDS: 只开5G(4addr二层桥)，2.4G整段关
+#   * AP : 双频同SSID同密码
+#   * 所有默认值来自 /etc/config/ztjm，用户改过的项不覆盖
+#   * 只写UCI + reload，不装内核模块、不碰驱动
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+CFG=/etc/config/ztjm
+STATE_DIR=/etc/ztjm
+ROLE_FILE=$STATE_DIR/role
+PREV_FILE=$STATE_DIR/role.prev
+IPFILE=$STATE_DIR/ipaddr
+MASKFILE=$STATE_DIR/netmask
+LOG_TAG=ztjm-role
+
+# ---------- 基础工具 ----------
+log() { logger -t "$LOG_TAG" -p daemon.info "$*" 2>/dev/null; echo "[ztjm-role] $*"; }
+warn(){ logger -t "$LOG_TAG" -p daemon.warn  "$*" 2>/dev/null; }
+
+# uci 取值：config/ztjm 优先，取不到给默认
+cfg() { # cfg <section> <option> <default>
+	local v
+	v=$(uci -q get "ztjm.$1.$2" 2>/dev/null)
+	[ -n "$v" ] && echo "$v" || echo "$3"
+}
+
+# 找 5G / 2.4G 的 wifi-iface 段名（不同固件命名不同：default_radio1 / wifi1 / ath1 ...）
+find_iface() { # find_iface <band:5g|24g>
+	local band="$1" s m hw
+	# 用户可在 /etc/config/ztjm 的 wireless 段写死 ifname_5g / ifname_24
+	if [ "$band" = 5g ]; then
+		s=$(uci -q get ztjm.wireless.ifname_5g 2>/dev/null)
+		[ -n "$s" ] && { echo "$s"; return; }
+	else
+		s=$(uci -q get ztjm.wireless.ifname_24 2>/dev/null)
+		[ -n "$s" ] && { echo "$s"; return; }
+	fi
+	for s in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.]*\)\.mode=.*/\1/p'); do
+		m=$(uci -q get "wireless.$s.mode" 2>/dev/null)
+		hw=$(uci -q get "wireless.$s.hwmode" 2>/dev/null)
+		case "$hw" in
+			11a|11na|11ac|11axa|11axa|11be) [ "$band" = 5g ] && { echo "$s"; return; } ;;
+			11b|11g|11ng|11axg)             [ "$band" = 24g ] && { echo "$s"; return; } ;;
+		esac
+	done
+	# 兜底：5G 常见 default_radio1，2.4G 常见 default_radio0
+	[ "$band" = 5g ] && echo default_radio1 || echo default_radio0
+}
+
+find_radio() { # find_radio <band>
+	local band="$1" r hw
+	for r in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.]*\)\.hwmode=.*/\1/p'); do
+		hw=$(uci -q get "wireless.$r.hwmode" 2>/dev/null)
+		case "$hw" in
+			11a|11na|11ac|11axa|11be) [ "$band" = 5g ] && { echo "$r"; return; } ;;
+			11b|11g|11ng|11axg)       [ "$band" = 24g ] && { echo "$r"; return; } ;;
+		esac
+	done
+	[ "$band" = 5g ] && echo radio1 || echo radio0
+}
+
+mac_tail() {
+	local mac
+	mac=$(uci -q get wireless."$(find_iface 5g)".macaddr 2>/dev/null)
+	[ -z "$mac" ] && mac=$(cat /sys/class/net/wlan0/address 2>/dev/null)
+	[ -z "$mac" ] && mac=$(cat /sys/class/ieee80211/phy0/macaddress 2>/dev/null)
+	[ -z "$mac" ] && mac=0000
+	mac=$(echo "$mac" | tr -d ':' | tail -c 5)
+	echo "${mac:-0000}"
+}
+
+# ---------- IP / 主机名 / NTP ----------
+set_ip() { # set_ip <ip> <mask>
+	local ip="$1" mask="$2"
+	[ -z "$ip" ] && return 1
+	uci -q set network.lan.ipaddr="$ip"
+	uci -q set network.lan.netmask="${mask:-255.255.252.0}"
+	uci -q delete network.lan.proto 2>/dev/null
+	uci -q set  network.lan.proto=static
+	uci commit network
+	mkdir -p "$STATE_DIR"
+	echo "$ip"   > "$IPFILE"
+	echo "$mask" > "$MASKFILE"
+	log "IP 固化为 $ip/${mask}"
+}
+
+add_extra_ip() {
+	local e
+	e=$(cfg global extra_ip '')
+	[ -z "$e" ] && return 0
+	ip addr show dev br-lan 2>/dev/null | grep -q "$e" && return 0
+	ip addr add "$e/24" dev br-lan 2>/dev/null && log "附加管理IP: $e" \
+		|| warn "附加IP $e 添加失败（br-lan 未就绪？开机脚本会重试）"
+}
+
+set_hostname() {
+	local role="$1" base suf hn
+	case "$role" in
+		ap) base=$(uci -q get ztjm.global.host_ap 2>/dev/null); base=${base:-ztjm-ap} ;;
+		*)  base=$(uci -q get ztjm.global.host_wds 2>/dev/null); base=${base:-ztjm-wds} ;;
+	esac
+	suf=$(cfg global host_suffix 1)
+	if [ "$suf" = 1 ]; then hn="${base}-$(mac_tail)"; else hn="$base"; fi
+	uci -q set system.@system[0].hostname="$hn"
+	uci commit system
+	hostname "$hn" 2>/dev/null
+	log "主机名: $hn"
+}
+
+set_ntp() {
+	local en srv extra
+	en=$(cfg ntp enabled 1)
+	[ "$en" != 1 ] && return 0
+	srv=$(cfg ntp server 172.10.10.241)
+	extra=$(cfg ntp extra '')
+	uci -q delete system.ntp.server 2>/dev/null
+	uci -q add_list system.ntp.server="$srv"
+	for x in $extra; do uci -q add_list system.ntp.server="$x"; done
+	uci commit system
+	/etc/init.d/sysntpd restart 2>/dev/null || true
+	log "NTP 指向内网: $srv ${extra}"
+}
+
+# ---------- 无线 ----------
+# WDS: 5G = mode ap|sta + wds 1 (4addr 二层桥)；2.4G 整段关
+wds_wireless() { # wds_wireless <master|client>
+	local role="$1" i5 i24 r5 r24
+	i5=$(find_iface 5g);  i24=$(find_iface 24g)
+	r5=$(find_radio 5g);  r24=$(find_radio 24g)
+	local ssid key
+	ssid=$(cfg wireless ssid_5g WDS-Z)
+	key=$(cfg wireless key '')
+
+	# 5G
+	if uci -q get "wireless.$i5" >/dev/null 2>&1; then
+		if [ "$role" = master ]; then
+			uci -q set "wireless.$i5.mode=ap"
+		else
+			uci -q set "wireless.$i5.mode=sta"
+		fi
+		uci -q set "wireless.$i5.wds=1"
+		uci -q set "wireless.$i5.ssid=$ssid"
+		uci -q set "wireless.$i5.network=lan"          # 纯二层桥
+		uci -q set "wireless.$i5.encryption=psk2"
+		[ -n "$key" ] && uci -q set "wireless.$i5.key=$key"
+		uci -q set "wireless.$i5.disabled=0"
+	else
+		warn "找不到 5G wifi-iface，跳过无线配置"
+	fi
+	# 2.4G 整段关（radio + iface 都关）
+	uci -q set "wireless.$r24.disabled=1" 2>/dev/null
+	uci -q set "wireless.$i24.disabled=1" 2>/dev/null
+	uci commit wireless
+	log "无线: 5G=$role(wds=1,4addr二层桥) / 2.4G 已关闭 (iface5g=$i5, iface24=$i24)"
+}
+
+# AP: 双频同SSID同密码，2.4G + 5G 都开
+ap_wireless() {
+	local i5 i24 r24 ssid5 ssid24 key
+	i5=$(find_iface 5g); i24=$(find_iface 24g); r24=$(find_radio 24g)
+	ssid5=$(cfg wireless ssid_5g AP-WIFI)
+	ssid24=$(cfg wireless ssid_24 "$ssid5")
+	key=$(cfg wireless key '')
+	uci -q set "wireless.$i5.mode=ap"     2>/dev/null
+	uci -q set "wireless.$i5.wds=0"       2>/dev/null
+	uci -q set "wireless.$i5.ssid=$ssid5" 2>/dev/null
+	uci -q set "wireless.$i5.network=lan" 2>/dev/null
+	uci -q set "wireless.$i5.disabled=0"  2>/dev/null
+	if uci -q get "wireless.$i24" >/dev/null 2>&1; then
+		uci -q set "wireless.$i24.mode=ap"
+		uci -q set "wireless.$i24.wds=0"
+		uci -q set "wireless.$i24.ssid=$ssid24"
+		uci -q set "wireless.$i24.network=lan"
+		uci -q set "wireless.$i24.encryption=psk2"
+		[ -n "$key" ] && uci -q set "wireless.$i24.key=$key"
+		uci -q set "wireless.$i24.disabled=0"
+	fi
+	uci -q set "wireless.$r24.disabled=0" 2>/dev/null
+	uci commit wireless
+	log "无线: AP 双频(5G=$ssid5 / 2.4G=$ssid24) iface5g=$i5 iface24=$i24"
+}
+
+# ---------- 防火墙 / DHCP（关，与固件口径一致） ----------
+harden() {
+	/etc/init.d/firewall disable 2>/dev/null || true
+	uci -q set dhcp.lan.ignore=1 2>/dev/null; uci commit dhcp 2>/dev/null
+	# 纯二层桥：lan 桥已由固件建立（br-lan）；这里只确保不启 DHCP 服务
+	/etc/init.d/dnsmasq disable 2>/dev/null || true
+	log "防火墙关 / 本机DHCP关（与固件一致）"
+}
+
+reload_net() {
+	if [ "$(cfg global wifi_reload 1)" = 1 ]; then
+		wifi reload 2>/dev/null || wifi up 2>/dev/null || true
+	fi
+	reload_network 2>/dev/null || /etc/init.d/network reload 2>/dev/null || true
+	log "网络已重载"
+}
+
+# ---------- 回滚（C：失联自动回滚） ----------
+save_prev() {
+	local cur
+	cur=$(cat "$ROLE_FILE" 2>/dev/null)
+	[ -n "$cur" ] && [ "$cur" != "$1" ] && echo "$cur" > "$PREV_FILE"
+}
+
+rollback() {
+	local prev
+	prev=$(cat "$PREV_FILE" 2>/dev/null)
+	[ -z "$prev" ] && prev=master
+	log "⚠ 回滚到上一可用角色: $prev"
+	# 用 noself 标记，避免回滚时又触发一次看门狗
+	ztjm_role_apply "$prev" 1
+}
+
+# 看门狗：切客户端后 <rollback_sec> 秒内若没人 confirm，就回滚
+arm_watchdog() {
+	local sec="$1"
+	[ -z "$sec" ] || [ "$sec" = 0 ] && return 0
+	rm -f /tmp/ztjm.role.confirm
+	( sleep "$sec"
+	  if [ ! -f /tmp/ztjm.role.confirm ]; then
+	      logger -t ztjm-role -p daemon.warn "切客户端 $sec 秒未确认，触发回滚"
+	      /usr/sbin/ztjm-role rollback
+	  fi
+	) >/dev/null 2>&1 &
+	log "失联回滚看门狗已布防（${sec}s 内需确认）"
+}
+
+confirm() {
+	touch /tmp/ztjm.role.confirm
+	log "角色已确认可用，回滚看门狗解除"
+}
+
+# ---------- 应用 ----------
+ztjm_role_apply() { # ztjm_role_apply <mode> <noself>
+	local mode="$1" noself="${2:-0}" mask ip
+	mask=$(cfg global netmask 255.255.252.0)
+	case "$mode" in
+		master) ip=$(cfg role master ipaddr 172.10.10.241); set_ip "$ip" "$mask"; wds_wireless master ;;
+		client) ip=$(cfg role client ipaddr 172.10.10.242); set_ip "$ip" "$mask"; wds_wireless client ;;
+		ap)     ip=$(cfg role ap     ipaddr 172.10.10.241); set_ip "$ip" "$mask"; ap_wireless       ;;
+		*) log "未知角色: $mode"; return 1 ;;
+	esac
+	set_hostname "$mode"
+	set_ntp
+	harden
+	reload_net
+	add_extra_ip
+	echo "$mode" > "$ROLE_FILE"
+	[ "$noself" != 1 ] && [ "$mode" = client ] && arm_watchdog "$(cfg global rollback_sec 30)"
+	log "角色已切换 → $mode ($ip/$mask)"
+	return 0
+}
+
+show() {
+	printf 'role=%s\nip=%s\nmask=%s\nwifi_mode=%s\nhostname=%s\n' \
+		"$(cat "$ROLE_FILE" 2>/dev/null || echo unknown)" \
+		"$(uci -q get network.lan.ipaddr)" \
+		"$(uci -q get network.lan.netmask)" \
+		"$(uci -q get wireless.$(find_iface 5g).mode 2>/dev/null)" \
+		"$(uci -q get system.@system[0].hostname)"
+}
+
+# ---------- 入口 ----------
+case "$1" in
+	show|status)          show ;;
+	master|client|ap)    save_prev "$1"; ztjm_role_apply "$1" 0 ;;
+	commit)               ztjm_role_apply "$2" 1 ;;
+	rollback)             rollback ;;
+	confirm)              confirm ;;
+	extra-ip)             add_extra_ip ;;
+	*) echo "用法: $0 show|master|client|ap|rollback|confirm|extra-ip"; exit 1 ;;
+esac
+exit 0
