@@ -33,6 +33,7 @@ kv_n() { # key, num -> "key":num (非数字 -> null)
   esac
 }
 kv_b() { printf '"%s":%s' "$1" "${2:-false}"; }
+num_or_null() { case "$1" in ''|*[!0-9.\-]*) printf 'null' ;; *) printf '%s' "$1" ;; esac; }
 
 # ---------- 无线 ----------
 WL_IF="$(uci -q get wireless.@wifi-iface[0].device 2>/dev/null)"
@@ -40,21 +41,20 @@ WL_IF="$(uci -q get wireless.@wifi-iface[0].device 2>/dev/null)"
 STA_MAC=""      # 对端(客户端模式时的上级 / 主模式时的已关联)
 
 wlan_mode() {
-  local m
+  local m w
   m="$(uci -q get wireless.@wifi-iface[0].mode 2>/dev/null)"
-  case "$m" in
-    ap|sta|adhoc|monitor|mesh) printf '%s' "$m" ;;
-    '') printf '' ;;
-    *) printf '%s' "$m" ;;
-  esac
-  # WDS 判定：option wds '1' 时，ap→WDS主模式，sta→WDS客户端
-  local w; w="$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)"
+  [ -z "$m" ] && return
+  # WDS 判定：option wds '1' 时，ap→wds-ap(WDS主)，sta→wds-sta(WDS客户端)
+  # 只输出一次；旧版先 printf "$m" 再 printf 'wds-*' 会拼成 "apwds-ap"，
+  # 前端 MODE_MAP 正则匹配不到，主客标识会退化成 "--"（R287 修复）
+  w="$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)"
   if [ "$w" = "1" ] || [ "$w" = "true" ]; then
     case "$m" in
-      ap) printf 'wds-ap' ;;
-      sta) printf 'wds-sta' ;;
+      ap) printf 'wds-ap'; return ;;
+      sta) printf 'wds-sta'; return ;;
     esac
   fi
+  printf '%s' "$m"
 }
 
 # 协商速率(Mbps)：优先 station dump(tx bitrate)，其次 iwinfo bitrate
@@ -132,9 +132,21 @@ coord_self() {
   la="$(uci -q get ztjm.location.latitude 2>/dev/null)"
   lo="$(uci -q get ztjm.location.longitude 2>/dev/null)"
   al="$(uci -q get ztjm.location.altitude 2>/dev/null)"
-  [ -z "$la" ] && [ -x /usr/bin/gpsd-json ] && { la="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lat' 2>/dev/null)"; lo="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lon' 2>/dev/null)"; }
-  [ -z "$la" ] && { printf ''; return; }
-  printf '{"lat":%s,"lon":%s%s}' "$la" "$lo" "${al:+,${al}}"
+  [ -z "$la" ] && [ -x /usr/bin/gpsd-json ] && {
+    la="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lat' 2>/dev/null)"
+    lo="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lon' 2>/dev/null)"
+  }
+  # 经纬度必须齐全且为数字，否则输出空（调用方转 null），绝不拼出半截对象
+  case "$la$lo" in ''|*[!0-9.\-]*) return ;; esac
+  [ -z "$la" ] || [ -z "$lo" ] && return
+  printf '{"lat":%s,"lon":%s' "$la" "$lo"
+  case "$al" in ''|*[!0-9.\-]*) ;; *) printf ',"alt":%s' "$al" ;; esac
+  printf '}'
+}
+# 供 printf 使用：coord 为空 → 字面 null（旧版 sed 引号写错会吞掉后续整段 JSON）
+coord_or_null() {
+  local c; c="$(coord_self)"
+  if [ -z "$c" ]; then printf 'null'; else printf '%s' "$c"; fi
 }
 
 # ---------- 网络 ----------
@@ -153,9 +165,11 @@ self_mac() {
 peer_mac() { printf '%s' "$STA_MAC"; }
 peer_ip_from_arp() {
   [ -z "$STA_MAC" ] && return
-  ip neigh 2>/dev/null | awk -m "$(printf '%s' "$STA_MAC" | tr 'A-F' 'a-f')" \
-    '{m=tolower($5); if(m=="'$(printf '%s' "$STA_MAC" | tr 'A-F' 'a-f')'"){print $1; exit}}' 2>/dev/null
-  ip neigh 2>/dev/null | grep -i "$STA_MAC" | awk '$4=="REACHABLE"||$4=="STALE"||$4=="DELAY"{print $1; exit}'
+  # ip neigh 实际格式：IP dev DEV lladdr MAC STATE
+  # 旧版按 $4 判状态（其实是 lladdr），状态列在 $6，导致永远取不到对端 IP。
+  # 改为扫描所有字段找状态，命中再取 $1（R287 修复）
+  ip neigh 2>/dev/null | grep -i "$STA_MAC" \
+    | awk '{for(i=3;i<=NF;i++) if($i=="REACHABLE"||$i=="STALE"||$i=="DELAY"){print $1; exit}}'
 }
 
 # ---------- 主输出 ----------
@@ -185,7 +199,7 @@ printf '%s,' "$(kv_s board "$(board_name)")"
 printf '%s,' "$(kv_s ip "$(self_ipmac)")"
 printf '%s,' "$(kv_s mac "$(self_mac)")"
 printf '%s,' "$(kv_s role "$MODE")"
-printf '%s'  '"coord":'"$(coord_self | sed 's/^$/null/)"''
+printf '"coord":%s' "$(coord_or_null)"
 printf '},'
 # --- peer（本端只能看到 MAC；其余需对端回报）---
 printf '"peer":{'
@@ -206,7 +220,7 @@ printf '%s,' "$(kv_n mem_pct "$(mem_pct)")"
 printf '%s,' "$(kv_n load_pct "$(load_pct)")"
 printf '%s,' "$(kv_n disk_pct "$(disk_pct)")"
 printf '%s,' "$(kv_n temp_c "$(temp_c)")"
-printf '%s'  '"coord":'"$(coord_self | sed 's/^$/null/)"''
+printf '"coord":%s' "$(coord_or_null)"
 printf '},'
 # --- network：网口只报网口速率 ---
 printf '"network":{'
@@ -216,14 +230,16 @@ for p in $(ls /sys/class/net 2>/dev/null | grep -E '^(eth|wan|lan)' | head -8); 
   sp="$(cat /sys/class/net/$p/speed 2>/dev/null)"
   op="$(cat /sys/class/net/$p/operstate 2>/dev/null)"
   ma="$(cat /sys/class/net/$p/address 2>/dev/null)"
+  case "$sp" in ''|*[!0-9.\-]*) sp=null ;; esac
+  [ -z "$sp" ] && sp=null
   [ "$first" = 0 ] && printf ','
   printf '{"name":"%s","speed_mbps":%s,"operstate":"%s","mac":"%s"}' \
-    "$(jstr "$p")" "${sp:-null}" "$(jstr "${op:-unknown}")" "$(jstr "$ma")"
+    "$(jstr "$p")" "$sp" "$(jstr "${op:-unknown}")" "$(jstr "$ma")"
   first=0
 done
 printf ']},'
 # --- time：设备时间权威 ---
-printf '"time":{"epoch":%s,"uptime_s":%s},' "$(epoch_now)" "$(uptime_s)"
+printf '"time":{"epoch":%s,"uptime_s":%s},' "$(num_or_null "$(epoch_now)")" "$(num_or_null "$(uptime_s)")"
 # --- 列表：无数据给空数组，页面显示 -- ---
 printf '"links":[],"interfaces":[],"routes":[],"leases":[],"log":[]'
 printf '}\n'

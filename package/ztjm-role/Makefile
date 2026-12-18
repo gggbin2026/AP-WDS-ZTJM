@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ztjm-role
 PKG_VERSION:=1.0
-PKG_RELEASE:=R276
+PKG_RELEASE:=1
 PKG_MAINTAINER:=ztjm
 # noarch：纯 shell，无 .c，5.4(21.02) 与 6.18 通用，IPQ5000 与 x86_64 SDK 产物互通
 PKG_LICENSE:=MIT
@@ -31,31 +31,31 @@ endef
 
 define Package/ztjm-role/install
 	$(INSTALL_DIR) $(1)/usr/sbin
-	$(INSTALL_BIN) ./files/usr/sbin/ztjm-role $(1)/usr/sbin/ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/sbin/ztjm-role $(1)/usr/sbin/ztjm-role
 
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
-	$(INSTALL_BIN) ./files/usr/libexec/rpcd/ztjm $(1)/usr/libexec/rpcd/ztjm
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/libexec/rpcd/ztjm $(1)/usr/libexec/rpcd/ztjm
 
 	$(INSTALL_DIR) $(1)/usr/lib/rpcd/acl.d
-	$(INSTALL_DATA) ./files/usr/lib/rpcd/acl.d/ztjm.json $(1)/usr/lib/rpcd/acl.d/ztjm.json
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json $(1)/usr/lib/rpcd/acl.d/ztjm.json
 
 	$(INSTALL_DIR) $(1)/usr/lib/ztjm
-	$(INSTALL_DATA) ./files/usr/lib/ztjm/ztjm-role.js $(1)/usr/lib/ztjm/ztjm-role.js
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/lib/ztjm/ztjm-role.js $(1)/usr/lib/ztjm/ztjm-role.js
 
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
-	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-role.json $(1)/usr/share/luci/menu.d/ztjm-role.json
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json $(1)/usr/share/luci/menu.d/ztjm-role.json
 
 	$(INSTALL_DIR) $(1)/www/cgi-bin
-	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-role $(1)/www/cgi-bin/ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/www/cgi-bin/ztjm-role $(1)/www/cgi-bin/ztjm-role
 
 	$(INSTALL_DIR) $(1)/etc/config
-	$(INSTALL_CONF) ./files/etc/config/ztjm $(1)/etc/config/ztjm
+	$(INSTALL_CONF) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/config/ztjm $(1)/etc/config/ztjm
 
 	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./files/etc/init.d/ztjm-role $(1)/etc/init.d/ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/init.d/ztjm-role $(1)/etc/init.d/ztjm-role
 
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
-	$(INSTALL_BIN) ./files/etc/uci-defaults/30_ztjm-role $(1)/etc/uci-defaults/30_ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/uci-defaults/30_ztjm-role $(1)/etc/uci-defaults/30_ztjm-role
 endef
 
 define Package/ztjm-role/postinst

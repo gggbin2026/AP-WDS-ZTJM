@@ -281,20 +281,42 @@ jobs:
       - name: 编译
         run: |
           set -e
+          set -o pipefail
           D="${{ steps.getsdk.outputs.dir }}"
           cd "$D"
-          # 关键：路径必须写全到包目录
-          make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j$(nproc) || {
+
+          # 编译前预检：SDK 必备文件 + 三包 Makefile 头部直接进日志
+          echo "--- 编译前预检 ---"
+          ls -l rules.mk include/package.mk || {
+            echo "::error::SDK 缺 rules.mk / include/package.mk"; exit 1; }
+          for m in package/ztjm/*/Makefile; do
+            echo "### $m"; head -8 "$m";
+          done
+          echo "--- 包源码清单 ---"
+          find package/ztjm -maxdepth 3 -type f | sort | head -60
+
+          # 关键：路径必须写全到包目录；pipefail 保证 make 失败能被捕获
+          if ! make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-theme1.log; then
             echo "::warning::主题编译失败，重试一次（单线程，便于看错误）"
-            make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j1 || exit 1; }
+            if ! make package/ztjm/${{ env.THEME_PKG }}/compile V=s -j1 2>&1 | tee /tmp/build-theme2.log; then
+              echo "--- 主题编译错误摘要（末尾，防日志截断）---"
+              grep -inE 'error|no such file|no rule|missing|failed|cannot|undefined|未定义' \
+                /tmp/build-theme2.log | tail -40 || true
+              exit 1
+            fi
+          fi
           if [ -d package/ztjm/${{ env.RPCD_PKG }} ]; then
-            make package/ztjm/${{ env.RPCD_PKG }}/compile V=s -j$(nproc) \
-              || echo "::warning::ztjm-rpcd 编译失败，仅发布主题包"
+            if ! make package/ztjm/${{ env.RPCD_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-rpcd.log; then
+              echo "::warning::ztjm-rpcd 编译失败，仅发布主题包"
+              grep -inE 'error|no such file|no rule|missing|failed' /tmp/build-rpcd.log | tail -20 || true
+            fi
           fi
           if [ -d package/ztjm/${{ env.ROLE_PKG }} ]; then
-            make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j$(nproc) \
-              || make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j1 \
-              || echo "::warning::ztjm-role build failed, keep theme+rpcd"
+            if ! make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j$(nproc) 2>&1 | tee /tmp/build-role1.log \
+               && ! make package/ztjm/${{ env.ROLE_PKG }}/compile V=s -j1 2>&1 | tee /tmp/build-role2.log; then
+              echo "::warning::ztjm-role build failed, keep theme+rpcd"
+              grep -inE 'error|no such file|no rule|missing|failed' /tmp/build-role2.log | tail -20 || true
+            fi
           fi
           echo "--- 产物 ---"
           find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" \) -print

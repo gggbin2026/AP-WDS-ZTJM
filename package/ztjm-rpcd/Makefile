@@ -28,9 +28,9 @@ endef
 
 define Package/ztjm-rpcd/install
 	$(INSTALL_DIR) $(1)/www/cgi-bin
-	$(INSTALL_BIN) ./files/usr/bin/ztjm-data.sh $(1)/www/cgi-bin/ztjm-data
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-rpcd/files/usr/bin/ztjm-data.sh $(1)/www/cgi-bin/ztjm-data
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
-	$(INSTALL_CONF) ./files/etc/uci-defaults/30_ztjm-rpcd $(1)/etc/uci-defaults/30_ztjm-rpcd
+	$(INSTALL_CONF) $(TOPDIR)/package/ztjm/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd $(1)/etc/uci-defaults/30_ztjm-rpcd
 endef
 
 define Package/ztjm-rpcd/postinst
