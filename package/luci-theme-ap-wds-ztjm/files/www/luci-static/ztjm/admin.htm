@@ -179,5 +179,15 @@ document.addEventListener('DOMContentLoaded', function () {
   if (sa && sb) setInterval(function () { sb.textContent = sa.textContent; }, 1000);
 });
 </script>
+<!-- ZTJM 模式切换：系统后台（三按钮） -->
+<div data-ztjm-panel="admin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+  <button data-ztjm-role="master">WDS 主模式</button>
+  <button data-ztjm-role="client">WDS 客户端</button>
+  <button data-ztjm-role="ap">AP 接入点</button>
+  <a data-ztjm-goto="wds">进 WDS 界面</a>
+  <a data-ztjm-goto="ap">进 AP 界面</a>
+  <button data-ztjm-confirm>确认连接正常</button>
+</div>
+<script src="/luci-static/ztjm/js/ztjm-role.js"></script>
 </body>
 </html>

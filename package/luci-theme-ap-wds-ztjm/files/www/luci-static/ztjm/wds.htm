@@ -138,5 +138,13 @@
 </div>
 
 <script src="/luci-static/ztjm/js/ztjm.js"></script>
+<!-- ZTJM 模式切换：WDS 页（只有主/客，无 AP） -->
+<div data-ztjm-panel="wds" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+  <button data-ztjm-role="master">切为 WDS 主</button>
+  <button data-ztjm-role="client">切为 WDS 客户端</button>
+  <a data-ztjm-goto="admin">进系统后台</a>
+  <button data-ztjm-confirm>确认连接正常</button>
+</div>
+<script src="/luci-static/ztjm/js/ztjm-role.js"></script>
 </body>
 </html>
