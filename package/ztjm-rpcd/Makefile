@@ -26,6 +26,16 @@ define Package/ztjm-rpcd/description
   Emits real system values as JSON; never fabricates data.
 endef
 
+# 纯脚本/noarch 包：必须显式定义空的 Build/Configure 与 Build/Compile。
+# 否则继承 include/package-defaults.mk 的 Build/Compile/Default：
+#   +$(MAKE_VARS) $(MAKE) $(PKG_JOBS) -C $(PKG_BUILD_DIR)/. $(MAKE_FLAGS)
+# 空 build 目录里没有 Makefile → "No targets specified and no makefile found"，
+# 两个 SDK、三级兜底都会挂（#21 唯一失败包）。主题包/ztjm-role 都已这样写。
+define Build/Configure
+endef
+define Build/Compile
+endef
+
 define Package/ztjm-rpcd/install
 	$(INSTALL_DIR) $(1)/www/cgi-bin
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-rpcd/files/usr/bin/ztjm-data.sh $(1)/www/cgi-bin/ztjm-data

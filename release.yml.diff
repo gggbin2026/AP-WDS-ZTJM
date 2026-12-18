@@ -1,75 +1,75 @@
---- fix285/release.yml.bak	2026-12-18 12:08:59.000000000 +0800
-+++ fix285/release.yml	2026-12-18 12:09:37.000000000 +0800
-@@ -82,8 +82,8 @@
-           [ -n "$MODE" ] || MODE="auto"
-           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
- 
--          # 候选清单：官方 24.10 / 25.12 均未提供 qualcommax/ipq50xx 的 SDK，
--          # 因此目标架构 SDK 只在确实存在时才用，否则退到 x86_64（noarch 主题包通用）
-+          # 候选清单：24.10 无 qualcommax/ipq50xx SDK（退 x86_64）；25.12.6 起已提供，优先目标架构
-+          # 目标架构 SDK 只在确实存在时才用，否则退到 x86_64（noarch 主题包通用）
-           TARGET_54=( ${{ inputs.ver540 != '' && format('{0}', inputs.ver540) || '24.10.8 24.10.7 24.10.6' }} )
-           TARGET_618=( ${{ inputs.ver618 != '' && format('{0}', inputs.ver618) || '25.12.6 25.12.5 25.12.4' }} )
- 
-@@ -129,7 +129,7 @@
-           fi
-           if [ -z "$S54" ] || [ -z "$S618" ]; then
-             if [ "$MODE" = "target" ]; then
--              echo "::error::目标架构 SDK 不存在（官方 24.10/25.12 未发布 qualcommax/ipq50xx SDK）。请改用 auto 或 host 模式。"
-+              echo "::error::目标架构 SDK 未探测到（24.10 无 ipq50xx；25.12.6 有）。请改用 auto 或 host 模式。"
-               exit 1
-             fi
-             echo "::warning::目标架构 SDK 不可用，退到 x86_64 SDK（noarch 主题包兼容）"
-@@ -201,17 +201,48 @@
+--- chk290/release.yml	2026-12-18 15:35:05.000000000 +0800
++++ fix290/.github/workflows/release.yml	2026-12-18 15:37:48.000000000 +0800
+@@ -393,19 +393,37 @@
+     timeout-minutes: 15
+     if: always() && needs.build.result == 'success'
+     steps:
++      # #21 根因之一：gh release create 需要 git 仓库上下文推断 repo 与 tag 目标，
++      # 此前本 job 只有 download-artifact，工作目录不是 git 仓库 → "汇总并发布" exit 1。
++      - uses: actions/checkout@v5
++        with: { fetch-depth: 1 }
+       - uses: actions/download-artifact@v4
+         with: { path: R266/out }
+       - name: 汇总并发布
+         run: |
            set -e
-           URL="${{ matrix.sdk }}"
-           [ -n "$URL" ] || { echo "::error::SDK 地址为空"; exit 1; }
-+          echo "SDK URL: $URL"
++          set -o pipefail
+           V="${{ needs.prepare.outputs.version }}"
+-          mkdir -p R266/dist
+-          find R266/out -type f \( -name "*.ipk" -o -name "*.apk" -o -name "*.sha256" \
+-                                   -o -name "*.md5" -o -name "*.txt" \) \
+-            -exec cp -v {} R266/dist/ \; 2>/dev/null || true
++          REPO="${{ github.repository }}"
++          rm -rf R266/dist && mkdir -p R266/dist
++          [ -d R266/out ] || { echo "::error::没有下载到任何 artifact（download-artifact 失败）"; exit 1; }
 +
-+          # 先 HEAD 预检：状态码和体积直接进日志，下次一眼能分清 404 / 被拒 / 正常
-+          echo "--- HEAD 预检 ---"
-+          curl -sSIL --max-time 60 "$URL" \
-+            | grep -iE '^(HTTP/|content-length:|content-type:|location:)' \
-+            || echo "::warning::HEAD 无响应，继续尝试下载"
++          # 两个 matrix artifact 下载后各占一个子目录，同名 SHA256SUMS.txt/MD5SUMS.txt/
++          # buildinfo.txt 直接 cp 会互相覆盖；这里只取安装包与逐包校验文件
++          find R266/out -type f \( -name "*.ipk" -o -name "*.apk" -o -name "*.sha256" -o -name "*.md5" \) \
++            -exec cp -v {} R266/dist/ \;
+           cd R266/dist
+-          cat *.sha256 2>/dev/null > SHA256SUMS.txt || true
+-          cat *.md5    2>/dev/null > MD5SUMS.txt   || true
 +
-+          # #18 根因：探测阶段用 curl 能读出目录，build 阶段 wget -q 却得到 0 字节
-+          # （CDN 对 wget UA 常返回 403/空响应）。改成与探测同栈的 curl 主下载。
-+          DL_OK=0
-           for i in 1 2 3; do
--            wget -q --max-time=500 -O sdk.bin "$URL" && break
--            echo "第 $i 次下载失败，10 秒后重试"; sleep 10
-+            echo "第 $i 次下载（curl）..."
-+            if curl -fL --retry 2 --retry-delay 5 --connect-timeout 30 \
-+                --max-time 900 -o sdk.bin "$URL"; then DL_OK=1; break; fi
-+            echo "curl 失败，10 秒后重试"; sleep 10
-           done
--          [ -s sdk.bin ] || { echo "::error::下载为空：$URL"; exit 1; }
-+          if [ "$DL_OK" -ne 1 ]; then
-+            echo "::warning::curl 三次失败，改用 wget（带浏览器 UA）"
-+            for i in 1 2 3; do
-+              if wget --user-agent="Mozilla/5.0 (X11; Linux x86_64)" \
-+                  -q --timeout=60 --tries=2 --max-time=900 -O sdk.bin "$URL"; then
-+                DL_OK=1; break; fi
-+              echo "wget 第 $i 次失败"; sleep 10
-+            done
++          echo "--- 收集到的资产（发布前）---"
++          ls -l
++          # 没有安装包就不发 Release，避免发出空 release
++          if ! ls ./*.ipk ./*.apk >/dev/null 2>&1; then
++            echo "::error::没有 ipk/apk 产物，拒绝发布空 Release"; exit 1
 +          fi
-+          [ "$DL_OK" -eq 1 ] || {
-+            echo "::error::curl/wget 均下载失败：$URL"
-+            echo "--- 失败时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
-+            exit 1; }
-+          [ -s sdk.bin ] || {
-+            echo "::error::下载为空（0 字节）：$URL"
-+            echo "--- 空文件时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
-+            exit 1; }
-           SZ=$(stat -c%s sdk.bin)
-           [ "$SZ" -gt 10485760 ] || {
-             echo "::error::文件仅 $SZ 字节，疑似 404 页面。实际内容："
-             head -c 400 sdk.bin; echo; exit 1; }
-           FT="$(file -b sdk.bin)"
--          echo "$FT" | grep -qiE 'xz|zstd|bzip2|tar|gzip' || {
-+          # file 对 .tar.zst 报 "Zstandard compressed data"（不含 "zstd" 字样），
-+          # 正则必须覆盖 zstandard，否则下载成功也会被误判成"不是压缩包"
-+          echo "$FT" | grep -qiE 'xz|zstd|zstandard|bzip2|tar|gzip|compressed data' || {
-             echo "::error::不是压缩包：$FT"; head -c 400 sdk.bin; echo; exit 1; }
-           echo "SDK 类型：$FT  大小：$SZ"
-           # 按 URL 后缀显式选解压器，避免 zstd 被当成非法格式
++
++          # 汇总校验文件：只在确有逐包校验时生成，绝不生成 0 字节资产
++          if ls ./*.sha256 >/dev/null 2>&1; then cat ./*.sha256 > SHA256SUMS.txt; fi
++          if ls ./*.md5    >/dev/null 2>&1; then cat ./*.md5    > MD5SUMS.txt; fi
+           {
+             echo "# ZTJM 主题 v${V}"
+             echo
+@@ -419,17 +437,23 @@
+             echo "> 主题包为 noarch，x86_64 SDK 编译产物可安装到 IPQ5000/IPQ5018。"
+             echo "> apk 未签名，安装需 --allow-untrusted。"
+           } > RELEASE_NOTES.md
++
++          # 显式 --repo / --target：不依赖当前目录是不是 git 仓库，也不猜 tag 指向
+           echo "--- 发布内容 ---"; ls -l
+-          gh release delete "v${V}" -y --cleanup-tag 2>/dev/null || true
+-          gh release create "v${V}" --title "v${V}" --notes-file RELEASE_NOTES.md ./*
++          gh release delete "v${V}" -y --cleanup-tag --repo "$REPO" 2>/dev/null || true
++          # 兜底：旧 release 不存在但同名 tag 残留时，显式删 tag，避免 create 撞 tag
++          gh api -X DELETE "repos/$REPO/git/refs/tags/v${V}" >/dev/null 2>&1 || true
++          gh release create "v${V}" --repo "$REPO" --target "${{ github.sha }}" \
++            --title "v${V}" --notes-file RELEASE_NOTES.md ./*
+           echo "已发布 v${V}"
++
+           echo "--- 现有 Release（保留最近5条）---"
+-          gh release list --limit 100 --json tagName,createdAt \
++          gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
+             --jq 'sort_by(.createdAt) | reverse | .[5:].[].tagName' > /tmp/old.txt
+           while IFS= read -r t; do
+-            [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag || true; }
++            [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag --repo "$REPO" || true; }
+           done < /tmp/old.txt
+-          gh release list --limit 10
++          gh release list --repo "$REPO" --limit 10
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+ 

@@ -1,10 +1,10 @@
-# R289 · 全包内容清单（逐文件自证）
+# R290 · 全包内容清单（逐文件自证）
 #
 # 列出全包内除本清单与 SHA256SUMS.txt 外每个文件：原始字节 + SHA256。
 #
 # 路径                                                                  字节  SHA256
 # -------------------------------------------------------------------------------------------------------------------
-./.github/workflows/release.yml                                  20553  2fc49f5a0d263d28b6a358258f0f91e31aead4402430d7a64f05a297df18d180
+./.github/workflows/release.yml                                  22026  46f0cf1fcecd79be4cbed30b7ba0d38c50bde1cda6ece8711d5f5a58efe854b7
 ./About-仓库主页填写内容.md                                                717  07b109ddcd71934dac0a3e8dc45526d9ba2d6168ac7883f3c32f4f37bc275d3c
 ./Makefile                                                        1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e
 ./README.md                                                       3809  8a969b7d6e65a53317d52476d97c1098b4064327ee5d24503656381e78c88ccd
@@ -31,7 +31,7 @@
 ./package/ztjm-role/files/usr/sbin/ztjm-role                     10257  b47a213af724432131b79239bf624f6da113f4760718a4a38fe693b427f7c4a1
 ./package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json       429  0b304053f907fa17e23d898dc10991b2ea7816399e05468a377586b37a1b0b3d
 ./package/ztjm-role/files/www/cgi-bin/ztjm-role                   7368  01bc6401ec28be9ae4ed35fa4d50c283de96bf93ed75a559ff8b6e0a497a3477
-./package/ztjm-rpcd/Makefile                                      1310  d9416e2ffd7e3047f0b9e6ed55ee76cf6d1515a74e54fff3708012a8e433fc0c
+./package/ztjm-rpcd/Makefile                                      1792  ad14cfd144b0f0c1d46b4e27b38fe665f6767b778cd349886c279a3439f581ee
 ./package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd             97  37ea9a38906425602424faf4049865ef5aef86f54e1ba9d95ace93939da2d875
 ./package/ztjm-rpcd/files/usr/bin/ztjm-data.sh                    9690  a22eac3eea9e8aa07ffb1085b3b1304b6f2b8434c760c4df3d687285e8408c6c
 ./resources-5.4/KERNEL                                               4  a520f016494c9248ad56f69ca564f9fb491ecf6f326651d6cb5d895f929ef569
@@ -54,17 +54,18 @@
 ./scripts/local-check.sh                                          3228  9483b5effb5e76a99e3017f1e9edb7daa45305869df084feff43e10e02492e58
 ./scripts/ztjm-data.sh                                            8893  fa8b9e5087b7a9a8dc5c7d501d92ba40210e7588e74b9cbc595c90637d43d912
 ./两固件仓修复建议-R289.md                                                2186  f3938454e6e02f3017ed5e3ab74bf0445823865f1ff95c85e3b68271ca6aa042
-./交付标准说明.md                                                       2349  0cb12dc6dc6b1ba2266d39831bf9a34bbc703c975cf0b4cd2053d8d111020f8c
-./修改原则.md                                                         4243  7478bf089fd4fea0280ecec98a76e9417a345901360023884aa09b02b12e0d66
-./修改日志.md                                                        20604  64049fcac32e288de2678da2644e04314f2398ebb7dfa78cf16b8f0007ff2a67
+./交付标准说明.md                                                       2640  6cf81f63b5f8ac94ebd67fe52768bf308ae2894a4ccad9c1e0f3b99bc944c941
+./修改原则.md                                                         4798  3690ae5e5c1b48bd9799d7f93651ae1ef70cc2711080267ef31dc2912b25a4ac
+./修改日志.md                                                        23126  054356dee1d92b9a65661ceefdc4808d46ab053f5bfd9ab96eefbc5a42deaaf8
 ./删除清单-R281.md                                                    2466  5b0837eb05bdca79164ea7c3c3d1f77a71b44f35f8741de181f94b649c05c1e0
 ./固件仓对接约定-R282.md                                                 3245  7b616583169a3a63d31ab19af49442c7300a257b1aef10873249547af2bc555f
 ./核验报告-R280.md                                                    4845  3585c9528c709eff1bac3fb956a0bbf1d75dee6ccda7f14d45046f86a9eeced4
 ./核验报告-R287.md                                                    3761  bb37b0dc7f8cc9333fca4a30b3f9bfdfeadaed9d9ca35abe7476130e630221b9
 ./核验报告-R288.md                                                    4088  a062e5fad8722ccdbe9c047ef4163d2ef59979e81bda8f923a653bd2b1aebef7
 ./核验报告-R289.md                                                    6607  767e61c43078f66599c2eb37f627298bf05cd2a957d712f0d512b5edbdd3c13f
+./核验报告-R290.md                                                    5625  4c24d2de56c6763ac2c38aa86f33d49693a921acae7fe02591323609371c5667
 ./清理仓库-一键.sh                                                      1790  c08d597d03b1c8b4cf75e65b9f8f27f28fa2c541b4a36630c42863e873f4890d
 ./清空重建步骤-R282.md                                                  3435  2174a2c4adf09ac8d132cef08136ef0790ffacf27fcaec1d840e8e91383dbefd
-./配置清单.md                                                         9968  7bca7269acb9c38d1d4a7adc2634000180f510f7b9c27e2e339503dc46c555bf
+./配置清单.md                                                        11050  4bae836030251a37bd93a5c5725670cb62fcee7d849c29b44e193dfd3bca3fc7
 # -------------------------------------------------------------------------------------------------------------------
-# 合计 62 文件，308393 字节（301.2 KB），全部文本源码/配置/文档。
+# 合计 63 文件，320423 字节（312.9 KB），全部文本源码/配置/文档。
