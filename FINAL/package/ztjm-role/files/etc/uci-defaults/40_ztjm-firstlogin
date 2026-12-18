@@ -1,4 +1,0 @@
-#!/bin/sh
-# 只写提示标记，不改 root 密码（密码归系统 passwd）
-touch /etc/ztjm/need-passwd-change
-exit 0
