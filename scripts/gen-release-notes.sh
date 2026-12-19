@@ -12,7 +12,7 @@
 #     过滤掉实测/护栏/不变量/边界等技术行，最多 8 条，不编造、不翻译掉原意；
 #     同时给出 界面更新记录.md 最新段的标题，方便按轮次查完整历史。
 #  ② 「包含的安装包」按 dist 里真实存在的 ipk/apk 列文件名，不猜、不写死；
-#     三包各一句中文作用说明。
+#     大包各一句中文作用说明（含历史包名说明，仅按真实文件输出）。
 #  ③ 装法、升级、固定清单、校验、边界全部写人话，别人打开下载页就能懂。
 #  ④ 只读仓库文档与 dist，不联网、不改任何配置。
 # ============================================================
@@ -74,6 +74,15 @@ ARCH=(am[-1].strip() if am else '见仓库 界面更新记录.md')
 # ---- 2. dist 里真实存在的安装包 ----
 ipk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.ipk')))
 apk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.apk')))
+# R319 防漂移硬校验：现行发布形态是「每内核口径恰好 1 个安装包」，即 1 ipk + 1 apk。
+# 若 dist 里混进多余安装包（旧包没清干净），早退报错，绝不生成"置顶写 2 个、正文写 N 个"的自相矛盾下载页。
+if len(ipk)!=1 or len(apk)!=1:
+    print('::error::下载页生成拒绝：dist 必须是 1 个 .ipk + 1 个 .apk，实得 ipk=%d apk=%d (%s)'%(
+        len(ipk),len(apk),','.join(ipk+apk) or '空'),file=sys.stderr)
+    sys.exit(1)
+if not ipk[0].startswith('ztjm-suite') or not apk[0].startswith('ztjm-suite'):
+    print('::error::下载页生成拒绝：安装包必须是 ztjm-suite 大包，实得 %s'%','.join(ipk+apk),file=sys.stderr)
+    sys.exit(1)
 PKG_DESC={
  'ztjm-suite':'⭐ 唯一大包：主题 + 后台/AP/WDS 三套界面 + 只读取数后端 + 切换引擎 + 配置 + 中文 + 插件策略 + 跨版本适配，装一个就全有',
  'luci-theme-ap-wds-ztjm':'主题与三套界面（后台 / AP / WDS），纯 CSS+原生 JS，含 8 张效果图对应的真实页面',
@@ -167,7 +176,7 @@ out.append('curl -fsSL https://raw.githubusercontent.com/%s/main/scripts/ztjm-la
 out.append('ZTJM_FMT=ipk sh /tmp/z.sh     # 6.18 用 apk；默认只拉大包；只列 URL 用 ZTJM_LIST=1')
 out.append('```')
 out.append('')
-out.append('固定名清单（含 tag、三包精确文件名 / sha256 / size / 直接下载地址）：`%s`'%LATEST)
+out.append('固定名清单（含 tag、单包精确文件名 / sha256 / size / 直接下载地址）：`%s`'%LATEST)
 out.append('')
 out.append('## 校验')
 out.append('')

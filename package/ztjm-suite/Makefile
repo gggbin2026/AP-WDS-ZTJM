@@ -24,7 +24,10 @@ define Package/ztjm-suite
   SUBMENU:=3. Applications
   TITLE:=ZTJM 全套界面单包（主题+界面+取数+切换+中文）
   PKGARCH:=all
-  DEPENDS:=+rpcd +uci +uhttpd +iwinfo +jsonfilter +ip-full
+  DEPENDS:=+rpcd +uci +uhttpd +iwinfo +jsonfilter
+  # R320：不再 +ip-full。取数侧已做 busybox ip 文本 / sysfs 三级回退，
+  # 老 5.4 QSDK 没编 ip-full（.config 里 is not set）也能拿到 self.ip / self.mac 真值；
+  # 去掉可让"退一步真用 opkg install"的依赖解析也不被 ip-full 卡住。
   # 不 DEPENDS 三包本身：合包已物理包含它们的文件，装一个即全有，
   # 不需要包管理器再去解析/下载另外三个包（固件仓只拉一个也不会缺）。
 endef

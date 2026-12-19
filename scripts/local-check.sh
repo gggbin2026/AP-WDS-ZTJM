@@ -1110,5 +1110,28 @@ grep -q '## 50.' 配置清单.md && grep -q '## R320' 修改日志.md && grep -q
   && grep -q '双内核口径都已核验' 清空重建说明.md && grep -q '6.18 / 25.12 / ucode' README.md \
   && echo "OK  文档固化 R320 回退实质口径 + R321 双内核核验口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 40. R322 AP/WDS 系统状态显示（CPU / 内存 / 剩余内存 / 存储 / 温度） =="
+sh scripts/verify-system-status.sh || fail=1
+python3 - <<'PYINNER'
+import sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+D=rd('package/ztjm-rpcd/files/usr/bin/ztjm-data.sh')
+for k in ['cpu_pct()','mem_total_mb()','mem_avail_mb()','$(kv_n cpu_pct "$V_cpu")',
+          '$(kv_n mem_avail_mb "$V_memavail")']:
+    if k not in D: bad('取数脚本缺系统状态真值 '+k)
+G=[('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm','.htm'),
+   ('package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm','.htm'),
+   ('resources-5.4/resources/luci-static/ztjm','.htm'),
+   ('resources-6.18/resources/luci-static/ztjm','.ut')]
+PG=[g+'/'+n+e for g,e in G for n in ['ap','wds','admin']]
+for p in PG:
+    s=rd(p)
+    if 'data-bar="cpu"' not in s or 'data-k="system.mem_avail_mb"' not in s:
+        bad(p+' 缺系统状态接线')
+print('OK  12 页均含 CPU 与剩余内存接线')
+PYINNER
+[ $? -eq 0 ] || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

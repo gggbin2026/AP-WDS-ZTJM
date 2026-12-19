@@ -3,10 +3,10 @@
 # R314 · 一键「清空重建」：把清空重建全包原样落到目标仓库工作区
 # ------------------------------------------------------------
 # 用法：
-#   sh scripts/rebuild-from-package.sh --zip R314-xxx.zip                 # 默认 dry-run，只列不删
-#   sh scripts/rebuild-from-package.sh --zip R314-xxx.zip --apply         # 真正清空并重建
-#   sh scripts/rebuild-from-package.sh --zip R314-xxx.zip --target /path/repo --apply
-#   sh scripts/rebuild-from-package.sh --zip R314-xxx.zip --apply --check # 重建后跑自检与校验和
+#   sh scripts/rebuild-from-package.sh --zip <清空重建全包>.zip                 # 默认 dry-run，只列不删
+#   sh scripts/rebuild-from-package.sh --zip <清空重建全包>.zip --apply         # 真正清空并重建
+#   sh scripts/rebuild-from-package.sh --zip <清空重建全包>.zip --target /path/repo --apply
+#   sh scripts/rebuild-from-package.sh --zip <清空重建全包>.zip --apply --check # 重建后跑自检与校验和
 #
 # 铁律（与 cleanup-logs.sh 同风格）：
 #  ① 默认 dry-run；没有 --apply 一个字节都不动；

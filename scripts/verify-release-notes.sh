@@ -47,25 +47,25 @@ chk('schema' in LF or 'latest-release.json' in LF, '拉包脚本仍读固定清�
 with tempfile.TemporaryDirectory() as t:
     D=os.path.join(t,'dist'); os.makedirs(D)
     names=[]
-    for ext,form in [('ipk','_'),('apk','-')]:
-        for p in ['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']:
-            n='%s%s1.0.502-1.%s'%(p,form,ext); names.append(n)
-            open(os.path.join(D,n),'wb').write(b'PKGSTUB')
+    # R319：桩必须复刻真实发布形态（每内核 1 个 ztjm-suite 大包），不再造旧三包 6 个文件
+    for n in ['ztjm-suite_1.0.502-1_all.ipk','ztjm-suite-1.0.502-1.apk']:
+        names.append(n); open(os.path.join(D,n),'wb').write(b'PKGSTUB')
     open(os.path.join(D,'SHA256SUMS.txt'),'w').write(
         ''.join('%064d  %s\n'%(i+1,n) for i,n in enumerate(names)))
     r=run('sh','scripts/gen-release-notes.sh','1.0.502','gggbin2026/AP-WDS-ZTJM',D)
     chk(r.returncode==0, '桩：生成脚本执行成功（'+r.stdout.strip()+'）')
     N=rd(os.path.join(D,'RELEASE_NOTES.md'))
     chk('# ZTJM 主题 v1.0.502' in N and '自动递增' in N, '桩：下载页含版本号与"每次发布都不同"说明')
-    chk('## 这次更新了什么' in N and 'R316' in N and '版本号' in N,
-        '桩：本次更新要点来自 修改日志.md 最新 R 记录（R316 自动版本号需求）')
+    LG=rd('修改日志.md'); m=re.search(r'^## (R\d+)',LG,re.M); RID=m.group(1) if m else 'R316'
+    chk('## 这次更新了什么' in N and RID in N and '版本号' in N,
+        '桩：本次更新要点来自 修改日志.md 最新 R 记录（'+RID+'）')
     arch=re.search(r'对应归档章节：([^\n]*)',N)
     AR17=rd('界面更新记录.md')
     latest=re.findall(r'^##\s+(R\d+[^\n]*)$',AR17,re.M)
     chk(arch is not None and arch.group(1).startswith(latest[-1].split()[0] if latest else 'R316')
         and ' - ' not in arch.group(1),
         '桩：对应归档章节取 界面更新记录.md 最新段且标题不被要点截断')
-    chk(all(n in N for n in names), '桩：6 个真实安装包文件名全部列出（ipk 3 + apk 3）')
+    chk(all(n in N for n in names), '桩：2 个真实安装包文件名全部列出（ipk 1 + apk 1）')
     chk('opkg install' in N and 'apk add --allow-untrusted' in N and 'ztjm-update' in N,
         '桩：装法 / 覆盖更新命令齐全')
     chk('/releases/latest/download/latest-release.json' in N and 'ztjm-latest-fetch.sh' in N,
@@ -80,9 +80,14 @@ with tempfile.TemporaryDirectory() as t:
     r2=run('sh','scripts/gen-release-notes.sh','1.0.503','gggbin2026/AP-WDS-ZTJM',D)
     N2=rd(os.path.join(D,'RELEASE_NOTES.md'))
     chk('v1.0.503' in N2 and 'v1.0.502' not in N2, '桩：新版本重新生成，不会残留旧版本号')
+    # R319：畸形 dist（多包）必须被生成脚本拒绝，绝不产出"置顶写 2 个、正文写 N 个"的矛盾页
+    open(os.path.join(D,'old-extra.ipk'),'wb').write(b'X')
+    r3=run('sh','scripts/gen-release-notes.sh','1.0.503','gggbin2026/AP-WDS-ZTJM',D)
+    chk(r3.returncode!=0 and '拒绝' in (r3.stdout+r3.stderr),
+        '桩：多余安装包被 gen-release-notes.sh 硬校验拒绝（防自相矛盾下载页）')
 
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R316 复核通过：版本号自动递增可比较 / 下载页更新说明人话化 / 6 包与校验真值 全部可复验')
+print('R316 复核通过：版本号自动递增可比较 / 下载页更新说明人话化 / 单包与校验真值 全部可复验')
 PY

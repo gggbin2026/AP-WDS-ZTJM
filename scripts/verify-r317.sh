@@ -37,7 +37,8 @@ for p in ['package/ztjm-suite/Makefile','package/ztjm-i18n-zh-cn/Makefile']:
     m=rd(p)
     chk(all(k in m for k in ['include $(TOPDIR)/rules.mk','include $(INCLUDE_DIR)/package.mk','PKG_VERSION:=','PKG_RELEASE:=','Build/Configure','Build/Compile','$(eval $(call BuildPackage']),
         p+' Makefile 结构与三包同构（R286 口径）')
-chk('DEPENDS:=+rpcd +uci +uhttpd +iwinfo +jsonfilter +ip-full' in SM and '不 DEPENDS 三包本身' in SM,
+DEPLINE=[l for l in SM.splitlines() if l.strip().startswith('DEPENDS:=')][0]
+chk('DEPENDS:=+rpcd +uci +uhttpd +iwinfo +jsonfilter' in SM and 'ip-full' not in DEPLINE and '不 DEPENDS 三包本身' in SM,
     '合包只依赖运行期包，物理包含文件，不靠包管理器拉另外三包')
 # 合包引用的所有绝对路径源存在
 refs=sorted(set(re.findall(r'\$\(TOPDIR\)/(package/ztjm/[A-Za-z0-9_./\-]+)',SM)))
@@ -88,19 +89,19 @@ chk('schema=5' in LF and 'recommended' in LF and 'ZTJM_SINGLE_PACKAGE=1' in LF,
 # ---- 5. 签名桩：实跑 + openssl 验签 ----
 with tempfile.TemporaryDirectory() as t:
     D=os.path.join(t,'dist'); os.makedirs(D)
-    for ext in ['ipk','apk']:
-        for p in ['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','ztjm-suite','ztjm-i18n-zh-cn']:
-            open(os.path.join(D,p+'-1.0.900-1.'+ext),'wb').write(('PKG-'+p).encode())
+    # R319：桩复刻真实发布形态（1 ipk + 1 apk 大包），不再造 10 个包
+    for n in ['ztjm-suite_1.0.900-r1_all.ipk','ztjm-suite-1.0.900-r1.apk']:
+        open(os.path.join(D,n),'wb').write(('PKG-'+n).encode())
     r=run('sh','scripts/sign-release.sh',D)
-    chk(r.returncode==0 and 'detached 签名 10 个包' in r.stdout, '桩：签名脚本跑通 10 个包')
+    chk(r.returncode==0 and 'detached 签名 2 个包' in r.stdout, '桩：签名脚本跑通 2 个大包（现行形态）')
     for f in ['ztjm-release.pub','SIGNATURES.txt','SIGNING.md','signing.json']:
         chk(os.path.isfile(os.path.join(D,f)), '桩：产物 '+f)
-    chk(sum(1 for x in os.listdir(D) if x.endswith('.sig'))==10, '桩：10 个 .sig 签名文件')
-    sig=os.path.join(D,'ztjm-suite-1.0.900-1.apk.sig')
+    chk(sum(1 for x in os.listdir(D) if x.endswith('.sig'))==2, '桩：2 个 .sig 签名文件')
+    sig=os.path.join(D,'ztjm-suite-1.0.900-r1.apk.sig')
     raw=os.path.join(t,'sig.bin')
     open(raw,'wb').write(base64.b64decode(open(sig,'rb').read()))
     v=run('openssl','dgst','-sha256','-verify',os.path.join(D,'ztjm-release.pub'),'-signature',raw,
-          os.path.join(D,'ztjm-suite-1.0.900-1.apk'))
+          os.path.join(D,'ztjm-suite-1.0.900-r1.apk'))
     chk('Verified OK' in (v.stdout+v.stderr), '桩：openssl 实测验签通过（不是摆设）')
     sj=json.load(open(os.path.join(D,'signing.json'),encoding='utf-8'))
     chk(sj.get('algorithm')=='RSA-2048/SHA-256' and sj.get('pubkey')=='ztjm-release.pub', '桩：signing.json 算法/公钥字段')

@@ -204,8 +204,9 @@ LC=rd('scripts/local-check.sh')
 chk('== 39.' in LC and 'verify-legacy-ip-fallback.sh' in LC and '双内核' in LC, '自检第 39 项调用本复核脚本（双内核口径文案）')
 chk('## R320' in rd('修改日志.md') and '## 50.' in rd('配置清单.md') and '五之二十八' in rd('核验报告.md')
     and 'R320' in rd('界面更新记录.md') and 'R320' in rd('修改原则.md') and 'R320' in rd('交付标准说明.md')
-    and 'R321' in rd('清空重建说明.md') and 'R321' in rd('README.md'),
-    '六份文档 + 现行说明 + 门面同步 R321 口径')
+    # R322：现行说明/门面已升级轮次，按 R321 引入的实质口径存续断言，不写死会漂移的字面号
+    and '双内核口径都已核验' in rd('清空重建说明.md') and '6.18 / 25.12 / ucode' in rd('README.md'),
+    '六份文档 + 现行说明 + 门面：R321 双内核实质口径存续')
 
 print()
 if FAIL:

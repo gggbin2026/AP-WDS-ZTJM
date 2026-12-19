@@ -455,7 +455,7 @@ jobs:
 
                     # ---- R312：固定资产名清单，让其他固件仓编译期"直接拉最新" ----
                     # /releases/latest/download/latest-release.json 永远指向最新 Release，
-                    # 内含 tag + 三包在 ipk/apk 两组下的精确资产名 / sha256 / size / latest_url。
+                    # 内含 tag / version / run_number + 单包在 ipk/apk 两组下的精确资产名 / sha256 / size / latest_url。
                     # 别人 CI 不必拼 tag、不必猜带哈希的资产名；scripts/ztjm-latest-fetch.sh 直接读它。
                     python3 - "$V" "$REPO" <<'JSONPY'
           import sys,os,json,glob,datetime

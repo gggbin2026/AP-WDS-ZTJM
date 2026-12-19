@@ -103,7 +103,7 @@ if not info:
     try:
         v=get(BASE+'/raw/refs/heads/main/VERSION').decode().strip()
         tag='v'+v; src='main/VERSION'
-        # 线上真实命名：apk 三包一律 <pkg>-<ver>-r1.apk；ipk 为 _all / x86_64
+        # R319：VERSION 兜底只拼【大包】名（现行发布形态）；旧三包的 _all / x86_64 命名已不再发布
         if FMT=='apk':
             names={p:'%s-%s-r1.apk'%(p,v) for p in PKGS}
         elif FMT=='ipk':

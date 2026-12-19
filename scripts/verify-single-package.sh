@@ -114,8 +114,10 @@ with tempfile.TemporaryDirectory() as t:
 # ---- 6. 文档同步 ----
 chk('## 48.' in rd('配置清单.md') and '## R318' in rd('修改日志.md') and '五之二十六' in rd('核验报告.md')
     and 'R318' in rd('修改原则.md') and 'R318' in rd('交付标准说明.md') and 'R318' in rd('界面更新记录.md')
-    and 'R318' in rd('清空重建说明.md'),
-    '六份文档 + 归档 + 清空重建说明同步 R318 单包口径')
+    # R319：清空重建说明已重写为现行操作说明（不写轮次号），按单包口径断言而非字面 R318
+    and '每次发布只有 2 个安装包' in rd('清空重建说明.md')
+    and '无需安装其它包' in rd('清空重建说明.md'),
+    '六份文档 + 归档 + 清空重建说明同步单包口径（R319 校准）')
 
 print()
 if FAIL:

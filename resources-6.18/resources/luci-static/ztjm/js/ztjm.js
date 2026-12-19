@@ -301,7 +301,7 @@
 
     C.bar.forEach(function (el) {
       var k = el.dataset.bar, pct = null;
-      if (k === 'mem') pct = S.mem_pct; else if (k === 'load') pct = S.load_pct;
+      if (k === 'cpu') pct = S.cpu_pct; else if (k === 'mem') pct = S.mem_pct; else if (k === 'load') pct = S.load_pct;
       else if (k === 'disk') pct = S.disk_pct; else if (k === 'temp') pct = S.temp_pct;
       else if (k === 'quality') pct = W.quality_pct; else if (k === 'capacity') pct = W.capacity_pct;
       pct = (pct === undefined || pct === null || isNaN(pct)) ? null : Math.max(0, Math.min(100, Number(pct)));

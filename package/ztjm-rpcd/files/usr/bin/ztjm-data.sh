@@ -16,6 +16,11 @@
 #   5) 本脚本只读，不改写系统状态。
 #   6) R306：poll_interval 随同一次响应下发；uplink_dev/uplink_ip 取默认路由真值。
 #   7) R307：两端坐标只认配置/GPS 真值，距离由前端 haversine 算；禁用 RSSI 反推。
+#   8) R320：self.ip/self.mac 三级能力回退，老 busybox ip 无 -j / 无 ip-full 也取真值；
+#      任何一级都读不到仍按铁律 1 输出 null，不因为"系统老"降级成示例值。
+#   9) R322：系统状态（CPU / 内存 / 剩余内存 / 存储 / 温度）只报 /proc 与 df 的真值；
+#      CPU 需相邻两次 /proc/stat 采样才能算，首次无前值一律输出 null → 页面 "--"，
+#      绝不把 loadavg、uptime 平均值或任何估算当 CPU 使用率。
 # ============================================================
 
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -376,6 +381,42 @@ temp_c() {
   done
   printf ''
 }
+# ---------- R322：系统状态真值 ----------
+# CPU 使用率 = /proc/stat 相邻两次采样的 (总 jiffies 增量 - idle 增量) / 总增量。
+# 与 load_pct（/proc/loadavg 的 1 分钟负载 ×100，可 >100）严格区分，不拿负载冒充 CPU。
+# 前值只放 tmpfs 缓存文件（与既有 CACHE/LOCK 同类，非系统状态、非常驻进程）；
+# 首次采集没有前值 → 输出空 → kv_n 转 null → 页面 "--"，下一次 5s 轮询起出真值。
+CPU_PREV=/tmp/ztjm-cpu.prev
+cpu_pct() {
+  local cur tot idle ptot pidle dt di out
+  cur="$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8, $5+$6; exit}' /proc/stat 2>/dev/null)"
+  [ -z "$cur" ] && { printf ''; return; }
+  tot="${cur%% *}"; idle="${cur#* }"
+  case "$tot" in ''|*[!0-9]*) printf ''; return ;; esac
+  case "$idle" in ''|*[!0-9]*) printf ''; return ;; esac
+  if [ -r "$CPU_PREV" ]; then
+    ptot="$(awk '{print $1}' "$CPU_PREV" 2>/dev/null)"
+    pidle="$(awk '{print $2}' "$CPU_PREV" 2>/dev/null)"
+    case "$ptot" in ''|*[!0-9]*) ptot=0 ;; esac
+    case "$pidle" in ''|*[!0-9]*) pidle=0 ;; esac
+    dt=$((tot - ptot)); di=$((idle - pidle))
+    # 只在增量自洽时输出真值；/proc 计数器回绕、并发读到旧值一律空，不编造
+    if [ "$dt" -gt 0 ] && [ "$di" -ge 0 ] && [ "$di" -le "$dt" ]; then
+      out=$(((dt - di) * 100 / dt))
+      [ "$out" -ge 0 ] && [ "$out" -le 100 ] && { printf '%s' "$out"; }
+    fi
+  fi
+  printf '%s %s\n' "$tot" "$idle" > "$CPU_PREV" 2>/dev/null
+  printf ''
+}
+# 单位 MB（整数，/proc/meminfo 的 kB / 1024）；取不到输出空，不估。
+mem_total_mb() {
+  awk '/^MemTotal:/{if($2>0)printf "%d",$2/1024; exit}' /proc/meminfo 2>/dev/null
+}
+# "剩余内存"取内核 MemAvailable（可回收缓存后真实可用量），与 mem_pct 同口径自洽。
+mem_avail_mb() {
+  awk '/^MemAvailable:/{if($2>0)printf "%d",$2/1024; exit}' /proc/meminfo 2>/dev/null
+}
 # 坐标：只认配置或外部 GPS，缺则空（不估算）
 coord_self() {
   local la lo al
@@ -424,16 +465,55 @@ coord_or_null() {
 }
 
 # ---------- 网络 ----------
+# R320 老系统能力回退（5.4.164 / 24.10 / QSDK / busybox ip 无 -j、未编 ip-full）：
+#   ① ip -j + jsonfilter：iproute2 全功能 / 已装 ip-full 的新系统，原路径不变；
+#   ② ip addr|link show 文本 + awk：老 busybox ip，纯 POSIX ash，不要求任何 JSON 能力；
+#   ③ /sys/class/net/<dev>/address：sysfs 真值，MAC 在任何 Linux 上都有。
+# 候选设备：br-lan 优先，再补 uci 的 network.lan.device / ifname（去重、只取第一个口）。
+# 只输出系统真实读到的值，且做格式清洗，防"jsonfilter 对异常/空输入回显全文"被当成 IP/MAC；
+# 三级全空 → 空 → kv_s 转 null → 页面 "--"（铁律 1，绝不补默认值 / 示例值 / 猜测值）。
+# 不改两固件仓 .config、不新增依赖、不要求 ip-full、不链接任何新 ABI/库。
+ip4_clean() { # 只放行合法点分 IPv4，其余一律空
+  case "$1" in ''|*[!0-9.]*) return 0 ;; esac
+  printf '%s' "$1" | awk -F. 'NF==4 && $1~/^[0-9]+$/ && $2~/^[0-9]+$/ && $3~/^[0-9]+$/ && $4~/^[0-9]+$/ \
+    && $1<=255 && $2<=255 && $3<=255 && $4<=255 {print; exit}'
+}
+mac_clean() { # 只放行 6 组十六进制冒分 MAC，其余一律空
+  case "$1" in ''|*[!0-9a-fA-F:]*) return 0 ;; esac
+  case "$1" in ??:??:??:??:??:??) printf '%s' "$1" ;; esac
+}
+lan_dev() {
+  local d
+  d="$(uci -q get network.lan.device 2>/dev/null || uci -q get network.lan.ifname 2>/dev/null)"
+  [ -z "$d" ] && d=br-lan
+  printf '%s' "${d%% *}"
+}
+lan_devs() { # br-lan 优先，再补 uci 的 lan 设备（去重）
+  local d; d="$(lan_dev)"
+  printf 'br-lan\n'
+  [ "$d" != "br-lan" ] && printf '%s\n' "$d"
+}
 self_ipmac() {
-  local dev ifn
-  dev="$(uci -q get network.lan.device 2>/dev/null || uci -q get network.lan.ifname 2>/dev/null)"
-  ifn="br-lan"
-  ip -j addr show dev "$ifn" 2>/dev/null | jsonfilter -e '@[0].addr_info[@.family="inet"].local' 2>/dev/null
-  return
+  local d v
+  for d in $(lan_devs); do
+    v="$(ip4_clean "$(ip -j addr show dev "$d" 2>/dev/null | jsonfilter -e '@[0].addr_info[@.family="inet"].local' 2>/dev/null)")"
+    [ -n "$v" ] && { printf '%s' "$v"; return; }
+    v="$(ip4_clean "$(ip addr show dev "$d" 2>/dev/null | awk '$1=="inet"{sub(/\/.*/,"",$2); print $2; exit}')")"
+    [ -n "$v" ] && { printf '%s' "$v"; return; }
+  done
+  printf ''
 }
 self_mac() {
-  ip -j link show dev br-lan 2>/dev/null | jsonfilter -e '@[0].address' 2>/dev/null
-  return
+  local d v
+  for d in $(lan_devs); do
+    v="$(mac_clean "$(ip -j link show dev "$d" 2>/dev/null | jsonfilter -e '@[0].address' 2>/dev/null)")"
+    [ -n "$v" ] && { printf '%s' "$v"; return; }
+    v="$(mac_clean "$(ip link show dev "$d" 2>/dev/null | awk '$1=="link/ether"{print $2; exit}')")"
+    [ -n "$v" ] && { printf '%s' "$v"; return; }
+    v="$(mac_clean "$(cat "/sys/class/net/$d/address" 2>/dev/null)")"
+    [ -n "$v" ] && { printf '%s' "$v"; return; }
+  done
+  printf ''
 }
 # 对端：邻居表 + station dump（本端只能看到 MAC，IP 需 ARP/邻居表命中）
 peer_mac() { printf '%s' "$STA_MAC"; }
@@ -473,6 +553,7 @@ V_host="$(hostname)"; V_model="$(board_model)"; V_board="$(board_name)"
 V_fw="$(firmware)"; V_kernel="$(kernel)"
 V_uptime="$(uptime_s)"; V_epoch="$(epoch_now)"
 V_mem="$(mem_pct)"; V_load="$(load_pct)"; V_disk="$(disk_pct)"; V_temp="$(temp_c)"
+V_cpu="$(cpu_pct)"; V_memtotal="$(mem_total_mb)"; V_memavail="$(mem_avail_mb)"
 V_coord="$(coord_or_null)"
 V_peercoord="$(coord_peer_or_null)"
 V_selfip="$(self_ipmac)"; V_selfmac="$(self_mac)"; V_peerip="$(peer_ip_from_arp)"
@@ -581,6 +662,9 @@ printf '%s,' "$(kv_s kernel "$V_kernel")"
 printf '%s,' "$(kv_s board "$V_board")"
 printf '%s,' "$(kv_n uptime_s "$V_uptime")"
 printf '%s,' "$(kv_n mem_pct "$V_mem")"
+printf '%s,' "$(kv_n cpu_pct "$V_cpu")"
+printf '%s,' "$(kv_n mem_total_mb "$V_memtotal")"
+printf '%s,' "$(kv_n mem_avail_mb "$V_memavail")"
 printf '%s,' "$(kv_n load_pct "$V_load")"
 printf '%s,' "$(kv_n disk_pct "$V_disk")"
 printf '%s,' "$(kv_n temp_c "$V_temp")"

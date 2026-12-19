@@ -108,6 +108,26 @@
     </section>
     <!-- ===== 统一组件① 结束 ===== -->
 
+    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
+    <section class="uf-card dev-sysstat">
+      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+      <div class="uf-cols">
+        <div>
+          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+        </div>
+        <div>
+          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+        </div>
+      </div>
+      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
+    </section>
+
+
 
     <!-- R306：AP 上联拓扑（借鉴 UniWRT Portal / CleanX 的 uplink 显示）
          复用同一次批量响应的 network.uplink_dev / uplink_ip 真值，

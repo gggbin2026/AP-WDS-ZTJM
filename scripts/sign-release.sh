@@ -121,7 +121,7 @@ try:
         md.append('  配置 `secrets.ZTJM_SIGN_KEY` 且 runner 带 apk-tools 后，下次发布会自动原生签名。')
     md.append('- **ipk（24.10 / 5.4）**：opkg 的单包原生签名依赖 feed 索引签名（`Packages.sig` + `opkg-key`），')
     md.append('  本仓发的是独立 `.ipk` 文件，`opkg install *.ipk` 直接装，用 `SIGNATURES.txt` + 公钥验签即可；')
-    md.append('  若你把三包放进自己的 feed，可用 `opkg-key add ztjm-release.pub` 并签 `Packages` 索引。')
+    md.append('  若你把这个大包放进自己的 feed，可用 `opkg-key add ztjm-release.pub` 并签 `Packages` 索引。')
     md.append('')
     md.append('> 签名是**可验证、不阻断**的一层：签名失败只告警，发布照常。')
     open(os.path.join(DIST,'SIGNING.md'),'w',encoding='utf-8').write('\n'.join(md)+'\n')

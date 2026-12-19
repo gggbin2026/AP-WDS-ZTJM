@@ -128,10 +128,13 @@
         </div>
         <div class="uf-card">
           <h3 class="uf-card-h">资源</h3>
+          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
           <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
           <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
           <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
-                    <p class="uf-note">全部读系统实时值；取不到显示 --，不填示例。</p>
+          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+          <p class="uf-note">全部读系统实时值；CPU 取 /proc/stat 相邻两次采样真增量（首次可能 --），剩余内存取 MemAvailable；取不到显示 --，不填示例。</p>
         </div>
       </div>
     </section>
