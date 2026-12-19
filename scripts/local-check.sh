@@ -971,5 +971,60 @@ grep -q '## 43.' 配置清单.md && grep -q '## R313' 修改日志.md && grep -q
   && grep -q 'R313' 修改原则.md && grep -q 'R313' 交付标准说明.md && grep -q 'R313' 界面更新记录.md \
   && echo "OK  文档固化 R313 门面与归档口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 30. R311 跨版本适配 / 高清丝滑长稳 / 真值逐项复核 =="
+sh scripts/verify-version-adapt.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+S=rd('package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt')
+M=rd('package/ztjm-role/Makefile'); U=rd('package/ztjm-role/files/usr/sbin/ztjm-update')
+V=rd('VERSION').strip()
+for k in ['uname -r','/etc/openwrt_release','command -v apk','command -v opkg',
+          'version-adapt-matrix.conf','matrix_row=','mismatch=','touch "$db"','no-cache-bust']:
+    if k not in S: bad('32 脚本缺 '+k)
+for k in ['uci -q set','apk add','apk del','opkg install','opkg remove']:
+    if k in S: bad('32 脚本触碰红线 '+k)
+for k in ['32_ztjm-version-adapt','version-adapt-matrix.conf','lib/upgrade/keep.d/ztjm']:
+    if k not in M: bad('Makefile 缺 R311 装机映射 '+k)
+if '"$d"/*.htm "$d"/*.ut' not in U: bad('bump_assets 未覆盖 .ut')
+import glob
+pages=[p for p in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True) if '/firmware-config/' not in p]
+if len(pages)!=16 or not all('?v='+V in open(p,encoding='utf-8').read() for p in pages):
+    bad('16 页版本戳不齐')
+print('OK  32 脚本/装机映射/版本戳/bump_assets 与跨版本口径一致')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 41.' 配置清单.md && grep -q '## R311' 修改日志.md && grep -q '五之十九' 核验报告.md \
+  && grep -q 'R311' README.md && grep -q '上游主题版本适配核验-R311.md' 修改日志.md \
+  && echo "OK  文档固化 R311 上游核验与落地口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 31. R312 最新包契约 / 开机自动更新 / 日志清理器 =="
+sh scripts/verify-r312.sh || fail=1
+python3 - <<'PYINNER'
+import sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+CL=rd('scripts/cleanup-logs.sh'); LF=rd('scripts/ztjm-latest-fetch.sh')
+WF=rd('.github/workflows/release.yml'); UP=rd('package/ztjm-role/files/usr/sbin/ztjm-update')
+INIT=rd('package/ztjm-role/files/etc/init.d/ztjm-role'); RM=rd('README.md')
+for k in ['--apply','--keep','--report','DRY-RUN','protected()','referenced()','幂等']:
+    if k not in CL: bad('清理器缺 '+k)
+for k in ['latest-release.json','ZTJM_LIST','ZTJM_FMT','sha256','main/VERSION']:
+    if k not in LF: bad('拉包脚本缺 '+k)
+for k in ['JSONPY','latest-release.json','gh release create']:
+    if k not in WF: bad('release.yml 缺 '+k)
+for k in ['boot)','no-auto-update','exec /usr/sbin/ztjm-update auto']:
+    if k not in UP: bad('更新器缺 '+k)
+if 'ztjm-update boot' not in INIT: bad('init.d 缺开机自动更新入口')
+if 'releases/latest/download/latest-release.json' not in RM or 'cleanup-logs.sh' not in RM:
+    bad('README 未写接入与清理用法')
+print('OK  R312 三项落地 / 护栏 / 文档骨架齐')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 42.' 配置清单.md && grep -q '## R312' 修改日志.md && grep -q '五之二十' 核验报告.md \
+  && grep -q 'R312' 修改原则.md && grep -q 'R312' 交付标准说明.md && grep -q 'R312' README.md \
+  && echo "OK  文档固化 R312 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
