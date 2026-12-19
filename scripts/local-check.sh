@@ -991,5 +991,22 @@ grep -q '## 44.' 配置清单.md && grep -q '## R314' 修改日志.md && grep -q
   && grep -q 'R314' 修改原则.md && grep -q 'R314' 交付标准说明.md && grep -q 'R314' 界面更新记录.md \
   && echo "OK  文档固化 R314 清空重建与整合口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 34. R315 编译链路接线（仓库提供什么 / CI 下载什么） =="
+sh scripts/verify-build-chain.sh || fail=1
+python3 - <<'PYINNER'
+import sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+RM=rd('README.md'); DOC=rd('清空重建说明.md')
+for k in ['## 编译与发布','VERSION','release.yml','package/<包>/Makefile','downloads.openwrt.org','CONFIG_PACKAGE_','make package/ztjm/<包>/compile']:
+    if k not in RM: bad('README 编译与发布章节缺 '+k)
+if '## 编译链路' not in DOC: bad('清空重建说明缺编译链路段')
+print('OK  编译链路分工与接线在门面/说明中写清')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 45.' 配置清单.md && grep -q '## R315' 修改日志.md && grep -q '五之二十三' 核验报告.md \
+  && grep -q 'R315' 修改原则.md && grep -q 'R315' 交付标准说明.md && grep -q 'R315' 界面更新记录.md \
+  && echo "OK  文档固化 R315 编译链路口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
