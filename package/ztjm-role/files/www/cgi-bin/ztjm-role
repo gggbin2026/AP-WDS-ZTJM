@@ -1,6 +1,8 @@
 #!/bin/sh
 # ztjm-role CGI —— 两个用途：
-#  1) 前端按钮兜底调用：GET ?mode=client|master|ap  或  ?confirm=1  → 纯 JSON
+#  1) 前端按钮兜底调用：GET ?mode=client|master|ap / ?confirm=1 /
+#     ?scan=1（搜上游 WDS 组）/ ?join=1&ssid=&key=（填新 SSID+密码重连，
+#      系统登录密码走 POST body，不进 URL / ?ping=1&ip= / ?kick=1&mac= → 纯 JSON
 #  2) 直接浏览器打开（无参数）→ 直出三按钮 HTML（服务端渲染，主题 JS 全挂也能点）
 # 永不返回 HTML 给 XHR（有 mode 参数一律 JSON），避免前端把登录页当数据解析炸掉
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -9,6 +11,35 @@ STATE=/etc/ztjm
 mkdir -p "$STATE" 2>/dev/null
 
 qs() { echo "$QUERY_STRING" | sed -n "s/.*${1}=\([^&]*\).*/\1/p"; }
+# R295：严格按 & 边界取值，避免 ssid/key 顺序变化互相吃字符
+qsv() { echo "&$QUERY_STRING" | sed -n "s/.*[&?]$1=\([^&]*\).*/\1/p"; }
+# 只解 %XX 与 +；反斜杠先自转义，密码里的 \ 不会被 printf %b 吃掉。
+# R295：%XX 转 \0NNN 八进制再交给 printf %b —— dash / busybox ash 的
+# printf %b 不支持 \xHH（那会原样吐出 "\x40"，中文 SSID 全变字面量）。
+urldecode() {
+  local s
+  s=$(printf '%s' "${1:-}" | sed -e 's/\\/\\\\/g' -e 's/+/ /g' | awk '
+    function hx(h, i,c,v){v=0;for(i=1;i<=length(h);i++){c=toupper(substr(h,i,1));v=v*16+index("0123456789ABCDEF",c)-1}return v}
+    { out=""; i=1
+      while(i<=length($0)){
+        c=substr($0,i,1)
+        if(c=="%" && substr($0,i+1,2) ~ /^[0-9A-Fa-f][0-9A-Fa-f]$/){
+          out=out "\\0" sprintf("%03o",hx(substr($0,i+1,2))); i=i+3
+        } else { out=out c; i++ }
+      }
+      print out
+    }')
+  printf '%b' "$s"
+}
+# R297：系统密码只从 POST body 读，绝不出现在 QUERY_STRING / 访问日志
+post_syspass() {
+  [ "${REQUEST_METHOD:-GET}" = "POST" ] || return 0
+  local n="${CONTENT_LENGTH:-0}" body=""
+  case "$n" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$n" -gt 0 ] && [ "$n" -le 512 ] || return 0
+  body=$(dd bs=1 count="$n" 2>/dev/null)
+  printf '%s' "$body" | sed -n 's/.*syspass=\([^&]*\).*/\1/p' | head -1
+}
 cur_role() { cat "$STATE/role" 2>/dev/null || echo unknown; }
 uci_get() { uci -q get "$1" 2>/dev/null; }
 
@@ -36,6 +67,42 @@ if [ -n "$MODE" ]; then
 			echo '{"ok":false,"err":"mode 必须是 master|client|ap"}'
 			;;
 	esac
+	exit 0
+fi
+
+if [ -n "$(qs scan)" ]; then
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	/usr/sbin/ztjm-role scan 2>/dev/null || echo '{"ok":false,"aps":[],"err":"scan failed"}'
+	exit 0
+fi
+
+if [ -n "$(qs join)" ]; then
+	SSID=$(urldecode "$(qsv ssid)")
+	KEY=$(urldecode "$(qsv key)")
+	SYSPASS=$(urldecode "$(post_syspass)")
+	BSSID=$(urldecode "$(qsv bssid)")
+	CH=$(urldecode "$(qsv channel)")
+	FQ=$(urldecode "$(qsv freq)")
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	/usr/sbin/ztjm-role join "$SSID" "$KEY" "$SYSPASS" "$BSSID" "$CH" "$FQ" 2>/dev/null
+	exit 0
+fi
+
+if [ -n "$(qs ping)" ]; then
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	/usr/sbin/ztjm-role ping "$(urldecode "$(qsv ip)")" 2>/dev/null
+	exit 0
+fi
+
+if [ -n "$(qs speed)" ]; then
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	/usr/sbin/ztjm-role speed "$(urldecode "$(qsv ip)")" 2>/dev/null
+	exit 0
+fi
+
+if [ -n "$(qs kick)" ]; then
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	/usr/sbin/ztjm-role kick "$(urldecode "$(qsv mac)")" 2>/dev/null
 	exit 0
 fi
 
@@ -114,6 +181,13 @@ echo '<div class="warn">切到 WDS 客户端后 IP 变 <b>172.10.10.242/22</b>�
 echo '<button data-ztjm-role="master" class="'$([ "$R" = "master" ] && echo on)'"><span class="t">WDS 主模式</span><span class="d">AP+WDS 4addr · 172.10.10.241/22 · 2.4G 关</span></button>'
 echo '<button data-ztjm-role="client" class="'$([ "$R" = "client" ] && echo on)'"><span class="t">WDS 客户端</span><span class="d">STA+WDS 4addr · 172.10.10.242/22 · 2.4G 关</span></button>'
 echo '<button data-ztjm-role="ap"><span class="t">AP 接入点</span><span class="d">双频 SSID · 172.10.10.241/22 · DHCP 可自动取址</span></button>'
+echo '<div class="card"><div class="mut">上游改过 SSID / 密码？先搜到新的再填密码，不用手猜。</div>'
+echo '<button data-ztjm-scan><span class="t">搜索无线 / WDS 组</span><span class="d">仅点击时扫描一次</span></button>'
+echo '<div data-ztjm-scan-list class="mut">未扫描</div>'
+echo '<div style="margin-top:8px"><input data-ztjm-ssid placeholder="上游 SSID（点结果或手填）" style="width:100%;padding:8px;background:#0b0e12;color:#e6e9ee;border:1px solid #2c333d;border-radius:5px"></div>'
+echo '<div style="margin-top:6px"><input data-ztjm-key type="password" placeholder="无线密码（不改则留空）" style="width:100%;padding:8px;background:#0b0e12;color:#e6e9ee;border:1px solid #2c333d;border-radius:5px"></div>'
+echo '<div style="margin-top:6px"><input data-ztjm-syspass type="password" placeholder="系统登录密码（保存前必须校验）" style="width:100%;padding:8px;background:#0b0e12;color:#e6e9ee;border:1px solid #2c333d;border-radius:5px"></div>'
+echo '<button data-ztjm-join style="margin-top:8px"><span class="t">填入密码并切换为 WDS 客户端</span><span class="d">先校验系统密码再写 /etc/config/ztjm + 强制重灌，30 秒确认窗口</span></button></div>'
 fi
 
 if [ -n "$PENDING" ]; then

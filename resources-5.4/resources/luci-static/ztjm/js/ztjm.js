@@ -24,13 +24,18 @@
  *   - 进度/信号条改 transform:scaleX（GPU 合成），不动 width/left 触发布局重排；
  *   - 链路拓扑复用同一次批量请求的 self/peer/wireless/network 段，
  *     浏览器侧 SVG 矢量绘制，零额外请求、零图片、零图表库；数据签名不变不重绘。
+ *  R307 真实值口径：所有信号条/档位/彩条由同一 RSSI 标定线性映射；
+ *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
+ *  R306 上游低占用口径对齐：
+ *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
+ *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制。
  * ============================================================ */
 (function () {
   'use strict';
 
   var API = '/www/cgi-bin/ztjm-data';
   var NA = '--';
-  var POLL_MS = 5000;
+  var pollMs = 5000;        /* R306：默认 5s；由 system.poll_interval(3~60s) 覆盖，非法值忽略回默认 */
   var PING_MS = 1000;          /* R297：Ping 窗口每秒 1 个包，链式排程不堆积 */
   var PING_MAX = 120;          /* 结果表最多 120 行，超出滚动丢弃最旧 */
   var pingRunning = false, pingTimer = null, pingSeq = 0;
@@ -44,6 +49,7 @@
   var sigCache = {};         /* 表格数据签名：不变就不重建 DOM */
   var domCache = null;       /* 静态节点集合，启动后只查一次 */
   var mapEls = null;         /* 拓扑节点集合，启动后只查一次 */
+  var upEls = null;          /* R306 AP 上联拓扑节点集合，启动后只查一次 */
 
   /* ---------- 工具 ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -61,7 +67,9 @@
   }
   /* 轻量签名：只序列化参与表格渲染的字段，不引第三方库 */
   function sigOf(o) {
-    try { return JSON.stringify(o === undefined ? null : o); } catch (e) { return String(Math.random()); }
+    /* R307 修真隐患：旧版 catch 用 Math.random() 当签名，一旦 stringify 失败会
+       每次返回不同值 → 表格每轮全量重建，既抖动又抬高占用。改确定性回退。 */
+    try { return JSON.stringify(o === undefined ? null : o); } catch (e) { return 'unserializable'; }
   }
 
   /* 空值归一：undefined/null/''/'null'/'unknown'/NaN → NA */
@@ -151,6 +159,24 @@
     return label;
   }
 
+  /* ---------- 3a. R307 信号标定（唯一真值来源） ----------
+   * 三色分段边界、游标位置、遮罩、数值颜色、客户端信号彩条宽度、
+   * 当前档位高亮，全部由**同一个真实 RSSI** 经同一线性映射得出。
+   * RSSI_MIN/MAX 是信号条刻度（标定，-95~-35 dBm），
+   * RSSI_BAD/GOOD 是档位阈值，二者共同决定三段的真实边界：
+   *   红 bad : -95 ~ -75 dBm → 0    ~ 33.333%
+   *   黄 warn: -75 ~ -65 dBm → 33.333 ~ 50%
+   *   绿 good: -65 ~ -35 dBm → 50    ~ 100%
+   * 这些是显示刻度与阈值，不是实测值；实测值只来自 station dump 的 signal。
+   */
+  var RSSI_MIN = -95, RSSI_MAX = -35, RSSI_BAD = -75, RSSI_GOOD = -65;
+  function rssiPct(n) {
+    return Math.max(0, Math.min(100, (n - RSSI_MIN) / (RSSI_MAX - RSSI_MIN) * 100));
+  }
+  function rssiTone(n) {
+    return n >= RSSI_GOOD ? 'good' : (n >= RSSI_BAD ? 'warn' : 'bad');
+  }
+
   /* ---------- 3. 信号条 ---------- */
   function paintMeter(box, rssi) {
     if (!box) return;
@@ -159,23 +185,29 @@
     var n = (rssi === undefined || rssi === null || rssi === '' || isNaN(rssi)) ? null : Number(rssi);
     if (num) num.textContent = n === null ? NA : (Math.round(n * 10) / 10 + ' dBm');
     if (!track) return;
+    /* R307：段边界与游标同源，由同一标定算出，保证三色条不是"虚假长条" */
+    if (track.style && track.style.setProperty) {
+      track.style.setProperty('--seg-bad', rssiPct(RSSI_BAD).toFixed(3) + '%');
+      track.style.setProperty('--seg-good', rssiPct(RSSI_GOOD).toFixed(3) + '%');
+    }
     if (n === null) {
       track.classList.add('is-na');
-      /* R300：遮罩与游标统一由 --pct 驱动，无数据时整条压暗、游标居中 */
+      track.dataset.tone = 'na';
+      box.dataset.tone = 'na';
       if (track.style && track.style.setProperty) track.style.setProperty('--pct', '50%');
       if (cur) cur.style.left = '';
       if (fill) fill.style.transform = 'scaleX(0)';
       return;
     }
     track.classList.remove('is-na');
-    var pct = Math.max(0, Math.min(100, (n + 95) / ((-35) - (-95)) * 100)); /* -95→0%, -35→100% */
+    var pct = rssiPct(n), tone = rssiTone(n);
+    /* R307 修真 bug：旧版只在 data-tone==='auto' 时算一次，之后永不更新，
+       信号掉档后数值颜色与游标档位长期不符；现**每次采样都重算**。 */
+    track.dataset.tone = tone;
+    box.dataset.tone = tone;
     if (fill) fill.style.transform = 'scaleX(' + (pct / 100).toFixed(4) + ')';
-    /* R300：CSS 用 --pct 控制「未达到部分压暗」和游标位置，两处永远同位 */
     if (track.style && track.style.setProperty) track.style.setProperty('--pct', pct.toFixed(1) + '%');
     if (cur) cur.style.left = '';
-    if (box.dataset.tone === 'auto') {
-      box.dataset.tone = n >= -65 ? 'good' : (n >= -75 ? 'warn' : 'bad');
-    }
   }
 
   /* ---------- 4. 距离：仅两端坐标齐备才算，禁用 RSSI 估算 ---------- */
@@ -235,9 +267,8 @@
 
     C.meter.forEach(function (box) {
       var src = box.dataset.meter;
-      var r = src.indexOf('peer') === 0 ? P.rssi : W.rssi;
-      if (src.indexOf('peerAvg') === 0) r = P.rssi_avg;
-      paintMeter(box, r);
+      /* peer 卡显示的是本端 station dump 实测到的对端链路信号（真值），非猜测 */
+      paintMeter(box, src.indexOf('peer') === 0 ? P.rssi : W.rssi);
     });
 
     var sc = (d.self || {}).coord, pc = P.coord;
@@ -289,6 +320,8 @@
 
     document.body.dataset.haveData = ok ? '1' : '0';
     paintMap(d);
+    paintUplink(d);
+    applyPoll(d);
   }
   /* ---------- 5b. 链路拓扑（R293） ----------
    * 只复用 fill(d) 已拿到的那一次批量响应；不发起任何新请求。
@@ -316,6 +349,32 @@
     var up = W.associated === true;
     box.classList.toggle('is-up', !!up);
     txt(mapEls.state, up ? '链路已连接' : (W.associated === false ? '链路未连接' : NA));
+  }
+
+  /* ---------- 5c. AP 上联拓扑（R306） ----------
+   * 借鉴 UniWRT Portal / CleanX：AP 模式下把上级路由画成 uplink，并标出上联网口。
+   * 复用 fill(d) 已拿到的同一次批量响应；静态 SVG 骨架在 HTML 里，
+   * 浏览器侧只改文本与 is-up 类，零额外请求、零图片、零图表库；签名相同直接跳过。
+   * 上联网口 / 网关 IP 由后端从默认路由取真值，取不到显示 --，不猜、不编造。
+   */
+  function paintUplink(d) {
+    var box = $('#uplinkMap'); if (!box) return;
+    if (!upEls) upEls = {
+      dev: $('#upDev'), gw: $('#upGw'), self: $('#upSelf'),
+      clients: $('#upClients'), state: $('#upState')
+    };
+    var N = (d && d.network) || {}, S = (d && d.self) || {},
+        L = (d && d.links) || [], G = S.hostname || S.ip || null;
+    var key = sigOf([N.uplink_dev, N.uplink_ip, G, L.length]);
+    if (sigCache.uplink === key) return;
+    sigCache.uplink = key;
+    txt(upEls.dev, N.uplink_dev);
+    txt(upEls.gw, N.uplink_ip);
+    txt(upEls.self, G);
+    txt(upEls.clients, L.length ? L.length + ' 台' : NA);
+    var up = !!(N.uplink_dev && v(N.uplink_dev) !== NA);
+    box.classList.toggle('is-up', up);
+    txt(upEls.state, up ? '上联已连接' : NA);
   }
 
   function fmtCoord(c) {
@@ -660,13 +719,13 @@
           flow.appendChild(num); td.appendChild(flow);
         } else if (i === 4 && r.rssi !== null && r.rssi !== undefined) {
           /* R304 参考图：信号列按 RSSI 真值分档彩条，不编造档位 */
-          var num = Number(r.rssi);
-          var tone = num >= -65 ? 'good' : (num >= -75 ? 'warn' : 'bad');
-          var w = num >= -65 ? '100' : (num >= -75 ? '85' : (num >= -85 ? '55' : '25'));
+          /* R307：彩条宽度与档位由同一个真实 RSSI 标定得出（不再用 4 档近似） */
+          var num = Number(r.rssi), tone = rssiTone(num), w = rssiPct(num);
           var sig = document.createElement('span'); sig.className = 'cl-sig';
-          sig.setAttribute('data-tone', tone === 'good' ? 'good' : tone);
+          sig.setAttribute('data-tone', tone);
           var bar = document.createElement('span'); bar.className = 'cl-sig-bar';
-          var fill = document.createElement('i'); fill.setAttribute('data-w', w);
+          var fill = document.createElement('i');
+          fill.style.width = w.toFixed(1) + '%';
           bar.appendChild(fill);
           var st = document.createElement('span'); st.textContent = vals[i];
           sig.appendChild(st); sig.appendChild(bar); td.appendChild(sig);
@@ -1005,10 +1064,21 @@
     x.onerror = x.ontimeout = function () { failed(); finish(); };
     try { x.send(); } catch (e) { failed(); finish(); }
   }
+  /* ---------- 6a. 刷新间隔（R306） ----------
+   * 借鉴 UniWRT Portal 的 netmap_interval：uci 可配 3~60 秒，非法值忽略回默认 5s。
+   * 只改下一次链式 setTimeout 的间隔，不改"一次请求 + inflight 闸 + 隐藏页停表"口径，
+   * 不新增定时器、不新增请求、不新增 uci 读取（值随同一次批量响应返回）。
+   */
+  function applyPoll(d) {
+    var s = d && d.system ? Number(d.system.poll_interval) : 0;
+    var ms = (isFinite(s) && s >= 3 && s <= 60) ? Math.round(s) * 1000 : 5000;
+    if (ms !== pollMs) pollMs = ms;
+  }
+
   function schedule() {
     if (timerPoll) clearTimeout(timerPoll);
     if (stopped) return;
-    timerPoll = setTimeout(pull, POLL_MS);
+    timerPoll = setTimeout(pull, pollMs);
   }
   function pause() {
     stopped = true;

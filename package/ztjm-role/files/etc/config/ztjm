@@ -20,12 +20,32 @@ config global 'global'
 	# ---- NTP：客户端指内网主路由，不查公网 ----
 	option ntp '172.10.10.241'
 	option ntp_client '172.10.10.241'
+	# ---- R306 刷新间隔（3~60 秒，非法值忽略回默认 5；随同一次批量响应下发）----
+	option poll_interval '5'
 	# ---- 失联回滚秒数（0=关闭）----
 	option rollback_sec '30'
 	# ---- 开关（0=关）----
 	option firewall '0'
 	option dhcpd '0'
+	option ipv6 '0'
+	option stp '1'
+	option dhcp_snooping '1'
 	option reload_network '1'
+	# ---- 无线 DHCP Snooping：AP 拦无线侧私开 DHCP；WDS 自动放行上行 ----
+	# option dhcp_snooping '1'  0=关；snooping_engine auto|ebtables|nft|off
+	# option trusted_ports ''   额外放行口（空格分隔），空=自动
 	# ---- 无线 iface 段名留空=自动探测；探测不对才手填 ----
 	option ifname_5g ''
 	option ifname_24 ''
+
+# ---- R307 两端坐标：UBNT airOS 也是靠两端 GPS/录入坐标算大圆距离 ----
+# 留空=不显示距离（--），严禁由 RSSI/速率反推距离；填了才按 haversine 算真值。
+# 本端可 uci set ztjm.location.latitude=39.90 longitude=116.40
+# 对端同样填 peer_latitude / peer_longitude（或从对端设备抄坐标）
+config location 'location'
+	option latitude ''
+	option longitude ''
+	option altitude ''
+	option peer_latitude ''
+	option peer_longitude ''
+	option peer_altitude ''

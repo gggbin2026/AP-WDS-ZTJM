@@ -23,6 +23,8 @@ define Package/ztjm-role/description
  移植自 5.4 仓 vs010-role+vs010-wds-pair 与 6.18 仓 nwrt-apply-mode。
  纯 shell、noarch、不带内核模块；含 30 秒失联自动回滚、ubus+CGI 双调用口、
  主机名带 MAC 防重名、NTP 内网授时。默认值全部可 uci 覆盖。
+ R309 起附带两内核各自核验过的插件/服务管控清单，服务开关由本包统一操控。
+ R310 起权威清单在 /usr/lib/ztjm/policy/，固件仓同路径配置只作辅助，不打架。
 endef
 
 # R291 按配置清单 17 节同构约束：与另两包一样显式定义空 Build/Configure，
@@ -66,6 +68,17 @@ define Package/ztjm-role/install
 
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/uci-defaults/30_ztjm-role $(1)/etc/uci-defaults/30_ztjm-role
+	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy $(1)/etc/uci-defaults/31_ztjm-plugin-policy
+
+	# R309 唯一设置源：两内核各自的插件/服务管控清单（核验真值，逐条带出处）
+	$(INSTALL_DIR) $(1)/etc/ztjm
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf $(1)/etc/ztjm/plugin-policy-5.4.conf
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/ztjm/plugin-policy-6.18.conf $(1)/etc/ztjm/plugin-policy-6.18.conf
+
+	# R310 Primary（权威）：固件仓不会写此路径；两边配置同时存在时以本层优先
+	$(INSTALL_DIR) $(1)/usr/lib/ztjm/policy
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf $(1)/usr/lib/ztjm/policy/plugin-policy-5.4.conf
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-role/files/etc/ztjm/plugin-policy-6.18.conf $(1)/usr/lib/ztjm/policy/plugin-policy-6.18.conf
 endef
 
 define Package/ztjm-role/postinst

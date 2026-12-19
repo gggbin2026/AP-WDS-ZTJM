@@ -9,7 +9,12 @@ case "$1" in
 		echo '{
 			"role":   { "params": { "mode": "ap|master|client" } },
 			"status": { },
-			"confirm":{ }
+			"confirm":{ },
+			"scan":   { },
+			"join":   { "params": { "ssid": "string", "key": "string", "syspass": "string", "bssid": "string", "channel": "string", "freq_mhz": "string" } },
+			"ping":   { "params": { "ip": "string" } },
+			"speed":  { "params": { "ip": "string" } },
+			"kick":   { "params": { "mac": "string" } }
 		}'
 		;;
 	call)
@@ -48,6 +53,37 @@ case "$1" in
 			confirm)
 				/usr/sbin/ztjm-role confirm >/dev/null 2>&1
 				printf '{"ok":true,"msg":"已确认，看门狗解除"}'
+				;;
+			scan)
+				# 搜索附近无线 / 疑似 WDS 组；只在点击时执行一次，不轮询
+				/usr/sbin/ztjm-role scan 2>/dev/null
+				;;
+			join)
+				ssid=$(echo "$input" | jsonfilter -e '@.ssid' 2>/dev/null)
+				key=$(echo "$input" | jsonfilter -e '@.key' 2>/dev/null)
+				syspass=$(echo "$input" | jsonfilter -e '@.syspass' 2>/dev/null)
+				bssid=$(echo "$input" | jsonfilter -e '@.bssid' 2>/dev/null)
+				ch=$(echo "$input" | jsonfilter -e '@.channel' 2>/dev/null)
+				fq=$(echo "$input" | jsonfilter -e '@.freq_mhz' 2>/dev/null)
+				if [ -z "$ssid" ]; then
+					printf '{"ok":false,"err":"ssid 不能为空"}'
+				else
+					# 参数化传参，不经 eval/sh -c；syspass 只走 stdin/argv，不进 URL
+					# R301：搜索结果的主端 BSSID / 信道 / 频点一起传，客户端锁定后建链
+					/usr/sbin/ztjm-role join "$ssid" "$key" "$syspass" "$bssid" "$ch" "$fq" 2>/dev/null
+				fi
+				;;
+			ping)
+				ip=$(echo "$input" | jsonfilter -e '@.ip' 2>/dev/null)
+				/usr/sbin/ztjm-role ping "$ip" 2>/dev/null
+				;;
+			speed)
+				ip=$(echo "$input" | jsonfilter -e '@.ip' 2>/dev/null)
+				/usr/sbin/ztjm-role speed "$ip" 2>/dev/null
+				;;
+			kick)
+				mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+				/usr/sbin/ztjm-role kick "$mac" 2>/dev/null
 				;;
 			*) echo '{"ok":false,"err":"unknown method"}' ;;
 		esac

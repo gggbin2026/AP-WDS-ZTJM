@@ -110,6 +110,33 @@
     <!-- ===== 统一组件① 结束 ===== -->
 
 
+    <!-- R306：AP 上联拓扑（借鉴 UniWRT Portal / CleanX 的 uplink 显示）
+         复用同一次批量响应的 network.uplink_dev / uplink_ip 真值，
+         浏览器侧 SVG 矢量绘制，零额外请求、零图片、零守护进程。 -->
+    <section class="uf-card ztjm-map" id="uplinkMap">
+      <h3 class="uf-card-h">上联拓扑 <span class="uf-hint">单请求 · 浏览器侧绘制</span></h3>
+      <svg class="zm-svg" viewBox="0 0 720 104" role="img" aria-label="Internet 到上级路由、本端、终端的链路">
+        <line class="zm-line" x1="90" y1="52" x2="250" y2="52"/>
+        <line class="zm-line" x1="330" y1="52" x2="470" y2="52"/>
+        <line class="zm-line" x1="550" y1="52" x2="650" y2="52"/>
+        <circle class="zm-flow f1" cx="90" cy="52" r="3"/>
+        <circle class="zm-flow f2" cx="330" cy="52" r="3"/>
+        <circle class="zm-flow f3" cx="550" cy="52" r="3"/>
+        <g class="zm-node" transform="translate(10,24)"><rect width="80" height="56" rx="8"/><text x="40" y="26">Internet</text><text class="zm-sub" x="40" y="42">上游</text></g>
+        <g class="zm-node" transform="translate(250,24)"><rect width="80" height="56" rx="8"/><text x="40" y="26">上级路由</text><text class="zm-sub" x="40" y="42">uplink</text></g>
+        <g class="zm-node" transform="translate(470,24)"><rect width="80" height="56" rx="8"/><text x="40" y="26">本端</text><text class="zm-sub" x="40" y="42">AP / br-lan</text></g>
+        <g class="zm-node" transform="translate(650,24)"><rect width="60" height="56" rx="8"/><text x="30" y="26">终端</text><text class="zm-sub" x="30" y="42">客户端</text></g>
+      </svg>
+      <div class="up-legend">
+        <span>上级路由 <b id="upGw">--</b></span>
+        <span>上联网口 <b id="upDev">--</b></span>
+        <span>本端 <b id="upSelf">--</b></span>
+        <span>终端 <b id="upClients">--</b></span>
+        <span id="upState" class="up-state">--</span>
+      </div>
+      <p class="uf-note">上联网口与上级路由地址取本机默认路由真值（ip -4 route show default），取不到显示 --；AP 作为二层接入点时，上级路由在拓扑里画成 uplink，终端仍从上级 DHCP 正常取址。不额外发请求、不启动发现服务。</p>
+    </section>
+
     <!-- R304：射频状态大卡，参考图 wlan0·2.4GHz 在左 / wlan1·5GHz 在右；9 行真值一项不少 -->
     <section class="uf-card rf-wrap">
       <h3 class="uf-card-h">射频状态 <span class="card-anno">按本机实际射频显示</span></h3>

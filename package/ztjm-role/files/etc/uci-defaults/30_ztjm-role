@@ -25,6 +25,9 @@ config global 'global'
 	option rollback_sec '30'
 	option firewall '0'
 	option dhcpd '0'
+	option ipv6 '0'
+	option stp '1'
+	option dhcp_snooping '1'
 	option reload_network '1'
 EOF
 

@@ -41,6 +41,8 @@ curl -s http://IP/www/cgi-bin/ztjm-data | jsonfilter -e '@.wireless.rate_mbps'  
 - AP 与 WDS 互不出现对方入口；两者都能进系统后台
 - 主 `172.10.10.241` / 客 `172.10.10.242` / 掩码 `/22`，切客户端前弹网段提示 + 30 秒确认回滚
 - 所有默认值（SSID、无线密码、IP、附加 IP、NTP）都在 `/etc/config/ztjm`，`uci set` 可改、改后不被回滚；
+- **R310 快照与优先级**：两固件仓 2026-12-19 核验过的配置已**原样固化**在 `resources-<内核>/firmware-config/`（带 `MANIFEST.sha256` 与 `来源与优先级.md`），固件仓删文件也不影响本仓；快照只进仓库层、不进设备包。权威清单在 `/usr/lib/ztjm/policy/plugin-policy-<内核>.conf`（**主题包优先**），`/etc/ztjm/` 同名文件为辅助层只记录不决策；复核脚本 `scripts/verify-config-snapshot.sh` 从快照重算逐条比对。
+- **R309 唯一设置源**：两个固件仓只负责出固件包 + 拉本仓 Release 三包；"要哪些插件 / 其它一律关闭"的清单按内核随 `ztjm-role` 包装入 `/etc/ztjm/plugin-policy-<内核>.conf`，由 `31_ztjm-plugin-policy` 按 `uname -r` 统一 `stop`+`disable`（不卸载包、不碰 `vs010-*`/`nwrt-*` 业务服务、尊重 uci 覆盖）；清单逐条核验自两仓真实配置，出处写在文件头；运行报告见 `/etc/ztjm/plugin-policy-applied`。
   登录密码走系统 `passwd`，首次登录提示改默认 `root/admin`
 
 ## 覆盖更新（装完长期可用）
@@ -67,6 +69,8 @@ sha256sum -c SHA256SUMS.txt   # 逐文件校验
 .github/workflows/release.yml   # 双 SDK 矩阵编译发布
 package/luci-theme-ap-wds-ztjm/ package/ztjm-rpcd/ package/ztjm-role/   # 三包源码
 resources-5.4/ resources-6.18/ # 固件仓按内核拉取（R190 隔离：5.4 只有 .htm、6.18 只有 .ut）
+package/ztjm-role/files/etc/ztjm/ # R309 两内核插件管控清单（进 ztjm-role 包）
+resources-5.4/firmware-config/ resources-6.18/firmware-config/ # R310 两仓配置快照（仅仓库层，不进包）
 scripts/                       # local-check.sh / build-packages.sh
 配置清单.md 修改日志.md 核验报告.md 修改原则.md 交付标准说明.md
 全包内容清单.txt SHA256SUMS.txt Makefile VERSION

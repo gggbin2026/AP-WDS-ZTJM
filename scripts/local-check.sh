@@ -407,7 +407,7 @@ for k in 'speedOnce' 'speedBusy' "'speed'," "'--pct'" 'setProperty'; do
 done
 echo "OK  前端测速：ubus 优先 + 1.2s CGI 兜底 + inflight 闸；meter 用 --pct 同位"
 for k in '--uf-label' '--uf-seg1' '--uf-seg2' '--uf-seg3' '--uf-mask' \
-         'left:var(--pct,100%)' 'meter[data-tone="good"]' 'html[data-theme="light"] .meter[data-tone="good"]' \
+         'left:var(--pct,100%)' 'meter[data-tone="good"]' 'html[data-theme="light"]{' \
          'mix-blend-mode:screen'; do
   case "$k" in
     # 注释里会提到旧的 screen 写法，只查实际声明行
@@ -419,7 +419,7 @@ echo "OK  CSS：标签高对比色 / 分段不透明实色 / --pct 遮罩 / tone
 grep -q '## 30.' 配置清单.md && grep -q 'R300' 修改日志.md \
   && echo "OK  文档固化 R300 口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
-echo "== 20. R301 深色底层清晰度 / CCQ 真实值 / 锁定主端频率信道 =="
+echo "== 20. R301 深色底层清晰度（R308 整数 px 口径）/ CCQ 真实值 / 锁定主端频率信道 =="
 CS=package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
 D=package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
 E=package/ztjm-role/files/usr/sbin/ztjm-role
@@ -428,12 +428,12 @@ CG=package/ztjm-role/files/www/cgi-bin/ztjm-role
 J=package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js
 # 深色底层：抗锯齿 / 字距 / 线色 / 边框 / 小字号
 for k in '-webkit-font-smoothing:auto' 'text-rendering:auto' '--uf-line:#44525f' \
-         'border-bottom-width:1px' '1px solid var(--uf-line)' 'font-size:13.5px' \
-         'font-size:11.5px;font-weight:600;font-family:inherit'; do
+         'border-bottom-width:1px' '1px solid var(--uf-line)' 'font-size:14px' \
+         'font-size:12px;font-weight:600;font-family:inherit'; do
   grep -qF -- "$k" "$CS" || { echo "FAIL 深色清晰度缺 $k"; fail=1; }
 done
 grep -qF 'font-size:10px' "$CS" && { echo "FAIL 仍有 10px 极小字"; fail=1; }
-echo "OK  深色底层：默认抗锯齿/auto 字距/线色 2.36:1/1px 实线/SVG 与小字提级"
+echo "OK  深色底层：R308 灰度抗锯齿/auto 字距/整数 px 字号/线色 2.36:1/1px 实线"
 # 真实值 + 一次 dump 复用
 for k in 'station_stats' 'dump_stations' 'FILENAME==LEASEF' 'V_ccq' 'V_capacity' \
          'kv_n ccq' 'kv_n capacity_pct' 'expected_throughput_mbps' 'signal_avg'; do
@@ -642,6 +642,257 @@ done
 echo "OK  $N24 份客户端卡：有线计数/说明口径/10 列不减"
 grep -q '## 35.' 配置清单.md && grep -q '## R305' 修改日志.md && grep -q '五之十三' 核验报告.md \
   && echo "OK  文档固化 R305 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 25. R306 上游低占用对齐：uci 可调间隔 / AP uplink / 禁硬编码色 lint =="
+P=package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm
+Z=$P/js/ztjm.js; CS=$P/css/cascade.css
+D=package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
+CFG=package/ztjm-role/files/etc/config/ztjm
+grep -qF "option poll_interval '5'" "$CFG" || { echo "FAIL 配置缺 poll_interval 默认"; fail=1; }
+for k in 'poll_interval()' '$(kv_n poll_interval' 'uplink_info()' \
+         '$(kv_s uplink_dev' '$(kv_s uplink_ip' 'ip -4 route show default'; do
+  grep -qF -- "$k" "$D" || { echo "FAIL 数据脚本缺 $k"; fail=1; }
+done
+for k in 'var pollMs = 5000' 'function applyPoll' 'function paintUplink' \
+         'setTimeout(pull, pollMs)' 'sigCache.uplink' 'var upEls'; do
+  grep -qF -- "$k" "$Z" || { echo "FAIL ztjm.js 缺 $k"; fail=1; }
+done
+echo "OK  刷新间隔 uci 可调(3~60s，非法回默认) / uplink 真值 / 链式排程未破坏"
+N25=0
+for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.18 \
+            -name 'ap.htm' -o -name 'ap.ut'); do
+  for k in 'id="uplinkMap"' 'id="upDev"' 'id="upGw"' 'id="upSelf"' \
+           'id="upClients"' 'id="upState"' '上级路由' '上联网口'; do
+    grep -qF -- "$k" "$f" || { echo "FAIL $f 缺 $k"; fail=1; }
+  done
+  N25=$((N25+1))
+done
+echo "OK  $N25 份 AP 页上联拓扑卡齐（复用同一次批量响应，零额外请求）"
+# 禁硬编码色 lint（借鉴 UniSense）：颜色字面量只允许出现在变量定义区
+python3 - <<'PYINNER'
+import re,sys,glob
+bad=[]
+for f in glob.glob('**/css/cascade.css',recursive=True):
+    s=open(f,encoding='utf-8').read()
+    s=re.sub(r'/\*.*?\*/','',s,flags=re.S)
+    for i,l in enumerate(s.split('\n'),1):
+        if re.match(r'^\s*--[a-z0-9-]+\s*:',l): continue
+        if re.search(r'#[0-9a-fA-F]{3,8}\b',l): bad.append('%s:%d %s'%(f,i,l.strip()[:80]))
+if bad:
+    print('FAIL 非变量区出现硬编码色：'); print('\n'.join(bad[:10])); sys.exit(1)
+print('OK  三处 CSS 硬编码色 = 0（色值只在 :root / data-theme 变量定义区）')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '.ztjm-map.is-up .zm-line' "$CS" || { echo "FAIL 拓扑 is-up 未泛化到 AP 卡"; fail=1; }
+grep -q '## 36.' 配置清单.md && grep -q '## R306' 修改日志.md && grep -q '五之十四' 核验报告.md \
+  && echo "OK  文档固化 R306 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 26. R307 逐行核验：真值同源 / 三色条 / 距离坐标 / HTML 结构 =="
+python3 - <<'PYINNER'
+import os,re,glob,sys,json
+from html.parser import HTMLParser
+fail=0
+def bad(m):
+    global fail; print('FAIL '+m); fail=1
+# 1) 严格 HTML 结构：所有 .htm/.ut 标签必须正确嵌套、无孤立闭合
+VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr',
+      'circle','line','rect','polyline','path','text','g','use','stop'}
+class P(HTMLParser):
+    def __init__(s): super().__init__(convert_charrefs=True); s.stack=[]; s.err=[]
+    def handle_starttag(s,t,a):
+        if t not in VOID: s.stack.append((t,s.getpos()))
+    def handle_endtag(s,t):
+        if t in VOID: return
+        if not s.stack: s.err.append(('多余闭合',t,s.getpos())); return
+        if s.stack[-1][0]==t: s.stack.pop()
+        else:
+            for j in range(len(s.stack)-1,-1,-1):
+                if s.stack[j][0]==t: s.err.append(('未闭合',s.stack[j+1:],s.getpos())); del s.stack[j:]; break
+            else: s.err.append(('孤立闭合',t,s.getpos()))
+n=0
+for f in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True):
+    p=P(); p.feed(open(f,encoding='utf-8').read()); n+=1
+    for e in p.err: bad('%s 结构 %s'%(f,e))
+    if p.stack: bad('%s 尾部未闭合 %s'%(f,p.stack))
+print('OK  %d 份页面严格 HTML 嵌套零错误'%n)
+# 2) CSS var 引用（动态变量白名单：由 JS 真实值驱动）
+DYNAMIC={'--pct','--seg-bad','--seg-good'}
+for f in set(glob.glob('**/css/cascade.css',recursive=True)):
+    s=open(f,encoding='utf-8').read()
+    defs=set(re.findall(r'(--[a-z0-9-]+)\s*:',s)); uses=set(re.findall(r'var\((--[a-z0-9-]+)',s))
+    miss=uses-defs-DYNAMIC
+    if miss: bad('%s 未定义 var %s'%(f,sorted(miss)))
+print('OK  CSS var 引用全定义（--pct/--seg-bad/--seg-good 为 JS 动态写入）')
+# 3) 三色条同源：段边界、游标、tone、数值色、客户端彩条由同一标定
+Z=open('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',encoding='utf-8').read()
+C=open('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css',encoding='utf-8').read()
+for k in ['var RSSI_MIN = -95, RSSI_MAX = -35, RSSI_BAD = -75, RSSI_GOOD = -65',
+          'function rssiPct','function rssiTone',
+          "track.dataset.tone = tone","box.dataset.tone = tone",
+          "track.style.setProperty('--seg-bad', rssiPct(RSSI_BAD)",
+          "track.style.setProperty('--seg-good', rssiPct(RSSI_GOOD)",
+          'fill.style.width = w.toFixed(1)', 'var num = Number(r.rssi), tone = rssiTone(num)']:
+    if k not in Z: bad('ztjm.js 缺 '+k)
+for k in ['var(--seg-bad,33.333%)','var(--seg-good,50%)',
+          '.meter-track[data-tone="good"] .meter-seg.s3',
+          '.meter[data-tone="good"] .meter-val']:
+    if k not in C: bad('cascade.css 缺 '+k)
+if "=== 'auto'" in Z: bad('残留 auto 只算一次 tone 逻辑')
+if 'data-w=' in Z: bad('客户端彩条仍用 4 档近似')
+print('OK  三色条同源标定：段边界/游标/tone/数值色/彩条宽度均由真实 RSSI 映射')
+# 4) 距离坐标链路
+D=open('package/ztjm-rpcd/files/usr/bin/ztjm-data.sh',encoding='utf-8').read()
+G=open('package/ztjm-role/files/etc/config/ztjm',encoding='utf-8').read()
+for k in ['coord_in_range','coord_peer()','coord_peer_or_null()','V_peercoord="$(coord_peer_or_null)"',
+          "printf '\"coord\":%s' \"$V_peercoord\""]:
+    if k not in D: bad('数据脚本缺 '+k)
+for k in ["config location 'location'","option peer_latitude","option peer_longitude"]:
+    if k not in G: bad('配置缺 '+k)
+print('OK  距离：两端坐标(配置/GPS 真值)→ haversine，无 RSSI 反推')
+# 5) 实时真值链路仍在
+for k in ['sampleTraffic','trafficPrev','rate_mbps','wlan_rssi','dump_stations']:
+    if (k not in Z) and (k not in D): bad('真值链路缺 '+k)
+print('OK  速率/流量/信号实时真值链路完整')
+sys.exit(fail)
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 37.' 配置清单.md && grep -q '## R307' 修改日志.md && grep -q '五之十五' 核验报告.md \
+  && echo "OK  文档固化 R307 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 27. R308 清晰度护栏：满饱和三色段 / 整数像素字形 / 数值色对比度 =="
+python3 - <<'PYINNER'
+import re,glob,sys
+CS='package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css'
+s=open(CS,encoding='utf-8').read()
+def bad(m): print('FAIL '+m); sys.exit(1)
+# 1) 三处 CSS 无半像素字号 / 非标准字重 / 负字距
+for f in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css',
+          'resources-5.4/resources/luci-static/ztjm/css/cascade.css',
+          'resources-6.18/resources/luci-static/ztjm/css/cascade.css']:
+    t=open(f,encoding='utf-8').read()
+    if re.findall(r'font-size:\d+\.\d+px',t): bad(f+' 残留半像素字号')
+    if 'font-weight:650' in t: bad(f+' 残留非标准字重 650')
+    if 'letter-spacing:-' in t: bad(f+' 残留负字距')
+print('OK  三处 CSS 字号全整数 px、字重标准、无负字距（栅格化落整像素）')
+# 2) 深色灰度抗锯齿
+if '-webkit-font-smoothing:antialiased' not in s or '-moz-osx-font-smoothing:grayscale' not in s:
+    bad('深色底未启用灰度抗锯齿')
+if 'html[data-theme="light"]{' not in s or '-webkit-font-smoothing:auto' not in s:
+    bad('浅色底未回退 auto')
+print('OK  深底 antialiased / 浅底 auto')
+# 3) 满饱和段色与非当前档不再压暗
+for k in ['--uf-seg1:#ff1010','--uf-seg2:#ffc21a','--uf-seg3:#00d75c',
+          '--uf-seg1:#e00000','--uf-seg2:#e8a000','--uf-seg3:#00a94f',
+          '--uf-tone-bad:','--uf-tone-warn:','--uf-tone-good:',
+          '.meter-track[data-tone="good"] .meter-seg.s3',
+          'var(--uf-seg1) 0%,var(--uf-seg1) 16%']:
+    if k not in s: bad('缺 '+k)
+t=re.sub(r'/\*.*?\*/','',s,flags=re.S)
+if 'meter-seg:not' in t or 'opacity:.42' in t: bad('仍存在非当前档降饱和')
+print('OK  三段永远满饱和实色（纯红 #ff1010/#e00000），当前档改亮边高亮')
+# 4) 数值文字色白底对比度 ≥4.5
+def lum(h):
+    c=[int(h[i:i+2],16)/255 for i in (1,3,5)]
+    c=[x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c]
+    return .2126*c[0]+.7152*c[1]+.0722*c[2]
+def cr(a,b):
+    l1,l2=sorted([lum(a),lum(b)],reverse=True); return (l1+.05)/(l2+.05)
+light=s.split('html[data-theme="light"]{')[1].split('}')[0]
+for k in ['--uf-tone-bad','--uf-tone-warn','--uf-tone-good']:
+    v=re.search(k+r':(#[0-9a-fA-F]{6})',light)
+    if not v: bad('浅色缺 '+k)
+    c=cr(v.group(1),'#ffffff')
+    print('OK  浅色 %s %s 白底 %.2f:1'%(k,v.group(1),c))
+    if c<4.5: bad(k+' 对比度不足')
+# 5) R307 真值同源标定未被破坏
+Z=open('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',encoding='utf-8').read()
+for k in ['var RSSI_MIN = -95, RSSI_MAX = -35, RSSI_BAD = -75, RSSI_GOOD = -65',
+          "track.style.setProperty('--seg-bad'", "track.style.setProperty('--seg-good'",
+          'track.dataset.tone = tone','box.dataset.tone = tone']:
+    if k not in Z: bad('JS 同源标定被破坏：'+k)
+print('OK  R307 真实值同源标定完整保留（本轮只改呈现，不动真值逻辑）')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 38.' 配置清单.md && grep -q '## R308' 修改日志.md && grep -q '五之十六' 核验报告.md \
+  && echo "OK  文档固化 R308 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 28. R309 两固件仓核验清单进包 / 唯一设置源 =="
+python3 - <<'PYINNER'
+import re,sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+D='package/ztjm-role/files/etc/ztjm/'
+C5=open(D+'plugin-policy-5.4.conf',encoding='utf-8').read()
+C6=open(D+'plugin-policy-6.18.conf',encoding='utf-8').read()
+S=open('package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy',encoding='utf-8').read()
+M=open('package/ztjm-role/Makefile',encoding='utf-8').read()
+# 1) 清单核验出处与条数（逐条真值来自两仓实读）
+for k in ['OPNWRT5.4-WDS-AP-RAX3000Q-VS010','nwrt/config/.config.vs010','restore-package-baseline.py',
+          'check-package-deps.py','ap.exclude','wds.exclude','238 包基线']:
+    if k not in C5: bad('5.4 清单缺核验出处 '+k)
+for k in ['OPENWRT6.18NSS-RAX3000Q-VS010','VS010-6.18-配置清单-R176.md','nwrt/config/common.seed',
+          'nwrt/config/wds-ap.fragment','nwrt-longrun','21 条显式关闭']:
+    if k not in C6: bad('6.18 清单缺核验出处 '+k)
+def cnt(t,k): return len(re.findall(r'^'+k+r' ',t,re.M))
+print('OK  两清单核验出处齐：5.4 keep=%d off=%d svc_off=%d / 6.18 keep=%d off=%d svc_off=%d'%(
+  cnt(C5,'keep'),cnt(C5,'off'),cnt(C5,'svc_off'),cnt(C6,'keep'),cnt(C6,'off'),cnt(C6,'svc_off')))
+if cnt(C5,'keep')!=238 or cnt(C6,'keep')!=38: bad('keep 段与两仓 =y 真值条数不符')
+# 2) 关键真值条目
+for k in ['keep luci-app-opkg','keep luci-app-ttyd','keep luci-app-turboacc','keep rpcd','keep uhttpd',
+          'off ppp','off luci-app-firewall','off luci-theme-argon','off block-mount']:
+    if k not in C5: bad('5.4 缺 '+k)
+for k in ['keep luci-base','keep nftables-nojson','keep kmod-nft-bridge','keep wpad-mesh-mbedtls',
+          'keep zram-swap','off firewall4','off luci-app-upnp','off luci-app-ddns','off iperf3',
+          'svc_off firewall4','svc_off nssqos','svc_off nss-wedge-watch','svc_off cron','svc_off umdns','svc_off mdnsd']:
+    if k not in C6: bad('6.18 缺 '+k)
+print('OK  keep/off/svc_off 关键真值条目与两仓实读一致')
+# 3) never 白名单（避免与固件仓各弄各的冲突）
+for k in ['never rpcd','never uhttpd','never sysntpd','never dropbear','never network',
+          'never ztjm-','never vs010-','never nwrt-']:
+    if k not in C5 or k not in C6: bad('never 白名单缺 '+k)
+print('OK  never 白名单含固件仓业务前缀 vs010-/nwrt- 与主题必需服务')
+# 4) 31 脚本：内核选择 / 只停服务 / 红线
+for k in ['uname -r','5.4.*','6.18.*','plugin-policy-$V.conf','uci -q get ztjm.global.firewall',
+          'is_never','/etc/init.d/$name','stop','disable','plugin-policy-applied']:
+    if k not in S: bad('31 脚本缺 '+k)
+for k in ['opkg remove','apk del','sysctl -','uci set','setInterval','cron ','reboot']:
+    if k in S: bad('31 脚本触碰红线 '+k)
+print('OK  31 脚本按内核选清单、只 stop+disable、不卸载/不改 uci/不常驻')
+# 5) Makefile 装机映射
+for k in ['31_ztjm-plugin-policy','plugin-policy-5.4.conf','plugin-policy-6.18.conf','$(1)/etc/ztjm']:
+    if k not in M: bad('Makefile 缺装机映射 '+k)
+print('OK  ztjm-role 包 install 段落地 2 清单 + 31 脚本')
+PYINNER
+[ $? -eq 0 ] || fail=1
+sh -n package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy || fail=1
+grep -q '## 39.' 配置清单.md && grep -q '## R309' 修改日志.md && grep -q '五之十七' 核验报告.md \
+  && grep -q 'R309' README.md && echo "OK  文档固化 R309 单一设置源口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 29. R310 配置快照固化 / 优先级仲裁 / 两仓不打架 =="
+sh scripts/verify-config-snapshot.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re,hashlib,pathlib
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return pathlib.Path(p).read_text(encoding='utf-8',errors='replace')
+# 快照目录存在且两内核各自有仲裁文档
+for k in ['5.4','6.18']:
+    d=pathlib.Path('resources-'+k+'/firmware-config')
+    if not (d/'MANIFEST.sha256').is_file() or not (d/'来源与优先级.md').is_file(): bad(k+' 快照/仲裁文档缺失')
+    t=rd(d/'来源与优先级.md')
+    for w in ['Primary','Auxiliary','ignored for decisions','无反向覆盖','2026-12-19']:
+        if w not in t: bad(k+' 仲裁文档缺 '+w)
+print('OK  两内核快照目录 + 来源与优先级仲裁文档齐')
+# Makefile 权威层与 31 脚本 primary 优先
+mk=rd('package/ztjm-role/Makefile'); s31=rd('package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy')
+for w in ['/usr/lib/ztjm/policy/plugin-policy-5.4.conf','/usr/lib/ztjm/policy/plugin-policy-6.18.conf','R310 Primary']:
+    if w not in mk: bad('Makefile 缺 '+w)
+for w in ['PRIMARY=/usr/lib/ztjm/policy/plugin-policy-$V.conf','PSRC=primary','PSRC=fallback',
+          'ignored for decisions','policy_source=$PSRC','auxiliary=']:
+    if w not in s31: bad('31 脚本缺 '+w)
+print('OK  Primary 权威层装机映射 + 31 脚本优先仲裁在位')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 40.' 配置清单.md && grep -q '## R310' 修改日志.md && grep -q '五之十八' 核验报告.md \
+  && grep -q 'R310' README.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

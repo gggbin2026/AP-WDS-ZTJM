@@ -92,7 +92,7 @@
       <div class="uf-metric"><span>连接速率</span><strong data-k="wireless.rate_mbps">--</strong><em>Mbps</em></div>
       <div class="uf-metric"><span>射频数量</span><strong data-k="wireless.radio_count">--</strong><em>个射频 · 2.4G / 5GHz</em></div>
       <div class="uf-metric"><span>设备温度</span><strong data-k="system.temp_c">--</strong><em>℃</em></div>
-      <div class="uf-metric"><span>两端距离</span><strong data-dev-dist>--</strong><em>坐标真值</em></div>
+      <div class="uf-metric"><span>两端距离</span><strong data-dev-dist>--</strong><em>两端坐标真值</em></div>
     </section>
     <section class="uf-card dev-flow">
       <div class="dev-flow-h">
@@ -197,8 +197,7 @@
       </div>
       <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
       <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
-    </section>        <p class="uf-note">站名由 DHCP 租约按 MAC 反查；连接频率 5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫；连接时长取内核 connected time；上传/下载为累计字节（用户视角），取不到显示 --。点「退出」踢除站点。</p>
-      </div>
+    </section>
     </section>
 
     <!-- 系统 -->
@@ -207,7 +206,7 @@
         <h3 class="uf-card-h">时间与坐标</h3>
         <div class="uf-kv"><span>设备时间</span><b id="devTime2">--</b></div>
         <div class="uf-kv"><span>时间来源</span><b id="timeSrc2">--</b></div>
-        <p class="uf-note">时间以设备 epoch 为准，前端按秒走时；坐标与运行时长见顶部统一状态条（只认装点配置或 GPS，无源即 --）。</p>
+        <p class="uf-note">时间以设备 epoch 为准，前端按秒走时；坐标与运行时长见顶部统一状态条（只认装点配置或 GPS，无源即 --）；两端距离由本端与对端坐标按大圆公式算真值，禁止由 RSSI 反推。</p>
       </div>
     </section>
 

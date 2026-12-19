@@ -14,6 +14,8 @@
 #   4) 机型读 board_name/model，VS010 换 VS020 界面自动跟着变，
 #      本文件不得出现任何机型常量。
 #   5) 本脚本只读，不改写系统状态。
+#   6) R306：poll_interval 随同一次响应下发；uplink_dev/uplink_ip 取默认路由真值。
+#   7) R307：两端坐标只认配置/GPS 真值，距离由前端 haversine 算；禁用 RSSI 反推。
 # ============================================================
 
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -384,12 +386,36 @@ coord_self() {
     la="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lat' 2>/dev/null)"
     lo="$(/usr/bin/gpsd-json 2>/dev/null | jsonfilter -e '@.lon' 2>/dev/null)"
   }
-  # 经纬度必须齐全且为数字，否则输出空（调用方转 null），绝不拼出半截对象
+  # 经纬度必须齐全、为数字且在合法范围，否则输出空（调用方转 null），
+  # 绝不拼出半截对象；范围校验防止误配置算出荒谬距离（R307）。
   case "$la$lo" in ''|*[!0-9.\-]*) return ;; esac
   [ -z "$la" ] || [ -z "$lo" ] && return
+  coord_in_range "$la" "$lo" || return
   printf '{"lat":%s,"lon":%s' "$la" "$lo"
   case "$al" in ''|*[!0-9.\-]*) ;; *) printf ',"alt":%s' "$al" ;; esac
   printf '}'
+}
+# 纬度 -90~90、经度 -180~180；awk 一次判断，不新增进程链
+coord_in_range() {
+  awk -v a="$1" -v b="$2" 'BEGIN{exit !((a+0)>=-90&&(a+0)<=90&&(b+0)>=-180&&(b+0)<=180)}' 2>/dev/null
+}
+# R307 对端坐标：与 UBNT airOS 同口径——由两端坐标（配置/GPS 真值）算距离，
+# 绝不从 RSSI 或协商速率反推。缺任一坐标输出字面 null → 前端显示 --。
+coord_peer() {
+  local la lo al
+  la="$(uci -q get ztjm.location.peer_latitude 2>/dev/null)"
+  lo="$(uci -q get ztjm.location.peer_longitude 2>/dev/null)"
+  al="$(uci -q get ztjm.location.peer_altitude 2>/dev/null)"
+  case "$la$lo" in ''|*[!0-9.\-]*) return ;; esac
+  [ -z "$la" ] || [ -z "$lo" ] && return
+  coord_in_range "$la" "$lo" || return
+  printf '{"lat":%s,"lon":%s' "$la" "$lo"
+  case "$al" in ''|*[!0-9.\-]*) ;; *) printf ',"alt":%s' "$al" ;; esac
+  printf '}'
+}
+coord_peer_or_null() {
+  local c; c="$(coord_peer)"
+  if [ -z "$c" ]; then printf 'null'; else printf '%s' "$c"; fi
 }
 # 供 printf 使用：coord 为空 → 字面 null（旧版 sed 引号写错会吞掉后续整段 JSON）
 coord_or_null() {
@@ -420,6 +446,19 @@ peer_ip_from_arp() {
     | awk '{for(i=3;i<=NF;i++) if($i=="REACHABLE"||$i=="STALE"||$i=="DELAY"){print $1; exit}}'
 }
 
+# ---------- R306：刷新间隔与 AP 上联真值 ----------
+# 借鉴 UniWRT Portal 的 netmap_interval：uci 可配 3~60 秒，非法值忽略回默认 5。
+# 只随同一次批量响应下发，不改一次采集/链式排程口径，不新增进程链。
+poll_interval() {
+  p="$(uci -q get ztjm.global.poll_interval 2>/dev/null)"
+  case "$p" in ''|*[!0-9]*) p=5 ;; *) [ "$p" -ge 3 ] && [ "$p" -le 60 ] || p=5 ;; esac
+  printf '%s' "$p"
+}
+# AP 模式下把上级路由画成 uplink：默认路由的网关 IP 与上联口，取不到给 null。
+uplink_info() {
+  ip -4 route show default 2>/dev/null | awk '/^default/{print $3, $5; exit}'
+}
+
 # ---------- 主输出 ----------
 # R291：一次采集内复用的值先算好，避免同一次 CGI 重复 fork 同名命令
 # R301：在主 shell 直接生成一次 station dump 并缓存路径（命令替换的子 shell 会继承
@@ -435,6 +474,7 @@ V_fw="$(firmware)"; V_kernel="$(kernel)"
 V_uptime="$(uptime_s)"; V_epoch="$(epoch_now)"
 V_mem="$(mem_pct)"; V_load="$(load_pct)"; V_disk="$(disk_pct)"; V_temp="$(temp_c)"
 V_coord="$(coord_or_null)"
+V_peercoord="$(coord_peer_or_null)"
 V_selfip="$(self_ipmac)"; V_selfmac="$(self_mac)"; V_peerip="$(peer_ip_from_arp)"
 V_peermac="$(peer_mac)"
 # R301：CCQ / 容量 / TX·RX 速率 / 信号均值全部取 station dump 真实计数（见 station_stats）
@@ -463,6 +503,8 @@ V24_ssid="$(w24_ssid)"; V24_chan="$(w24_chan)"; V24_freq="$(w24_freq)"
 V24_noise="$(w24_noise)"; V24_txp="$(w24_txpower)"; V24_assoc="$(w24_assoc)"
 V24_if="$(w24_iface)"; V24_ht="$(ht_mhz radio0)"; V24_snr="$(w24_snr)"
 V_RADIO_COUNT="$(radio_count)"; V_HT_MHZ="$(ht_mhz radio1)"
+V_POLL="$(poll_interval)"; V_UP="$(uplink_info)"
+V_upip="${V_UP%% *}"; V_updev="${V_UP#* }"
 V_TR_if="$(traffic_if)"; V_TR_rx="$(traffic_rx)"; V_TR_tx="$(traffic_tx)"
 
 TMP=/tmp/ztjm-data.tmp.$$
@@ -528,7 +570,7 @@ printf '"peer":{'
 printf '%s,' "$(kv_s mac "$V_peermac")"
 printf '%s,' "$(kv_s ip "$V_peerip")"
 printf '%s,' "$(kv_n rssi "$V_rssi")"
-printf '%s'  '"coord":null'
+printf '"coord":%s' "$V_peercoord"
 printf '},'
 # --- system ---
 printf '"system":{'
@@ -542,6 +584,7 @@ printf '%s,' "$(kv_n mem_pct "$V_mem")"
 printf '%s,' "$(kv_n load_pct "$V_load")"
 printf '%s,' "$(kv_n disk_pct "$V_disk")"
 printf '%s,' "$(kv_n temp_c "$V_temp")"
+printf '%s,' "$(kv_n poll_interval "$V_POLL")"
 printf '"coord":%s' "$V_coord"
 printf '},'
 # --- network：网口只报网口速率 ---
@@ -560,7 +603,10 @@ for p in $(ls /sys/class/net 2>/dev/null | grep -E '^(eth|wan|lan)' | grep -v '^
     "$(jstr "$p")" "$sp" "$(jstr "${op:-unknown}")" "$(jstr "$ma")"
   first=0
 done
-printf ']},'
+printf '],'
+printf '%s,' "$(kv_s uplink_dev "$V_updev")"
+printf '%s' "$(kv_s uplink_ip "$V_upip")"
+printf '},'
 # --- time：设备时间权威 ---
 printf '"time":{"epoch":%s,"uptime_s":%s},' "$(num_or_null "$V_epoch")" "$(num_or_null "$V_uptime")"
 # --- 列表：无数据给空数组，页面显示 -- ---
