@@ -1063,5 +1063,52 @@ grep -q '## 48.' 配置清单.md && grep -q '## R318' 修改日志.md && grep -q
   && grep -q 'R318' 修改原则.md && grep -q 'R318' 交付标准说明.md && grep -q 'R318' 界面更新记录.md \
   && echo "OK  文档固化 R318 单包化口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 38. R319 全仓核验：文档口径一致性 / 防漂移 =="
+sh scripts/verify-docs-consistency.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+DOC=rd('清空重建说明.md'); RM=rd('README.md')
+m=re.search(r'^## (R\d+)',rd('修改日志.md'),re.M); RN=m.group(1) if m else ''
+PACK=RN+'-清空重建全包-*.zip'   # R320：不写死轮次，跟修改日志最新 R 号走
+for k in [PACK,'每次发布只有 2 个安装包','check3xx.py','仓外','现行口径速览']:
+    if k not in DOC: bad('清空重建说明缺 '+k)
+if 'R314-清空重建全包' in DOC or '118 个文件' in DOC or 'ZTJM_BUNDLE=1' in DOC: bad('清空重建说明仍含过期口径')
+if PACK not in RM: bad('README 全包名未同步 '+PACK)
+print('OK  现行说明与门面口径一致（全包轮次 '+RN+' 动态取）')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 49.' 配置清单.md && grep -q '## R319' 修改日志.md && grep -q '五之二十七' 核验报告.md \
+  && grep -q 'R319' 修改原则.md && grep -q 'R319' 交付标准说明.md && grep -q 'R319' 界面更新记录.md \
+  && echo "OK  文档固化 R319 全仓核验口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 39. R321 双内核口径取数回退（5.4-ipk 老系统 / 6.18-apk 新系统） =="
+sh scripts/verify-legacy-ip-fallback.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+D=rd('package/ztjm-rpcd/files/usr/bin/ztjm-data.sh')
+K1='awk \'$1=="inet"{sub(/\/.*/,"",$2); print $2; exit}\''
+for k in [K1,
+          'cat "/sys/class/net/$d/address"','ip4_clean()','mac_clean()','lan_devs()']:
+    if k not in D: bad('取数脚本缺老系统回退 '+k)
+for p in ['package/ztjm-suite/Makefile','package/ztjm-rpcd/Makefile']:
+    dep=[l for l in rd(p).splitlines() if l.strip().startswith('DEPENDS:=')][0]
+    if 'ip-full' in dep: bad(p+' 仍强制 ip-full')
+if '# CONFIG_PACKAGE_ip-full is not set' not in rd('resources-5.4/firmware-config/nwrt/config/.config.vs010'):
+    bad('5.4 固件仓 .config 红线被改动')
+print('OK  老系统回退 / ip-full 不再强制 / .config 红线未动')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 50.' 配置清单.md && grep -q '## R320' 修改日志.md && grep -q '五之二十八' 核验报告.md \
+  && grep -q 'R320' 修改原则.md && grep -q 'R320' 交付标准说明.md && grep -q 'R320' 界面更新记录.md \
+  && grep -q '三级能力回退' 清空重建说明.md && grep -q '不需要 ip-full' README.md \
+  && grep -q '## 51.' 配置清单.md && grep -q '## R321' 修改日志.md && grep -q '五之二十九' 核验报告.md \
+  && grep -q 'R321' 修改原则.md && grep -q 'R321' 交付标准说明.md && grep -q 'R321' 界面更新记录.md \
+  && grep -q '双内核口径都已核验' 清空重建说明.md && grep -q '6.18 / 25.12 / ucode' README.md \
+  && echo "OK  文档固化 R320 回退实质口径 + R321 双内核核验口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

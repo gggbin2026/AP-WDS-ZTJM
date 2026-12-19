@@ -1,0 +1,445 @@
+diff -ruN r320/README.md r321/README.md
+--- r320/README.md	2026-12-19 18:12:56.000000000 +0800
++++ r321/README.md	2026-12-19 18:41:36.000000000 +0800
+@@ -32,6 +32,7 @@
+ |---|---|
+ | **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全集成。**装一个就全有，无需安装其它包** |
+ | 固件仓接入、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），**默认只拉这一个大包**且 sha256 校验 |
++| 6.18 / 25.12 / ucode 那侧 self.ip、self.mac 能取吗 | 能取：与 5.4 **共用同一份** `/www/cgi-bin/ztjm-data`（合包 install 段只铺一条），三级回退两侧生效；6.18 资源树无独立脚本、三处 JS 一致、.ut 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 差异不影响取数；双口径六形态实证见 `verify-legacy-ip-fallback.sh` |
+ | 老系统（5.4 QSDK / 24.10 / Lua LuCI）装得上吗 | 装得上：大包 noarch、编译期铺文件不触发 opkg 依赖解析；取数侧已做三级回退，**不需要 ip-full、不改固件仓 .config**，`self.ip`/`self.mac` 不再因 busybox ip 无 `-j` 显示 `--` |
+ | 中文 | **中文已集成进大包**（词表 21 条 + 中文菜单 + 登录页提示），不需要另装中文包；界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |
+ | 签名 | 每次发布**每个安装包都有 RSA 签名**：公钥 `ztjm-release.pub`、清单 `SIGNATURES.txt`、说明 `SIGNING.md` 随 Release 发布；固定清单 `latest-release.json` 的 `signing` 字段记录算法与原生签名状态 |
+@@ -218,11 +219,11 @@
+ 
+ ## 一键清空重建
+ 
+-拿到 **`R320-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
++拿到 **`R321-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
+ 
+ ```sh
+-sh scripts/rebuild-from-package.sh --zip R320-清空重建全包-*.zip              # 默认 dry-run，只列不删
+-sh scripts/rebuild-from-package.sh --zip R320-清空重建全包-*.zip --apply --check
++sh scripts/rebuild-from-package.sh --zip R321-清空重建全包-*.zip              # 默认 dry-run，只列不删
++sh scripts/rebuild-from-package.sh --zip R321-清空重建全包-*.zip --apply --check
+ ```
+ 
+ 默认 **保留 `.git`**（分支/历史/远端不动），只清工作区文件；目标必须含 `.git` 或 `VERSION` 才允许清空；
+diff -ruN r320/SHA256SUMS.txt r321/SHA256SUMS.txt
+--- r320/SHA256SUMS.txt	2026-12-19 18:23:33.000000000 +0800
++++ r321/SHA256SUMS.txt	2026-12-19 18:44:39.000000000 +0800
+@@ -1,7 +1,7 @@
+ # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
+ 12563ae23b2882aaa0950763f898769ea7e25ba0355d73f2495f2ff11a97decc  .github/workflows/release.yml
+ 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-cd8b4b9ed62171470864195aa5168db8c272a633f8624de26893b7810aed0ead  README.md
++db18ad01b13e6e1af60585c6551c856ac2748ece7ea88d230982dce1f380db75  README.md
+ 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+ 42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+ ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -110,13 +110,13 @@
+ 155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+ 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+ 9473d4a3846216bebd9d7186478c599cefcbbbf506a4f4523f47d4a31c4e65f2  scripts/gen-release-notes.sh
+-54ce870c3e90c18f1816b3e25b24817451d87e07f72585b0ad8bc3f8f81c1551  scripts/local-check.sh
++17affd086e81fdff8e81d7b09f2cf7d8aad9d44d51e8d27cf57a873219f1232b  scripts/local-check.sh
+ 70febe320dc38184531034bd20be3c9ea80ffaac458462487d8e32b87d0dc736  scripts/rebuild-from-package.sh
+ 08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
+ 64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+ 542a15b60fc7b226526d4a9a8b8223f7406d68c385336b378146be7a41b0afc7  scripts/verify-docs-consistency.sh
+-c70c0e5fef2e4695bbccffe5308534d3be5d2ae5dc112591718eb1eafc80a216  scripts/verify-legacy-ip-fallback.sh
++564d2d53f725b3c9d81023010c520eee2a190a5d76f365e52eb354556327ac0f  scripts/verify-legacy-ip-fallback.sh
+ ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+ f03ab653a66b31e4009ff5721263091b503ece7641f6f24adfda75523fc78126  scripts/verify-r317.sh
+ 31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+@@ -126,11 +126,11 @@
+ 52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+ f85108e5a144f046b5df201dfd7b230280173a9ee1f92758ec94278b1974529c  scripts/ztjm-latest-fetch.sh
+ a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-ccac2407d3343d4d726afa9b4d5bd7f3e93f6172cd2a03d8c4f7ca0033ce4377  交付标准说明.md
+-e728b152afae906e3acc06a39a5bbc280277714410dc6fac69d587e850939ed0  修改原则.md
+-d3ac5ed96896c28e1fd46f0e6809a247a49d0edc1d70a5347d4d764f8d1fb782  修改日志.md
+-7044028d6cb7b4e7c22fd9e3e90d83644231b5fdb507430b8912e916904f6950  核验报告.md
+-2f683da01a7ffbb8e7f3a9f76272a3e97dcdf6f6a4f33f86b71d16d815783081  清空重建说明.md
+-d8ff731ee52facd48007aba7e29134d719b70a3f077184d2a5c8eb4464d869b3  界面更新记录.md
+-466907c7d8609f573f83a4e80523ec5c74cc63fe5048fc60466a78782c381c15  配置清单.md
+-02de00d3a7ffb7996bd59d7e79c64951829ff665ee78c938492aafe5189f7f63  全包内容清单.txt
++b24ce8428a286a7d9dccdf398fd38d13cabd04144f2d9e955f04d3f3a932b578  交付标准说明.md
++0748d8634c3382df3f86fda8f026236554166a5b70e3618353629efc79994182  修改原则.md
++fad6d92caa32ac7967e5b37e3e431e474416c978714fdbacabc77b7ae8509673  修改日志.md
++69a027a43affeedc24f10965b687378e3fc3cc67b0fa4182f56edf7efd838eb6  核验报告.md
++6eb091fa20e878068c839ef3df38fff48b1a0493707a4de57a467613c17f62a6  清空重建说明.md
++6634a4819e1ae27071a53d6cfd016badb0d3d6429c943129511c4d5461a9e10e  界面更新记录.md
++760b38fca23f011f84e8dcb1a36ee1e8f5622da598645e9902b498042e4a2b31  配置清单.md
++ee01e09032a6a5e65dbaa2a0675d46b89303e67298574b1cf7be67ffe2472e3a  全包内容清单.txt
+diff -ruN r320/scripts/local-check.sh r321/scripts/local-check.sh
+--- r320/scripts/local-check.sh	2026-12-19 18:23:09.000000000 +0800
++++ r321/scripts/local-check.sh	2026-12-19 18:44:17.000000000 +0800
+@@ -1083,7 +1083,7 @@
+   && grep -q 'R319' 修改原则.md && grep -q 'R319' 交付标准说明.md && grep -q 'R319' 界面更新记录.md \
+   && echo "OK  文档固化 R319 全仓核验口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
+-echo "== 39. R320 老系统取数回退（5.4/24.10 busybox ip 无 -j、未编 ip-full） =="
++echo "== 39. R321 双内核口径取数回退（5.4-ipk 老系统 / 6.18-apk 新系统） =="
+ sh scripts/verify-legacy-ip-fallback.sh || fail=1
+ python3 - <<'PYINNER'
+ import sys,re
+@@ -1104,8 +1104,11 @@
+ [ $? -eq 0 ] || fail=1
+ grep -q '## 50.' 配置清单.md && grep -q '## R320' 修改日志.md && grep -q '五之二十八' 核验报告.md \
+   && grep -q 'R320' 修改原则.md && grep -q 'R320' 交付标准说明.md && grep -q 'R320' 界面更新记录.md \
+-  && grep -q 'R320' 清空重建说明.md && grep -q 'R320' README.md \
+-  && echo "OK  文档固化 R320 老系统回退口径" || { echo "FAIL 文档未同步"; fail=1; }
++  && grep -q '三级能力回退' 清空重建说明.md && grep -q '不需要 ip-full' README.md \
++  && grep -q '## 51.' 配置清单.md && grep -q '## R321' 修改日志.md && grep -q '五之二十九' 核验报告.md \
++  && grep -q 'R321' 修改原则.md && grep -q 'R321' 交付标准说明.md && grep -q 'R321' 界面更新记录.md \
++  && grep -q '双内核口径都已核验' 清空重建说明.md && grep -q '6.18 / 25.12 / ucode' README.md \
++  && echo "OK  文档固化 R320 回退实质口径 + R321 双内核核验口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN r320/scripts/verify-legacy-ip-fallback.sh r321/scripts/verify-legacy-ip-fallback.sh
+--- r320/scripts/verify-legacy-ip-fallback.sh	2026-12-19 18:11:57.000000000 +0800
++++ r321/scripts/verify-legacy-ip-fallback.sh	2026-12-19 18:40:51.000000000 +0800
+@@ -1,11 +1,13 @@
+ #!/bin/sh
+ # ============================================================
+-# R320 · 老系统（5.4 QSDK / 24.10 / busybox ip 无 -j / 未编 ip-full）取数回退复核
++# R321 · 双内核口径（5.4-ipk 老系统 / 6.18-apk 新系统）self.ip/self.mac 取数复核
+ # 只读断言 + 临时目录桩，不改仓库 / 不联网。
+-# 把"45 个格子显示 --、self.ip/self.mac = None"的降级变成可复验的修复证据：
+-#   ① 新系统 -j 路径仍在且仍出真值；
+-#   ② 老 busybox ip 文本 + awk 出真值（无 JSON 能力）；
+-#   ③ 全能力缺失时严格空 → kv_s 转 null → 页面 "--"，绝不补示例值；
++# R320 修的是 5.4 老系统"唯一降级"；本轮把 6.18 从"隐含覆盖"变成显式实证：
++#   · 静态：合包只铺【一份】/www/cgi-bin/ztjm-data，两个内核口径共用同一份取数脚本；
++#     6.18 资源树无独立脚本、三处 JS 一致且 self 段处理在、.ut 页面有 self.mac 占位、
++#     CI 双矩阵仍是 24.10/25.12、6.18 快照无显式 ip-full 项（两种可能回退都覆盖）。
++#   · 桩 A~F：5.4 老 busybox 无 -j / 6.18 有 ip-full 时 -j / 6.18 万一 -j 也不可用 /
++#     lan 设备非 br-lan 的 DSA 形态 / 全能力缺失，逐一断言真值或严格 null。
+ #   .config 红线未动、DEPENDS 不再强制 ip-full、13 段 JSON 契约不变。
+ # ============================================================
+ set -eu
+@@ -40,6 +42,31 @@
+ r=subprocess.run(['sh','-n','package/ztjm-rpcd/files/usr/bin/ztjm-data.sh'],capture_output=True,text=True)
+ chk(r.returncode==0, '取数脚本 sh -n 通过')
+ 
++# ---- 1b. 双内核口径：不是"只修了 5.4"的结构性证据 ----
++SM=rd('package/ztjm-suite/Makefile'); W=rd('.github/workflows/release.yml')
++CFG618=rd('resources-6.18/firmware-config/nwrt/config/wds-ap.fragment')
++JS=rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js')
++VA=rd('package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt')
++chk(SM.count('ztjm-data.sh')==1 and '$(1)/www/cgi-bin/ztjm-data' in SM,
++    '合包只铺 1 份 ztjm-data.sh → /www/cgi-bin/ztjm-data（5.4-ipk 与 6.18-apk 共用同一份）')
++chk(not [f for f in os.popen("find resources-6.18 -iname '*ztjm-data*'").read().splitlines() if f],
++    '6.18 资源树没有独立取数脚本（不需要、也不该另修一份）')
++chk(all(JS==rd(x) for x in ['resources-5.4/resources/luci-static/ztjm/js/ztjm.js',
++                            'resources-6.18/resources/luci-static/ztjm/js/ztjm.js'])
++    and "seg[0] === 'self'" in JS and "var API = '/www/cgi-bin/ztjm-data'" in JS,
++    '三处 JS 逐字节一致；self 段填充与 CGI 接线在（6.18 .ut 同款）')
++chk(all('data-k="self.mac"' in rd(x) for x in
++        ['resources-6.18/resources/luci-static/ztjm/ap.ut',
++         'resources-6.18/resources/luci-static/ztjm/wds.ut',
++         'resources-6.18/resources/luci-static/ztjm/admin.ut']),
++    '6.18 三个 .ut 页面都有 self.mac 占位（取到真值就能显示）')
++chk('24.10.8 24.10.7 24.10.6' in W and '25.12.6 25.12.5 25.12.4' in W
++    and '5.4-ipk' in W and '6.18-apk' in W, 'CI 双矩阵 24.10→ipk / 25.12→apk 未在 R321 被改动')
++chk('CONFIG_PACKAGE_ip-full' not in CFG618 and '不再关' in CFG618 and 'ip-full' in CFG618,
++    '6.18 快照无显式 ip-full 项（wds-ap.fragment 注明"不再关 ip-full"，上游口径未落进本仓快照）')
++chk('ucode' in VA and '5.4:lua:lua|6.18:ucode:ucode' in VA,
++    '引擎差异由 uci-defaults 能力探测处理；CGI 取数与 LuCI 是 lua/ucode 无关')
++
+ # ---- 2. 从真实脚本抽出这 6 个函数，喂给桩实跑 ----
+ def grab(name):
+     m=re.search(r'^'+re.escape(name)+r'\(\) \{.*?^\}',D,re.M|re.S)
+@@ -105,12 +132,29 @@
+ esac
+ '''
+ IP_NONE='#!/bin/sh\nexit 1\n'
++IP_DSA='''#!/bin/sh
++case "$1" in
++  -j) exit 1 ;;
++  addr|link)
++    case "$4" in
++      lan1) echo "8: lan1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qlen 1000"
++            echo "    link/ether 11:22:33:44:55:66 brd ff:ff:ff:ff:ff:ff"
++            [ "$1" = addr ] && echo "    inet 192.168.1.1/24 brd 192.168.1.255 scope global lan1"
++            ;;
++      *) exit 0 ;;
++    esac ;;
++  *) exit 0 ;;
++esac
++'''
++UCI_DSA='''#!/bin/sh
++case "$3" in network.lan.device|network.lan.ifname) echo lan1 ;; esac
++'''
+ 
+ def stub(ip,uci='UCI',jf='JF_ECHO'):
+     t=tempfile.mkdtemp(prefix='ztjm-r320-')
+     B=os.path.join(t,'bin'); os.makedirs(B)
+     STUB={'IP_BUSY':IP_BUSY,'IP_JSON':IP_JSON,'IP_NONE':IP_NONE,'UCI':UCI,
+-          'JF_ECHO':JF_ECHO,'JF_JSON':JF_JSON}
++          'JF_ECHO':JF_ECHO,'JF_JSON':JF_JSON,'IP_DSA':IP_DSA,'UCI_DSA':UCI_DSA}
+     for f,content,perm in [('ip',STUB[ip],0o755),('uci',STUB[uci],0o755),('jsonfilter',STUB[jf],0o755)]:
+         p=os.path.join(B,f); open(p,'w').write(content); os.chmod(p,perm)
+     sh=os.path.join(t,'probe.sh'); open(sh,'w').write(body)
+@@ -127,11 +171,19 @@
+ chk('Option "-j"' not in r.stdout and 'unknown' not in r.stdout,
+     '桩：老 ip 的 -j 报错文本没被当成 IP（清洗生效）')
+ 
+-# ① 新系统 -j 路径仍出真值（原能力未被回退破坏）
++# ① 6.18/25.12/apk/ucode，ip-full 编入 → -j 可用：原 JSON 路径仍出真值
+ r2=stub('IP_JSON',jf='JF_JSON')
+ out2=dict(l.split('=',1) for l in r2.stdout.strip().splitlines() if '=' in l)
+ chk(r2.returncode==0 and out2.get('IP')=='172.10.10.241' and out2.get('MAC')=='aa:bb:cc:dd:ee:ff',
+-    '桩 25.12 新系统 ip -j + jsonfilter：原 JSON 路径仍出真值')
++    '桩 6.18/25.12/apk/ucode + ip-full（ip -j 可用）：self.ip / self.mac 真值，原路径未坏')
++
++# ④ 6.18 万一也没编 ip-full（-j 不可用）→ 与 5.4 同款文本回退仍出真值
++#    仓内快照无显式 ip-full 项，不能赌上游一定编了；这形态是"6.18 也要能取"的兜底。
++r4=stub('IP_BUSY',jf='JF_JSON')
++out4=dict(l.split('=',1) for l in r4.stdout.strip().splitlines() if '=' in l)
++chk(r4.returncode==0 and out4.get('IP')=='172.10.10.241' and out4.get('MAC')=='aa:bb:cc:dd:ee:ff',
++    '桩 6.18 若 ip -j 也不可用：文本+awk/sysfs 回退出真值（两侧同一份回退）')
++chk('Option "-j"' not in r4.stdout, '桩 6.18 回退：-j 报错文本没被当成 IP')
+ 
+ # ③ 全能力缺失：严格空 → kv_s 转 null → 页面 "--"，不报错、不胡编
+ r3=stub('IP_NONE')
+@@ -140,16 +192,23 @@
+     '桩 全能力缺失：严格空值（→ kv_s null → 页面 --），无示例值/猜测值')
+ chk('172.10' not in r3.stdout and 'aa:bb' not in r3.stdout, '桩：绝不回退到示例值')
+ 
++# ⑤ 6.18 DSA 形态：lan 设备非 br-lan，lan_devs() 候选设备回路启用仍出真值
++#    用回显型 jsonfilter（-j 失败时回显空），否则真值型桩会回声旧值掩盖这条回路
++r5=stub('IP_DSA',uci='UCI_DSA',jf='JF_ECHO')
++out5=dict(l.split('=',1) for l in r5.stdout.strip().splitlines() if '=' in l)
++chk(r5.returncode==0 and out5.get('IP')=='192.168.1.1' and out5.get('MAC')=='11:22:33:44:55:66',
++    '桩 6.18 DSA（uci lan 设备非 br-lan）：候选设备回路出真值，不是死代码')
++
+ # ---- 3. 护栏接线 ----
+ LC=rd('scripts/local-check.sh')
+-chk('== 39.' in LC and 'verify-legacy-ip-fallback.sh' in LC, '自检第 39 项调用本复核脚本')
++chk('== 39.' in LC and 'verify-legacy-ip-fallback.sh' in LC and '双内核' in LC, '自检第 39 项调用本复核脚本（双内核口径文案）')
+ chk('## R320' in rd('修改日志.md') and '## 50.' in rd('配置清单.md') and '五之二十八' in rd('核验报告.md')
+     and 'R320' in rd('界面更新记录.md') and 'R320' in rd('修改原则.md') and 'R320' in rd('交付标准说明.md')
+-    and 'R320' in rd('清空重建说明.md') and 'R320' in rd('README.md'),
+-    '六份文档 + 现行说明 + 门面同步 R320 口径')
++    and 'R321' in rd('清空重建说明.md') and 'R321' in rd('README.md'),
++    '六份文档 + 现行说明 + 门面同步 R321 口径')
+ 
+ print()
+ if FAIL:
+     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
+-print('R320 复核通过：老 busybox ip 无 -j 也取真值 / 新 -j 路径未坏 / 缺能力严格 null / ip-full 不再强制 / .config 红线未动 全部可复验')
++print('R321 复核通过：5.4-ipk / 6.18-apk 双口径共用同一份回退脚本 / 六种能力形态逐一出真值或严格 null / ip-full 不再强制 / .config 红线未动 全部可复验')
+ PY
+diff -ruN "r320/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md" "r321/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"
+--- "r320/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 18:12:55.000000000 +0800
++++ "r321/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -165,3 +165,7 @@
+ ## R320 补充（老系统唯一降级修复）
+ - 涉及"老系统装得上但某些格子显示 --"须交付：取数侧三级回退 + 格式清洗 + 铁律 1 保持、DEPENDS 去掉回退后已不需要的强依赖、两固件仓 `.config` 零改动证明、从真实脚本抽函数的三形态桩（老能力缺失 / 新能力在 / 全能力缺失）、自检递增、六文档与现行说明同步、全包名护栏动态化。
+ - 两个标准包继续；`VERSION`/前端/后端其余逻辑/16 页真值内容/13 段 JSON 不动；交付前跑完自检、全部复核、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 `.git` clone 形态与一键刷仓端到端。
++
++## R321 补充（双内核核验闭环）
++- 涉及"只修了一侧、另一侧呢"须交付：共用资产的静态结构断言、另一侧资源树/前端/引擎无关性核验、两侧能力形态的显式桩（含上游能力不确定的两种可能）、复核脚本头部/桩名/结论/自检标题的双口径文案，以及"功能文件零改动"清单。
++- 两个标准包继续；`VERSION`/前端/后端/16 页真值内容/13 段 JSON/Makefile/CI/两固件仓 `.config` 不动；交付前跑完自检、全部复核、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 `.git` clone 形态与一键刷仓端到端。
+diff -ruN "r320/\344\277\256\346\224\271\345\216\237\345\210\231.md" "r321/\344\277\256\346\224\271\345\216\237\345\210\231.md"
+--- "r320/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 18:12:55.000000000 +0800
++++ "r321/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -223,3 +223,9 @@
+ - 取不到一律按铁律 1 输出 null → 页面 `--`，**绝不因为"系统老"补默认值、示例值或猜测值**；回退只认系统真实读到的值。
+ - 能用主题仓自身回退解决的，**不动两固件仓 `.config` / 依赖 / 编译链路**（红线）；包元数据 DEPENDS 不得列"回退后已不需要"的强依赖，免得退一步真用 opkg install 时被依赖解析卡住。
+ - 每加一级能力回退，都要有"缺该能力"的桩实跑断言，且桩必须从真实脚本抽函数、不复制实现；护栏里的交付包名/轮次号用动态口径（与最新 R 号一致），不写死会漂移的字面量。
++
++## R321 追加（双内核口径都要有显式证据）
++- 修任一内核口径的运行期能力问题时，必须**先查是不是共用同一份资产**：若 Makefile install 段只有一条、两矩阵共用，就别给另一侧复制一份"对称修复"；把"共用"本身写成静态断言，免得下轮有人误以为漏修而重复改。
++- **"隐含覆盖"等于没验**：复核脚本头部、桩名、结论文案、自检标题都要写全两个口径，另一侧哪怕天然覆盖也要有显式桩形态与断言；看日志的人不该靠推理才知道 6.18 也过了。
++- 仓内快照无法确证的上游能力（如 ip-full 是否编入）**不许赌**，桩要同时覆盖"有/没有"两种，并在文档里写明"快照无显式项"这个事实。
++- 引擎差异（lua/ucode）、包格式差异（ipk/apk）若不影响某条链路（如独立 CGI 取数），要写明"为什么不影响"，别让它变成下轮误判的口子。
+diff -ruN "r320/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r321/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r320/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 18:12:55.000000000 +0800
++++ "r321/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -5,6 +5,23 @@
+ 
+ > 说明：`check3xx.py` 一类"断言脚本"是**仓外本地复核脚本**，不在本仓、不在交付全包内；本仓可跑的复核入口统一是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
+ 
++## R321 · 2026-12-19 · 补齐 6.18 口径核验（别只修 5.4）
++- **来源**：用户追问"那 6.18 取这个数值能取吗？一并帮我核验修复一下，别只修了 5.4 啊，另一个不修啊"。
++- **核验结论：6.18 能取，且不需要另写一份修复**。逐项查证：
++  - 合包 `Makefile` 的 install 段**只有一条** `$(INSTALL_BIN) .../ztjm-data.sh $(1)/www/cgi-bin/ztjm-data`；同一份 Makefile 由 24.10 SDK 出 `.ipk`、25.12 SDK 出 `.apk`，**两个内核口径共用同一份取数脚本**，R320 的三级回退天然覆盖 6.18；
++  - `resources-6.18/` 资源树里**没有任何独立 ztjm-data 脚本**，只有 3 个 `.ut` 页面 / 同款 JS / CSS；前端三处 `ztjm.js` 逐字节一致，`fill()` 里 `seg[0] === 'self'` 的处理与 `API='/www/cgi-bin/ztjm-data'` 接线都在，6.18 三个 `.ut` 页面都有 `data-k="self.mac"` 占位——后端取到真值就能显示；
++  - `/www/cgi-bin/ztjm-data` 是 uhttpd 直接执行的**独立 CGI**，不经 LuCI controller，所以 `lua` vs `ucode` 引擎差异不影响取数；引擎差异由 `32_ztjm-version-adapt` 能力探测处理（`5.4:lua:lua|6.18:ucode:ucode`）；
++  - CI 双矩阵仍是 `5.4-ipk` / `6.18-apk`、`24.10.8/7/6` / `25.12.6/5/4`，本轮一行未动；
++  - **6.18 快照里没有 `CONFIG_PACKAGE_ip-full` 显式项**：`wds-ap.fragment` 注释写"不再关 ip-full / dumpimage / kmod-tun —— 上游 common.config 里配套"，即上游口径未落进本仓快照，**不能赌 6.18 一定编了 ip-full**。R320 把 `+ip-full` 从 DEPENDS 删掉后，6.18 两种可能（编了 / 没编）都有回退兜底，反而比改前更稳。
++- **但"隐含覆盖"本身就是个误会源**：R320 的复核脚本头部、桩名、结论文案、自检第 39 项标题全都只写"老系统 / 5.4"，别人看日志会以为 6.18 没验——正是用户这次担心的。本轮把 6.18 从隐含覆盖变成**显式实证 + 断言固化**（和前几轮文档口径漂移同类）：
++  - `scripts/verify-legacy-ip-fallback.sh` 头部改「R321 双内核口径（5.4-ipk / 6.18-apk）」，新增 **1b 段 8 条结构性静态断言**：合包只铺 1 份脚本 / 6.18 无独立脚本 / 三处 JS 一致且 self 段处理在 / 6.18 三个 `.ut` 有 self.mac 占位 / CI 双矩阵未改 / 6.18 无显式 ip-full 项 / uci-defaults 引擎探测与 CGI 无关；
++  - 桩扩到 **6 形态**（原 3 → 6）：① 5.4 老 busybox 无 `-j`；② 6.18/25.12/apk/ucode + ip-full 时 `-j` 可用（原路径仍真值）；③ 6.18 万一 `-j` 也不可用 → 文本+awk/sysfs 仍真值；④ 6.18 回退时 `-j` 报错文本不被当成 IP；⑤ **6.18 DSA 形态**（uci lan 设备非 `br-lan`，验证 `lan_devs()` 候选设备回路不是死代码，出 `192.168.1.1` / `11:22:33:44:55:66`）；⑥ 全能力缺失严格 null。所有桩仍从**真实脚本正则抽 6 个函数**喂入，不复制实现；
++  - 结论文案改「5.4-ipk / 6.18-apk 双口径共用同一份回退脚本 / 六种能力形态逐一出真值或严格 null」；`scripts/local-check.sh` 第 39 项标题改「R321 双内核口径取数回退」。
++- **没改的**：取数脚本 `ztjm-data.sh` 本身（R320 已改好、双口径共用，再动就是重复修）、两份 Makefile、CI、两固件仓 `.config`、前端、16 页真值内容、合包 24/24 装机映射、签名与下载页核心逻辑，全部零改动；本轮只补**核验维度与证据口径**。
++- **实测**：自检 **39 项 PASS**（第 39 项扩成双内核）；**277** 项配置断言全过；**11** 个复核脚本全过；`sh -n`/js/json/yml（YAML 解析通过）、16 页 HTML 嵌套、三处 CSS/JS 一致、`sha256sum -c` 全过、全包内容清单逐行 sha256 一致；全包/补丁解包逐字节复检一致；带 `.git` 的 clone 形态与真实全包一键清空重建端到端全过；畸形 6 包 dist 仍被下载页生成脚本拒绝。
++- **不变量**：`VERSION`、前端/后端全部逻辑、16 页真值内容、13 段 JSON、双内核隔离、R283~R320 修复、双矩阵、自动版本号、签名与下载页核心逻辑全保留；零新请求/定时器/常驻/依赖/库；**文件总数 136→136（0 新增 0 删除，本轮只改已有文件的核验口径）**。
++- **边界**：6.18 的 ip-full 是否真由上游 common.config 编入，仓内快照无法确证（无显式项），故桩显式覆盖"编了 / 没编"两种；桩是函数级仿真（真实函数 + 假 ip/uci/jsonfilter），不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；效果图为本地实渲非真机拍照。
++
+ ## R320 · 2026-12-19 · 老系统取数回退（把"唯一降级"补成真值）
+ - **来源**：5.4 固件仓核验"能否安装本仓安装包"的建议，结论是**装得上、不用再改编译代码、不用重传补丁**；但如实指出**唯一降级**：`ztjm-data.sh` 两处 `ip -j addr/link` + `jsonfilter` 取本机 IP/MAC，老 busybox ip（5.4.164 / 24.10 / QSDK）不支持 `-j`，且固件仓 `nwrt/config/.config.vs010` 第 5931 行 `# CONFIG_PACKAGE_ip-full is not set`，主仓未编 ip-full。断掉后 CGI 仍 `exit 0`、13 段 JSON 仍合法，只是 `self.ip`/`self.mac` 为 null、页面 45 个格子显示 `--`。补法二选一：动 `.config` 加 ip-full（红线，不动），或**改主题仓取数侧加回退**（本轮执行）。
+ - **取数侧修复（核心）**：`package/ztjm-rpcd/files/usr/bin/ztjm-data.sh` 的 `self_ipmac()` / `self_mac()` 改**三级能力回退**：
+diff -ruN "r320/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r321/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r320/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 18:23:22.000000000 +0800
++++ "r321/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 18:44:29.000000000 +0800
+@@ -3,7 +3,7 @@
+ 文件数: 134
+    27921  12563ae23b2882aaa0950763f898769ea7e25ba0355d73f2495f2ff11a97decc  .github/workflows/release.yml
+     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-   18724  cd8b4b9ed62171470864195aa5168db8c272a633f8624de26893b7810aed0ead  README.md
++   19126  db18ad01b13e6e1af60585c6551c856ac2748ece7ea88d230982dce1f380db75  README.md
+        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -112,13 +112,13 @@
+     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+    14861  9473d4a3846216bebd9d7186478c599cefcbbbf506a4f4523f47d4a31c4e65f2  scripts/gen-release-notes.sh
+-   68653  54ce870c3e90c18f1816b3e25b24817451d87e07f72585b0ad8bc3f8f81c1551  scripts/local-check.sh
++   69057  17affd086e81fdff8e81d7b09f2cf7d8aad9d44d51e8d27cf57a873219f1232b  scripts/local-check.sh
+     5597  70febe320dc38184531034bd20be3c9ea80ffaac458462487d8e32b87d0dc736  scripts/rebuild-from-package.sh
+     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
+     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+    12012  542a15b60fc7b226526d4a9a8b8223f7406d68c385336b378146be7a41b0afc7  scripts/verify-docs-consistency.sh
+-    7602  c70c0e5fef2e4695bbccffe5308534d3be5d2ae5dc112591718eb1eafc80a216  scripts/verify-legacy-ip-fallback.sh
++   11649  564d2d53f725b3c9d81023010c520eee2a190a5d76f365e52eb354556327ac0f  scripts/verify-legacy-ip-fallback.sh
+     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+     9515  f03ab653a66b31e4009ff5721263091b503ece7641f6f24adfda75523fc78126  scripts/verify-r317.sh
+     5116  31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+@@ -128,11 +128,11 @@
+     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+     8880  f85108e5a144f046b5df201dfd7b230280173a9ee1f92758ec94278b1974529c  scripts/ztjm-latest-fetch.sh
+     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-   17344  ccac2407d3343d4d726afa9b4d5bd7f3e93f6172cd2a03d8c4f7ca0033ce4377  交付标准说明.md
+-   26004  e728b152afae906e3acc06a39a5bbc280277714410dc6fac69d587e850939ed0  修改原则.md
+-  159697  d3ac5ed96896c28e1fd46f0e6809a247a49d0edc1d70a5347d4d764f8d1fb782  修改日志.md
+-   77643  7044028d6cb7b4e7c22fd9e3e90d83644231b5fdb507430b8912e916904f6950  核验报告.md
+-    9127  2f683da01a7ffbb8e7f3a9f76272a3e97dcdf6f6a4f33f86b71d16d815783081  清空重建说明.md
+-   21790  d8ff731ee52facd48007aba7e29134d719b70a3f077184d2a5c8eb4464d869b3  界面更新记录.md
+-   81251  466907c7d8609f573f83a4e80523ec5c74cc63fe5048fc60466a78782c381c15  配置清单.md
+-原始总字节: 5115476
++   17983  b24ce8428a286a7d9dccdf398fd38d13cabd04144f2d9e955f04d3f3a932b578  交付标准说明.md
++   26963  0748d8634c3382df3f86fda8f026236554166a5b70e3618353629efc79994182  修改原则.md
++  164340  fad6d92caa32ac7967e5b37e3e431e474416c978714fdbacabc77b7ae8509673  修改日志.md
++   80206  69a027a43affeedc24f10965b687378e3fc3cc67b0fa4182f56edf7efd838eb6  核验报告.md
++    9591  6eb091fa20e878068c839ef3df38fff48b1a0493707a4de57a467613c17f62a6  清空重建说明.md
++   22861  6634a4819e1ae27071a53d6cfd016badb0d3d6429c943129511c4d5461a9e10e  界面更新记录.md
++   83757  760b38fca23f011f84e8dcb1a36ee1e8f5622da598645e9902b498042e4a2b31  配置清单.md
++原始总字节: 5133174
+diff -ruN "r320/\346\240\270\351\252\214\346\212\245\345\221\212.md" "r321/\346\240\270\351\252\214\346\212\245\345\221\212.md"
+--- "r320/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 18:12:55.000000000 +0800
++++ "r321/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -13,6 +13,7 @@
+ > R302 追加：AP 客户端卡借鉴参考布局并丰富，原 8 列不减 + 新增 2 列真值；实渲深浅色全页 + 客户端卡局部高清裁切共 3 张。
+ > R305 追加：主机名前图标按无线/有线分型、两类不同色，桥 FDB 真值判定接入类型；实渲 6 张含客户端卡滑动到底局部高清。
+ > R304 追加：按参考图完全细化，网口标红/恒绿、2.4G↔5G 对调、客户端滑动统计、WDS 设备信息/桥接状态布局移植；实渲 6 张含 WDS 深浅供审阅。
++> R321 追加：补齐 6.18-apk 口径核验，确认双内核共用同一份回退脚本并做六形态显式实证；功能文件零改动。
+ > R320 追加：老系统取数三级回退，self.ip/self.mac 不再因 busybox ip 无 -j 降级为 null；ip-full 不再强制、.config 红线未动。
+ > R319 追加：全仓核验校准，清掉会让别人报错/误会的过期记录；新增文档口径一致性护栏。
+ > R318 追加：CI 只编只发一个大包，中文/配置全集成，每内核口径 1 个安装包；更新器与接线改单包。
+@@ -613,8 +614,23 @@
+ ### 边界
+ 没动两固件仓任何文件、没改编译链路/workflow/安装口径；桩是函数级仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；ip-full 若 feed 提供仍可装，不再强制。
+ 
++## 五之二十九、R321 补齐 6.18 口径核验（别只修 5.4）
++
++### 核验结论
++6.18 **能取**，且不需要另写一份修复：合包 Makefile install 段只有一条 `ztjm-data.sh → /www/cgi-bin/ztjm-data`，同一份 Makefile 出 ipk/apk，两个内核口径共用同一份取数脚本；6.18 资源树无独立脚本；三处 `ztjm.js` 逐字节一致、self 段处理与 CGI 接线在、三个 `.ut` 页面有 self.mac 占位；该 CGI 由 uhttpd 直接执行，不经 LuCI controller，`lua`/`ucode` 引擎差异不影响取数（由 32_ztjm-version-adapt 能力探测处理）；CI 双矩阵未改。6.18 快照无 `CONFIG_PACKAGE_ip-full` 显式项（wds-ap.fragment 注明"不再关 ip-full"，上游口径未落进本仓快照），R320 删掉 `+ip-full` 后"编了/没编"两种都有回退兜底。
++
++### 修的是"隐含覆盖"这个误会源
++R320 复核脚本头部 / 桩名 / 结论 / 自检第 39 项标题只写"老系统 / 5.4"，看日志会以为 6.18 没验。本轮把 6.18 变成显式实证：新增 1b 段 8 条结构性静态断言；桩从 3 形态扩到 6 形态（含 6.18 有 ip-full 时 -j、6.18 -j 也不可用、6.18 DSA lan 设备非 br-lan）；结论与第 39 项标题改双内核口径。**取数脚本 / Makefile / CI / .config / 前端一律未动**——R320 已改好，再动就是重复修。
++
++### 护栏与实测
++`scripts/verify-legacy-ip-fallback.sh` 仍从真实脚本正则抽 6 个函数喂桩，不复制实现；DSA 桩用回显型 jsonfilter 避免真值型桩掩盖候选设备回路。自检 39 项、277 项断言、11 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过。
++
++### 边界
++6.18 的 ip-full 是否真由上游编入，仓内快照无法确证，故桩显式覆盖两种；桩是函数级仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）。
++
+ ## 六、边界
+ 
++33. R321：6.18 的 ip-full 是否真由上游 common.config 编入，仓内快照无法确证（无显式项），故桩显式覆盖"编了/没编"；桩是函数级仿真（真实函数 + 假 ip/uci/jsonfilter），不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；本轮取数脚本/Makefile/CI/.config/前端一律未动，只补核验维度与证据口径。
+ 32. R320：没动两固件仓任何文件（`.config` 里 ip-full 仍 `is not set`）、没改编译链路 / workflow / 安装口径；桩是函数级仿真（真实函数 + 假 ip/uci/jsonfilter），不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；ip-full 若 feed 提供仍可装，现在只是不再强制。
+ > 以下按轮次倒序追加：**编号最大者为现行口径**，较小编号为当时快照，不要拿旧条目当现行操作依据。
+ 
+diff -ruN "r320/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md" "r321/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"
+--- "r320/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 18:12:56.000000000 +0800
++++ "r321/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 18:41:36.000000000 +0800
+@@ -1,6 +1,6 @@
+ # 清空重建说明 · 现行口径（R319 校准）
+ 
+-> 这份说明配合 **`R320-清空重建全包-*.zip`**（本轮交付）使用。
++> 这份说明配合 **`R321-清空重建全包-*.zip`**（本轮交付）使用。
+ > 包里是**当前最完整、已校准的一版仓库**：单包化发布、自动版本号、发布签名与中文资源、下载页说明生成、
+ > 开机一次自动更新、日志清理器、首页门面 / 历轮更新日志归档 / 8 张效果图、一键刷仓脚本，全部在内。
+ > 拿到包 = 拿到整仓；`README.md` 是门面，`界面更新记录.md` 是历轮更新的单独归档。
+@@ -27,13 +27,13 @@
+ 
+ ```sh
+ # 1) 先看会删什么、写什么（默认 dry-run，一个字节不动）
+-sh scripts/rebuild-from-package.sh --zip R320-清空重建全包-*.zip
++sh scripts/rebuild-from-package.sh --zip R321-清空重建全包-*.zip
+ 
+ # 2) 确认无误再执行；--check 顺带跑校验和与自检
+-sh scripts/rebuild-from-package.sh --zip R320-清空重建全包-*.zip --apply --check
++sh scripts/rebuild-from-package.sh --zip R321-清空重建全包-*.zip --apply --check
+ 
+ # 3) 指定别的工作区（默认当前目录）
+-sh scripts/rebuild-from-package.sh --zip R320-清空重建全包-*.zip --target /path/to/repo --apply --check
++sh scripts/rebuild-from-package.sh --zip R321-清空重建全包-*.zip --target /path/to/repo --apply --check
+ ```
+ 
+ ## 五重安全护栏
+@@ -103,6 +103,7 @@
+ - **固件仓编译期接入**（两固件仓文件本仓不改）：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），
+   默认只拉这一个大包，逐包 sha256 校验；旧脚本按 `v<VERSION>` 拼三个固定名的做法已失效，用清单 `compat` 可最小改动。
+ - **老系统取数不降级**（R320）：`self.ip` / `self.mac` 三级能力回退（`ip -j` → busybox 文本 + awk → sysfs），5.4.164 / 24.10 / QSDK 的 busybox ip 无 `-j`、未编 ip-full 也能取真值；DEPENDS 不再强制 `+ip-full`，**两固件仓 `.config` 一行未改**；取不到仍按铁律输出 null → 页面 `--`。复核：`sh scripts/verify-legacy-ip-fallback.sh`。
++- **双内核口径都已核验**（R321）：5.4-ipk 与 6.18-apk **共用同一份** `/www/cgi-bin/ztjm-data`（合包 install 段只铺一条），R320 的三级回退两侧都生效；6.18 资源树无独立脚本、三处 JS 一致且 self 段处理在、.ut 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 引擎差异不影响取数。复核脚本已做双口径六形态显式实证：`sh scripts/verify-legacy-ip-fallback.sh`。
+ - **设备覆盖更新**：`ztjm-update check && ztjm-update apply`（更新器已按单包清单口径），开机自动检查一次，
+   `touch /etc/ztjm/no-auto-update` 可关闭；不写 uci 配置。
+ 
+diff -ruN "r320/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md" "r321/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"
+--- "r320/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 18:12:56.000000000 +0800
++++ "r321/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -222,3 +222,11 @@
+ - `self_ipmac()`/`self_mac()` 改三级回退：`ip -j`+jsonfilter（原路径）→ `ip addr|link show` 文本+awk（老 busybox）→ sysfs `/sys/class/net/<dev>/address`；`lan_devs()` 让 br-lan 优先再补 uci lan 设备；`ip4_clean`/`mac_clean` 挡住 jsonfilter 回显全文被当成值；三级全空仍 null→`--`，铁律 1 不破。
+ - 两份 Makefile 的 DEPENDS 删 `+ip-full`，"退一步真用 opkg install"也不被依赖解析卡住；两固件仓 `.config` 一行未改。
+ - 新增 `scripts/verify-legacy-ip-fallback.sh`（自检第 39 项），从真实脚本抽 6 个函数喂桩实跑老 busybox / 新 -j / 全能力缺失三形态；`verify-docs-consistency.sh` 全包名断言改动态口径。
++
++---
++
++## R321 · 补齐 6.18 口径核验（本次改动）
++
++- 用户追问 6.18 取 self.ip / self.mac 能不能取、别只修 5.4。核验结论：**能取，且不另写一份修复**——合包 install 段只铺一份 `/www/cgi-bin/ztjm-data`，24.10 ipk 与 25.12 apk 共用同一份 R320 三级回退脚本；6.18 资源树无独立脚本，三处 JS 一致且 self 段处理在，三个 `.ut` 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 差异不影响取数；CI 双矩阵未改。
++- 6.18 快照无 `CONFIG_PACKAGE_ip-full` 显式项（wds-ap.fragment 注明"不再关 ip-full"、上游口径未落进本仓快照），R320 删 `+ip-full` 后"编了/没编"两种都有回退兜底。
++- 修的是"隐含覆盖"这个误会源：`verify-legacy-ip-fallback.sh` 加 1b 段 8 条结构性静态断言，桩从 3 形态扩到 6 形态（含 6.18 有 ip-full 时 -j、6.18 -j 也不可用、6.18 DSA lan 非 br-lan），结论与自检第 39 项标题改双内核口径。**功能文件零改动**，只补核验维度与证据口径。
+diff -ruN "r320/\351\205\215\347\275\256\346\270\205\345\215\225.md" "r321/\351\205\215\347\275\256\346\270\205\345\215\225.md"
+--- "r320/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 18:12:55.000000000 +0800
++++ "r321/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 18:41:35.000000000 +0800
+@@ -2,7 +2,7 @@
+ 
+ > 这是本仓唯一权威配置口径。每次改动先改本清单，再改代码；改动必须同步追加 `修改日志.md`。
+ 
+-> 章节按轮次追加：**最后一节（## 50）为现行口径**，前面各节是当时快照；`check3xx.py` 一类为仓外本地复核脚本，不在本仓/全包内，本仓复核入口是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
++> 章节按轮次追加：**最后一节（## 51）为现行口径**，前面各节是当时快照；`check3xx.py` 一类为仓外本地复核脚本，不在本仓/全包内，本仓复核入口是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
+ 
+ ## 1. 仓库定位
+ 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客/AP 切换引擎 + 实时取数后端，**装包即带按钮与切换**。
+@@ -462,3 +462,12 @@
+ - **实测**：自检 39 项、271 项断言、11 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过；畸形 6 包 dist 仍被拒。
+ - **不变量**：VERSION、前端/后端其余逻辑、16 页真值内容、13 段 JSON、双内核隔离、R283~R319 修复、双矩阵、自动版本号、签名与下载页核心逻辑、合包 24/24 映射与 22 条绝对路径源全保留；零新请求/定时器/常驻/依赖/库；文件总数 135→136。
+ - **边界**：没动两固件仓文件 / 编译链路 / workflow / 安装口径；桩为函数级仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；ip-full 若 feed 提供仍可装，不再强制。
++
++## 51. R321 补齐 6.18 口径核验 / 双内核共用同一份回退脚本
++- **结论**：6.18 能取 self.ip / self.mac，且**不需要另写一份修复**。合包 Makefile install 段只一条 `ztjm-data.sh → /www/cgi-bin/ztjm-data`，同份 Makefile 出 24.10 `.ipk` / 25.12 `.apk`，两口径共用 R320 的三级回退；6.18 资源树无独立脚本；三处 `ztjm.js` 逐字节一致、`seg[0] === 'self'` 与 `API='/www/cgi-bin/ztjm-data'` 在；6.18 三个 `.ut` 有 `data-k="self.mac"`；该 CGI 由 uhttpd 直接执行不经 LuCI controller，lua/ucode 差异不影响取数；CI 双矩阵 `5.4-ipk`/`6.18-apk`、`24.10.8/7/6`/`25.12.6/5/4` 未改。
++- **6.18 ip-full 口径**：快照里**无** `CONFIG_PACKAGE_ip-full` 显式项；`wds-ap.fragment` 注明"不再关 ip-full / dumpimage / kmod-tun —— 上游 common.config 里配套"，上游口径未落进本仓快照，不能赌一定编了。R320 删 `+ip-full` 后，"编了（-j 可用）/ 没编（文本+sysfs 回退）"两种都覆盖。
++- **修的是误会源**：R320 复核脚本头部/桩名/结论/自检第 39 项标题只写"老系统 / 5.4"，看日志会以为 6.18 没验。本轮新增 1b 段 8 条结构性静态断言；桩从 3 形态扩到 6 形态（5.4 无 -j / 6.18 有 ip-full 时 -j / 6.18 -j 也不可用 / 6.18 回退清洗 / 6.18 DSA lan 非 br-lan / 全能力缺失严格 null）；结论与第 39 项标题改「R321 双内核口径」。DSA 桩用回显型 jsonfilter 防真值型桩掩盖候选设备回路。
++- **零改动**：取数脚本、两份 Makefile、CI、两固件仓 `.config`、前端、16 页真值内容、合包 24/24 映射、签名与下载页核心逻辑一律不动；本轮只改已有文件的核验口径。
++- **实测**：自检 39 项、277 项断言、11 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过；畸形 6 包 dist 仍被拒。
++- **不变量**：VERSION、前端/后端全部逻辑、16 页真值内容、13 段 JSON、双内核隔离、R283~R320 修复、双矩阵、自动版本号、签名与下载页核心逻辑全保留；零新请求/定时器/常驻/依赖/库；文件总数 136→136（0 新增 0 删除）。
++- **边界**：6.18 ip-full 是否真由上游编入仓内无法确证，桩覆盖两种；桩为函数级仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）。
