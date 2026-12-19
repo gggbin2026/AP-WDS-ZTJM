@@ -8,7 +8,7 @@
 |---|---|
 | 支持内核 | `5.4.164` QSDK（Lua LuCI）与 `6.18.64` NSS 主线（ucode LuCI） |
 | 对应固件 | 24.10.x → `.ipk`/`opkg`；25.12.x → `.apk`/`apk add --allow-untrusted` |
-| 产物 | **推荐 `ztjm-suite` 合包 1 个**（全套一包）；另出 4 个兼容包 × 2 种格式，每包带 `.sha256`/`.md5`/`.sig` 签名 |
+| 产物 | **每次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` 大包（界面/配置/中文全集成），每包带 `.sha256`/`.md5`/`.sig` |
 | 资源开销 | 纯 CSS + 原生 JS + shell CGI，无内核模块、无常驻服务、无外部库/CDN |
 | 数值来源 | ubus / `iw` / `ip` / `/proc` 真值，13 段 JSON 一次批量取数，隐藏页停表 |
 
@@ -30,9 +30,9 @@
 
 | 你要什么 | 怎么办 |
 |---|---|
-| **只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 合包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略，一包全有。**与旧三包二选一，不要同时装** |
-| 固件仓只拉一个、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk ZTJM_BUNDLE=1 sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），只拉合包且逐包 sha256 校验 |
-| 中文 | 合包**内置中文词表/菜单/登录页提示**；用旧三包的可另装 `ztjm-i18n-zh-cn`。界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |
+| **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全集成。**装一个就全有，无需安装其它包** |
+| 固件仓接入、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），**默认只拉这一个大包**且 sha256 校验 |
+| 中文 | **中文已集成进大包**（词表 21 条 + 中文菜单 + 登录页提示），不需要另装中文包；界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |
 | 签名 | 每次发布**每个安装包都有 RSA 签名**：公钥 `ztjm-release.pub`、清单 `SIGNATURES.txt`、说明 `SIGNING.md` 随 Release 发布；固定清单 `latest-release.json` 的 `signing` 字段记录算法与原生签名状态 |
 | 看更新了啥 / 分新旧 | 下载页 `RELEASE_NOTES.md` 有「重要的事 + 本次重要更新 + 这次更新了什么」；版本号按运行序号自动递增，比数字即可 |
 | 升级 | `ztjm-update check && ztjm-update apply` 覆盖安装，不动 uci 配置；开机自动检查一次 |
@@ -46,7 +46,7 @@
 - **无线 DHCP Snooping**：AP 拦无线侧私开 DHCP，WDS 自动放行 5G trusted 上行；`ebtables`/`nft` 能力检测，缺则降级不下规则
 - **双内核 / 双版本**：按内核分资源目录、按 SDK 出对应格式包、运行期探测引擎与包格式并清旧缓存
 - **深浅主题 + 高清**：整数 px 字形、灰度抗锯齿、纯 CSS 矢量图标，尊重系统"减少动效"
-- **覆盖更新**：`ztjm-update` 校验清单 + sha256 后覆盖三包，开机自动检查一次，不写 uci 配置
+- **覆盖更新**：`ztjm-update` 校验清单 + sha256 后覆盖**单个大包**，开机自动检查一次，不写 uci 配置
 
 ---
 
@@ -88,7 +88,7 @@
 | `ztjm-rpcd` | 只读取数 CGI `/www/cgi-bin/ztjm-data`（速率/RSSI/终端，输出 JSON） |
 | `ztjm-role` | 切换引擎：IP 固化、主客/AP 切换、NTP、回滚、菜单/ACL/CGI、覆盖更新 |
 
-三包都是 `PKGARCH:=all`，不带内核模块、不常驻进程。5.4 侧资源只有 `.htm`，6.18 侧只有 `.ut`，互不串模板。
+发布的大包 `PKGARCH:=all`，不带内核模块、不常驻进程；仓库里旧三包/中文包的 Makefile 仅作合包的源码来源，CI 不编译、不发布。5.4 侧资源只有 `.htm`，6.18 侧只有 `.ut`，互不串模板。
 
 ## 安装
 
@@ -180,8 +180,8 @@ Snooping 另可用 `snooping_engine`（`auto|ebtables|nft|off`）、`trusted_por
 ## 覆盖更新与自动更新
 
 ```sh
-ztjm-update check     # 查最新 Release tag（清单校验：三包 sha256 + size 齐才动）
-ztjm-update apply     # 下载对应格式三包，校验后覆盖安装，清 LuCI 缓存
+ztjm-update check     # 查最新 Release tag（清单校验：单包 sha256 + size 齐才动）
+ztjm-update apply     # 下载对应格式的大包，校验后覆盖安装，清 LuCI 缓存
 ztjm-update auto      # 有新版本才 apply
 ztjm-update boot      # 开机一次轻量检查（init.d/ztjm-role 后台触发）
 ```
@@ -198,30 +198,30 @@ ztjm-update boot      # 开机一次轻量检查（init.d/ztjm-role 后台触发
 https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
 ```
 
-内含 `tag`、`version`、`run_number`、五个包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与 `latest_url`，
-以及 `recommended`（**合包名**）、`signing`（签名/公钥信息）、`compat`（旧三命名→本次真实资产 URL）。
+内含 `tag`、`version`、`run_number`、**单包**在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与 `latest_url`，
+以及 `single_package=true`、`recommended`（大包名）、`signing`（签名/公钥信息）、`compat`（旧三命名→**同一个大包** URL）。
 固件仓 CI **推荐一行只拉合包**（不会"只拉主题漏了配置"）：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
   -o /tmp/ztjm-latest-fetch.sh
-ZTJM_FMT=ipk ZTJM_BUNDLE=1 ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
-# 6.18 仓把 ZTJM_FMT 改成 apk；只要合包一个文件，脚本逐包 sha256 校验后才落地
+ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
+# 6.18 仓把 ZTJM_FMT 改成 apk；只要大包一个文件，sha256 校验通过才落地
 ```
 
 旧固件仓若按 `v<VERSION>` 拼三个固定名拉包：R316 起版本号自动递增、旧拼法会拉不到最新，
-请换成上面这一行，或用清单 `compat` 字段把旧名映射到 `/releases/latest/download/<真实名>`。
+请换成上面这一行，或用清单 `compat` 字段把三个旧名映射到**同一个大包**的 `/releases/latest/download/<真实名>`。
 
 三路免疫（固定清单 → GitHub API → `main/VERSION`），逐包 sha256 校验，只拉不安装不解压；
 已有 5.4 侧 `install-ztjm-pkgs.sh` 与 6.18 侧 `ztjm-fetch-apk.sh` 口径继续兼容。
 
 ## 一键清空重建
 
-拿到 **`R317-清空重建全包-*.zip`**（本轮交付，含合包/中文包/签名的干净快照），想把一个已有工作区彻底刷成这份：
+拿到 **`R318-清空重建全包-*.zip`**（本轮交付，单包化后的干净快照），想把一个已有工作区彻底刷成这份：
 
 ```sh
-sh scripts/rebuild-from-package.sh --zip R317-清空重建全包-*.zip              # 默认 dry-run，只列不删
-sh scripts/rebuild-from-package.sh --zip R317-清空重建全包-*.zip --apply --check
+sh scripts/rebuild-from-package.sh --zip R318-清空重建全包-*.zip              # 默认 dry-run，只列不删
+sh scripts/rebuild-from-package.sh --zip R318-清空重建全包-*.zip --apply --check
 ```
 
 默认 **保留 `.git`**（分支/历史/远端不动），只清工作区文件；目标必须含 `.git` 或 `VERSION` 才允许清空；
@@ -239,10 +239,10 @@ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/l
 | 在哪看 | 内容 |
 |---|---|
 | **Release 下载页** | `RELEASE_NOTES.md` 由 `scripts/gen-release-notes.sh` 从 `修改日志.md` 最新一条 R 记录生成：**这次更新了啥**（人话要点）、本次真实产出的 6 个安装包及各自作用、装法 / 覆盖更新 / 编译期拉最新、逐包 sha256、真值口径与边界 |
-| `latest-release.json`（固定名清单） | `tag` / `version` / `run_number` / 三包精确文件名 / sha256 / size / `release_url` / `release_notes_url` |
+| `latest-release.json`（固定名清单，schema 5） | `tag` / `version` / `run_number` / 大包精确文件名 / sha256 / size / `single_package` / `recommended` / `release_url` / `release_notes_url` |
 | `修改日志.md` / `界面更新记录.md` | 完整历轮记录与界面更新归档 |
 
-三包 `PKG_VERSION`、页面资产 `?v=` 缓存戳、`buildinfo.txt`、Release 标题与资产名全部跟随自动版本号
+大包 `PKG_VERSION`、页面资产 `?v=` 缓存戳、`buildinfo.txt`、Release 标题与资产名全部跟随自动版本号
 （**只改 SDK 副本，不改仓库 `VERSION`**，仓库内 16 页版本戳仍与基线一致）。
 更新器 `ztjm-update` 通过 `/releases/latest` 的 `tag` 与本地标记比较，版本不同即覆盖安装。
 
@@ -255,7 +255,7 @@ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/l
 | 本仓库 | `VERSION`（版本号）、`.github/workflows/release.yml`（双矩阵流水线）、三份 `package/<包>/Makefile`（含 `Package/install` 段）、三份 `files/` 源码树、`scripts/build-packages.sh`（本地自检 + 出包引导） |
 | GitHub Actions | `ubuntu-24.04` runner、宿主编译依赖、`downloads.openwrt.org` 上的官方 SDK（`rules.mk`、`include/package.mk`、`.config`、工具链）、`make`、发布令牌 |
 
-**链路**：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把三包源码拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、写 `CONFIG_PACKAGE_<包>=m` 并 `make defconfig` → `make package/ztjm/<包>/compile`（三级兜底）→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
+**链路**：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把大包与作为源码的三包目录拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、**只**写 `CONFIG_PACKAGE_ztjm-suite=m` 并 `make defconfig` → `make package/ztjm/ztjm-suite/compile`（三级兜底）→ 收集产物时硬护栏校验「每格式恰好 1 个安装包」→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
 
 ```sh
 # 本地没有 SDK 时：只做自检与口径核验（不出真包）
@@ -263,10 +263,8 @@ sh scripts/build-packages.sh
 sh scripts/verify-build-chain.sh   # 编译链路接线逐项复核
 sh scripts/verify-release-notes.sh # 自动版本号与下载页说明复核
 
-# 本地已有对应 SDK 时（与 CI 同口径，三包逐个）
-make package/ztjm/luci-theme-ap-wds-ztjm/compile V=s
-make package/ztjm/ztjm-rpcd/compile V=s
-make package/ztjm/ztjm-role/compile V=s
+# 本地已有对应 SDK 时（与 CI 同口径，只编一个大包）
+make package/ztjm/ztjm-suite/compile V=s
 ```
 
 三份 Makefile 只用 SDK 一定自带的 `$(TOPDIR)/rules.mk` 与 `$(INCLUDE_DIR)/package.mk`（R286 已弃用需 feeds 的 `luci.mk`），并显式定义空的 `Build/Configure` / `Build/Compile`；纯 shell/noarch 包不需要宿主机交叉编译器编译源码，SDK 只负责打包成 ipk/apk。
@@ -320,7 +318,7 @@ scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理 / �
 - 界面数值全部实测，取不到 `--`；距离只按两端坐标算，禁用 RSSI 估距；速率只取协商速率
 - 5.4 与 6.18 口径隔离：5.4 QSDK 11axa/HE80，6.18 主线 HE160；本包不写死无线速率口径
 - **无线/有线满速、WDS 桥接稳定、内核内存与长期不死机由两个固件仓的驱动 / NSS / QSDK / 内核决定**；
-  本仓三包 noarch 不带内核模块，只优化自身前端渲染与 CGI 开销，不对硬件吞吐做保证
+  本仓大包 noarch 不带内核模块，只优化自身前端渲染与 CGI 开销，不对硬件吞吐做保证
 - `wifi reload` 断链 1~2 分钟属 WDS 4addr 固有；二进制 ipk/apk 由 CI 出
 - 仅做 UBNT 界面**风格参考**，不使用其商标 / 图标 / 配色；UBNT / UniFi 是 Ubiquiti Inc. 商标，
   本仓库与其无任何关联或授权。仅供研究与个人学习、自己编译固件使用，**不得用于商业活动**

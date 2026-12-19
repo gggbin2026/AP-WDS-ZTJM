@@ -998,7 +998,7 @@ import sys
 def bad(m): print('FAIL '+m); sys.exit(1)
 def rd(p): return open(p,encoding='utf-8').read()
 RM=rd('README.md'); DOC=rd('清空重建说明.md')
-for k in ['## 编译与发布','VERSION','release.yml','package/<包>/Makefile','downloads.openwrt.org','CONFIG_PACKAGE_','make package/ztjm/<包>/compile']:
+for k in ['## 编译与发布','VERSION','release.yml','package/<包>/Makefile','downloads.openwrt.org','CONFIG_PACKAGE_','make package/ztjm/ztjm-suite/compile']:
     if k not in RM: bad('README 编译与发布章节缺 '+k)
 if '## 编译链路' not in DOC: bad('清空重建说明缺编译链路段')
 print('OK  编译链路分工与接线在门面/说明中写清')
@@ -1033,9 +1033,9 @@ import sys
 def bad(m): print('FAIL '+m); sys.exit(1)
 def rd(p): return open(p,encoding='utf-8').read()
 RM=rd('README.md'); W=rd('.github/workflows/release.yml')
-for k in ['## 重要的事（先看这里）','ztjm-suite','ztjm-i18n-zh-cn','ZTJM_BUNDLE=1','ztjm-release.pub']:
+for k in ['## 重要的事（先看这里）','ztjm-suite','中文已集成进大包','每次发布只有 2 个安装包','ztjm-release.pub']:
     if k not in RM: bad('README 重要的事缺 '+k)
-for k in ['SUITE_PKG','I18N_PKG','sign-release.sh','recommended','signing',"'schema':4"]:
+for k in ['SUITE_PKG','I18N_PKG','sign-release.sh','recommended','signing',"'schema':5"]:
     if k not in W: bad('workflow 缺 '+k)
 print('OK  R317 门面/workflow 合包与签名接线齐')
 PYINNER
@@ -1043,6 +1043,25 @@ PYINNER
 grep -q '## 47.' 配置清单.md && grep -q '## R317' 修改日志.md && grep -q '五之二十五' 核验报告.md \
   && grep -q 'R317' 修改原则.md && grep -q 'R317' 交付标准说明.md && grep -q 'R317' 界面更新记录.md \
   && echo "OK  文档固化 R317 合包/中文/签名口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 37. R318 每内核只出一个大包（单包化硬护栏） =="
+sh scripts/verify-single-package.sh || fail=1
+python3 - <<'PYINNER'
+import sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+W=rd('.github/workflows/release.yml'); RM=rd('README.md'); UP=rd('package/ztjm-role/files/usr/sbin/ztjm-update')
+for k in ['for p in "${{ env.SUITE_PKG }}"','[ "$CNT" -eq 1 ]',"'schema':5","'single_package':True"]:
+    if k not in W: bad('workflow 单包护栏缺 '+k)
+if 'PKGS="ztjm-suite"' not in UP: bad('更新器未单包化')
+for k in ['每次发布只有 2 个安装包','装一个就全有，无需安装其它包','中文已集成进大包']:
+    if k not in RM: bad('README 单包口径缺 '+k)
+print('OK  R318 单包化：workflow / 更新器 / 首页口径齐')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 48.' 配置清单.md && grep -q '## R318' 修改日志.md && grep -q '五之二十六' 核验报告.md \
+  && grep -q 'R318' 修改原则.md && grep -q 'R318' 交付标准说明.md && grep -q 'R318' 界面更新记录.md \
+  && echo "OK  文档固化 R318 单包化口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

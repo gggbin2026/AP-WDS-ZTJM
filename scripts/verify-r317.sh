@@ -67,20 +67,23 @@ chk('zh-cn.json' in SM and 'ztjm-zh-cn.json' in SM and 'ztjm-i18n-zh-cn' in IM,
     '合包与中文包各自装机映射齐')
 
 # ---- 3. workflow 五包接线 + 签名 + 清单字段 ----
+# R318 已单包化：这里只断言 R317 引入的能力/接线【仍然存续】，
+# 多包选中/收集等历史字面量由 verify-single-package.sh 取代为单包硬护栏。
 for k in ['SUITE_PKG: ztjm-suite','I18N_PKG: ztjm-i18n-zh-cn','cp -r package/ztjm-suite','cp -r package/ztjm-i18n-zh-cn',
-          'for p in "${{ env.THEME_PKG }}" "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}" "${{ env.SUITE_PKG }}" "${{ env.I18N_PKG }}"',
-          'build_pkg "${{ env.SUITE_PKG }}" || exit 1','-o -name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}"',
+          'build_pkg "${{ env.SUITE_PKG }}" || exit 1',
           'sh scripts/sign-release.sh R266/dist','ZTJM_SIGN_KEY: ${{ secrets.ZTJM_SIGN_KEY }}',
-          "'recommended':recommended","'signing':signing","'compat':compat","'schema':4"]:
+          "'recommended':recommended","'signing':signing","'compat':compat"]:
     chk(k in W, 'workflow 接线：'+k[:70])
 for k in ['tags: ["v*"]','emit_out sdk54','prepare','make defconfig','build_pkg','gh release create','latest-release.json','--notes-file RELEASE_NOTES.md']:
     chk(k in W, '历史编译/发布节点保留：'+k)
 chk('== 36.' in LC and 'verify-r317.sh' in LC, '自检第 36 项调用复核脚本')
+chk('[ "$CNT" -eq 1 ]' in W, 'R318 单包化未破坏 R317 合包能力（CNT=1 护栏在）')
 
 # ---- 4. 拉包脚本一键合包 ----
-for k in ['ZTJM_BUNDLE','PKGS=[\'ztjm-suite\']','合包单文件（推荐）','ZTJM_BUNDLE=','names={\'ztjm-suite\'']:
-    chk(k in LF, '拉包脚本合包口径：'+k[:40])
-chk('schema=4' in LF and 'recommended' in LF, '拉包脚本认 schema 4 / recommended')
+for k in ['ZTJM_BUNDLE',"PKGS=['ztjm-suite']","names={'ztjm-suite':"]:
+    chk(k in LF, '拉包脚本单包口径存续：'+k[:40])
+chk('schema=5' in LF and 'recommended' in LF and 'ZTJM_SINGLE_PACKAGE=1' in LF,
+    '拉包脚本认 schema 5 / recommended / 单包标记（R318 演进）')
 
 # ---- 5. 签名桩：实跑 + openssl 验签 ----
 with tempfile.TemporaryDirectory() as t:
@@ -110,17 +113,17 @@ with tempfile.TemporaryDirectory() as t:
     chk(r2.returncode==0, '桩：下载页生成成功（'+r2.stdout.strip()+'）')
     N=rd(os.path.join(D,'RELEASE_NOTES.md'))
     for k in ['## 重要的事（先看这里）','## 本次重要更新','## 这次更新了什么','## 签名与公钥',
-              '⭐ 推荐：只装这一个（合包）','ztjm-i18n-zh-cn','ztjm-release.pub','SIGNATURES.txt',
-              'ZTJM_BUNDLE=1','二选一','五个包都是','每个安装包都带 RSA-2048/SHA-256 签名']:
+              '唯一要装的安装包','ztjm-release.pub','SIGNATURES.txt',
+              '本次发布就 **2 个安装包**','无需安装其它包','每个安装包都带 RSA-2048/SHA-256 签名']:
         chk(k in N, '桩：下载页含 '+k)
     chk(N.index('## 重要的事（先看这里）')<N.index('## 本次重要更新')<N.index('## 这次更新了什么'),
         '桩：重要的事 / 重要更新 置于最前，别人一眼看懂')
-    chk('ztjm-suite_*.ipk' in N and 'ztjm-suite-*.apk' in N, '桩：合包装法命令齐全')
+    chk('ztjm-suite_*.ipk' in N and 'ztjm-suite-*.apk' in N and 'opkg install luci-theme-ap-wds-ztjm' not in N.split('## 说明与边界')[0], '桩：只留大包装法命令')
     chk(not re.search(r'undefined|None|NaN|\{\{',N), '桩：无占位/空值')
 
 # ---- 7. 首页门面 ----
-chk('## 重要的事（先看这里）' in RM and all(k in RM for k in ['ztjm-suite','ztjm-i18n-zh-cn','ZTJM_BUNDLE=1','ztjm-release.pub','SIGNATURES.txt']),
-    '桩：README 首屏写清合包/中文/签名/一行接入')
+chk('## 重要的事（先看这里）' in RM and all(k in RM for k in ['ztjm-suite','中文已集成进大包','每次发布只有 2 个安装包','ztjm-release.pub','SIGNATURES.txt']),
+    '桩：README 首屏写清大包/中文集成/签名/一行接入（R318 口径）')
 chk('## 47.' in rd('配置清单.md') and '## R317' in rd('修改日志.md') and '五之二十五' in rd('核验报告.md')
     and 'R317' in rd('修改原则.md') and 'R317' in rd('交付标准说明.md') and 'R317' in rd('界面更新记录.md'),
     '桩：六份文档与归档同步 R317 口径')

@@ -1,9 +1,9 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 131
-   27657  21ad2f7a57b0511b3fe71fa6095807d4616183222f1a0227e3c9e63c137fe3c7  .github/workflows/release.yml
+文件数: 132
+   27898  9fd553ea03a55b6f089f5d56082333e0c9716f197cdc2338c6e6f16baaa42c8f  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   18171  9af8052e06e60425dcd8a7f8085b934f161991b80ce65beaaadda83480c250d4  README.md
+   18435  b9d98d5d96f2266075e8e02cb8a0c6e3fa3a8dc4cab188107df14f18ad0401e5  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
@@ -42,7 +42,7 @@
    14509  1e81089d9743b74546c86456523ca2d22eec35e62bdd61b1d57ca4a3155a0803  package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js
     3607  7c207693e4e5db3b361b2092766bf947562da7b559d9afd3a8152ac0eb9b486f  package/ztjm-role/files/usr/libexec/rpcd/ztjm
    33682  79088e5ab5dcceae9e2869d961b004b2cbc1fa89681551c66e9c4ddf71333cd2  package/ztjm-role/files/usr/sbin/ztjm-role
-   10529  7410c6deb16f8c76f09cbe8f431769bbb062f97cdefe890507d00298cc69c6b2  package/ztjm-role/files/usr/sbin/ztjm-update
+   10819  a8ef6f1b0b8833b7ad1336189a338037a6ef4ed81d57b6e49c24535bb43a7068  package/ztjm-role/files/usr/sbin/ztjm-update
      429  0b304053f907fa17e23d898dc10991b2ea7816399e05468a377586b37a1b0b3d  package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json
    11208  ffac5022dce9d0a74295dedaefb316544ccc7196494f403a94fdd25cff00db6b  package/ztjm-role/files/www/cgi-bin/ztjm-role
     1792  ad14cfd144b0f0c1d46b4e27b38fe665f6767b778cd349886c279a3439f581ee  package/ztjm-rpcd/Makefile
@@ -111,25 +111,26 @@
     7435  dfaa2518554d62558cefe511e76d8fada41f3a5609aafad2fca8cd78466d4f6f  scripts/cleanup-logs.sh
     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
-   13969  90340b50e27efe64ec312e4cd21b0776cc6ca02c40396b54038baef332f6d037  scripts/gen-release-notes.sh
-   64740  04a38fdf8f3e8c8262452be1ab97926106f7e3e1d31a2d0d2206d16532ea82a8  scripts/local-check.sh
+   14084  4ee2c062604e9b8a993f82cd209f539fd2d8608d2ae31ea8411e6434ab8d22c6  scripts/gen-release-notes.sh
+   65958  658c9e8ca27e87f796fac5240fd8803db96324ab65ff5df87287396c2c6897f7  scripts/local-check.sh
     5549  20bfad3acca0b3f1f4a1d795a6baf499ba6a77bf90dc90dded8c5948a2e2e3a8  scripts/rebuild-from-package.sh
     8442  b5fe8525fc5b22ad705dd4b32cc992d0ecd007b464b24392f0e3ed4b80ede8a8  scripts/sign-release.sh
     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
-    9165  b977cbf5987dcff4414bb91a03d2c89477ca3d4558b4eee76dd36cf8473cb74f  scripts/verify-r317.sh
+    9386  32d1a78599c11b274128a140e7dffbb4c652e2a0b5d67e22d1a8545797647eba  scripts/verify-r317.sh
     5116  31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
     5343  54619097f861ca1b2118a0de7485d1e93b02f4cd03c870c5f94948a26d27b92c  scripts/verify-rebuild.sh
     5967  d8191640d18ca219277ab049d861b26147e2b8946b7179d01a3bdce96d899eca  scripts/verify-release-notes.sh
+    8602  73bb6cad9f6f24bbc85ca2bfb2b6dfeaff66fa015c41ce017c18ee5cfdb5ffa2  scripts/verify-single-package.sh
     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
-    8783  c16af627fad3e28dd31415fc5acd8f5ca0246d923a60878144f6b7185fa8321c  scripts/ztjm-latest-fetch.sh
+    8843  76898d1ad5d18eba751d4c6466b4c2aae0f67ea1f88b14f898ee81619966d654  scripts/ztjm-latest-fetch.sh
     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
-   15371  ef521a26da7a040aca5c217ca67908ea8d482c5fec559391271230aa7b6b5a25  交付标准说明.md
-   22970  915ddf2a5f041b70827588112e1910245448b13c23ad3665a8ec3f72e9c178f0  修改原则.md
-  141237  e7461bfe4d31ce617ae44e2bcc191b6ff133160ec8ccb74ec169292c68ee58f8  修改日志.md
-   69352  ccdc6b532f59a69f4cdf56d2a46b45fbde840ff966f76ef917ad7488a447d9d8  核验报告.md
-    6988  bf4c8aa48216153ebcaf686fde9b43f4172378cff76595b546d25ce64e6d5198  清空重建说明.md
-   18041  c2b24a47b4b25a21b87add950f65cf90957336f1f5c7be5bf101e3c56b4dd213  界面更新记录.md
-   72748  74dcdeff0c30f1f1ea464383a521d88f6a247204f77ee91c94ba824ea276ee6d  配置清单.md
-原始总字节: 5031069
+   15969  1e960bed3985343611be38c0101972f138d0750faca0591f82aef251564977ff  交付标准说明.md
+   23972  557217745e1b0b2c1271f5c997106e946af761dc9ff4e173ca4c14803f7be4f8  修改原则.md
+  147305  289393e10e5bdaea830aff8eab9485114d14279168e8f4004c6adda94d1ba968  修改日志.md
+   72039  098bce771f9c76f9a9b5cd13ef7a84d887dfd13f1ad0680ad8a9b8ffe3d2644b  核验报告.md
+    8083  a57c8a4bfa246bfee896deb4c1029def767862e3828ad111c4ceddfeaf607f4c  清空重建说明.md
+   19354  c4bc8239b9c07ec94f85d380b77abb7c684db302951e210b9dc10b3b46aa7aad  界面更新记录.md
+   75721  23e4e63b55757a02e0cf86f97fe42690a3d4046961ade1e18dc3bec2c34ddd1d  配置清单.md
+原始总字节: 5057816

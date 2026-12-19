@@ -274,6 +274,10 @@ jobs:
           [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || [ -d pkg/ztjm-role ] && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
           [ -d package/ztjm-suite ] && cp -r package/ztjm-suite "$D/package/ztjm/" || true
           [ -d package/ztjm-i18n-zh-cn ] && cp -r package/ztjm-i18n-zh-cn "$D/package/ztjm/" || true
+          # R318 单包化：三包/中文包的源码树仍拷入 SDK，但【仅作 ztjm-suite
+          # install 段引用的 $(TOPDIR)/package/ztjm/<包>/files/... 源】。
+          # 它们不写 CONFIG_PACKAGE_=m、不编译、不产出、不发布；
+          # 每次发布只有 1 个 ipk + 1 个 apk，装一个就全有。
           # 版本号去掉 v 前缀
           for m in "$D"/package/ztjm/*/Makefile; do
             sed -i -E "s/^(PKG_VERSION:=)v?[0-9][0-9A-Za-z.\-]*/\1${V}/" "$m"
@@ -297,7 +301,8 @@ jobs:
           # 这是 SDK 单包编译的标准前提（gh-action-sdk 也这么做）。
           echo "--- 写入 .config 并 defconfig ---"
           cd "$D"
-          for p in "${{ env.THEME_PKG }}" "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}" "${{ env.SUITE_PKG }}" "${{ env.I18N_PKG }}"; do
+          # R318：只选中合包一个；其余四包源码在但不进 builddirs，不会产生包目标
+          for p in "${{ env.SUITE_PKG }}"; do
             [ -d "package/ztjm/$p" ] || continue
             if grep -q "^CONFIG_PACKAGE_${p}=" .config; then
               sed -i "s|^CONFIG_PACKAGE_${p}=.*|CONFIG_PACKAGE_${p}=m|" .config
@@ -306,10 +311,11 @@ jobs:
             fi
           done
           grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
+          echo "--- R318 单包口径：上面应只有 ztjm-suite=m ---"
           make defconfig || echo "::warning::make defconfig 失败，编译步用直接进目录方式兜底"
-          echo "--- defconfig 后三包选中状态 ---"
+          echo "--- defconfig 后合包选中状态 ---"
           grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
-          echo "--- .packagedeps 里五包路径 ---"
+          echo "--- .packagedeps 里合包路径 ---"
           grep -E 'package-\$\(CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)\)' tmp/.packagedeps 2>/dev/null || echo "(未生成，编译步将用直接进目录方式兜底)"
 
       - name: 编译
@@ -319,7 +325,7 @@ jobs:
           D="${{ steps.getsdk.outputs.dir }}"
           cd "$D"
 
-          # 编译前预检：SDK 必备文件 + 三包 Makefile 头部直接进日志
+          # 编译前预检：SDK 必备文件 + 包 Makefile 头部直接进日志（含作源的三包）
           echo "--- 编译前预检 ---"
           ls -l rules.mk include/package.mk || {
             echo "::error::SDK 缺 rules.mk / include/package.mk"; exit 1; }
@@ -329,7 +335,7 @@ jobs:
           echo "--- 包源码清单 ---"
           find package/ztjm -maxdepth 3 -type f | sort | head -60
           echo "--- .config 选中状态（#20 修复点）---"
-          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
+          grep -E '^CONFIG_PACKAGE_ztjm-suite=' .config || true
 
           # 统一编译函数：① 路径目标并行 ② 路径目标单线程
           # ③ 直接进包目录（绕开 metadata/subdir.mk，不依赖 .config 选中）
@@ -349,15 +355,10 @@ jobs:
             return 1
           }
 
-          build_pkg "${{ env.THEME_PKG }}" || exit 1
-          # R317 合包：别人只拉一个文件就有全套界面与配置，编译必须成功
+          # R318：每次发布只编这一个合包（主题+界面+取数+切换+配置+中文全在里面）
           build_pkg "${{ env.SUITE_PKG }}" || exit 1
-          for p in "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}" "${{ env.I18N_PKG }}"; do
-            [ -d "package/ztjm/$p" ] || continue
-            build_pkg "$p" || echo "::warning::$p 编译失败，仅发布其余包"
-          done
-          echo "--- 产物 ---"
-          find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" -o -name "*${{ env.SUITE_PKG }}*" -o -name "*${{ env.I18N_PKG }}*" \) -print
+          echo "--- 产物（应只有一个安装包）---"
+          find bin -type f -name "*${{ env.SUITE_PKG }}*" -print
 
       - name: 收集产物并生成校验
         id: col
@@ -366,13 +367,13 @@ jobs:
           D="${{ steps.getsdk.outputs.dir }}"
           OUT="R266/out/${{ matrix.label }}"
           rm -rf R266 && mkdir -p "$OUT"
-          find "$D/bin" -type f \( -name "*${{ env.THEME_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.RPCD_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.ROLE_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.I18N_PKG }}*${{ matrix.fmt }}" \) \
+          find "$D/bin" -type f -name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}" \
             -exec cp -v {} "$OUT/" \;
           [ -n "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "::error::没有产出安装包"; exit 1; }
+          # R318 硬护栏：每个内核口径有且只有一个安装包，多一个就是没合并干净
+          CNT=$(ls -1 "$OUT" | grep -cE '\.(ipk|apk)$')
+          [ "$CNT" -eq 1 ] || { echo "::error::单包口径被破坏：本口径产出 $CNT 个安装包"; exit 1; }
+          echo "--- 单包口径确认：${{ matrix.label }} 产出 1 个安装包 ---"
           cd "$OUT"
           for f in *; do
             [ -f "$f" ] || continue
@@ -459,7 +460,7 @@ jobs:
                     python3 - "$V" "$REPO" <<'JSONPY'
           import sys,os,json,glob,datetime
           v,repo=sys.argv[1],sys.argv[2]
-          pkgs=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','ztjm-suite','ztjm-i18n-zh-cn']
+          pkgs=['ztjm-suite']  # R318：每次发布每格式只有一个安装包
           sums={}
           if os.path.isfile('SHA256SUMS.txt'):
               for l in open('SHA256SUMS.txt',encoding='utf-8'):
@@ -487,13 +488,13 @@ jobs:
               if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
           # 旧固件仓脚本按 v<VERSION> + 三个固定名拼 URL；R316 起发布号自动递增，
           # 这里给出旧命名 → 本次真实资产 URL 的映射，固件仓改一行就能继续拉到最新。
+          # R318：旧固件仓拼的三个固定名，全部映射到【同一个合包】资产。
+          # 旧脚本拉到的是同一个 .ipk/.apk，解包一次就铺齐全套，不需要拉三份。
           compat={}
           for ext in assets:
-              c={}
-              for k,p in [('THEME','luci-theme-ap-wds-ztjm'),('ROLE','ztjm-role'),('RPCD','ztjm-rpcd')]:
-                  if p in assets[ext]: c[k]=assets[ext][p]['latest_url']
-              compat[ext]=c
-          obj={'schema':4,'repository':repo,'tag':'v'+v,'version':v,
+              u=assets[ext].get('ztjm-suite',{}).get('latest_url','')
+              compat[ext]={k:u for k in ['THEME','ROLE','RPCD','SUITE','I18N']}
+          obj={'schema':5,'repository':repo,'tag':'v'+v,'version':v,
                'run_number':int(os.environ.get('ZTJM_RUN_NUMBER','0') or 0),
                'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ'),
                'packages':pkgs,'assets':assets,
@@ -501,7 +502,8 @@ jobs:
                'release_url':'https://github.com/%s/releases/tag/v%s'%(repo,v),
                'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v),
                'recommended':recommended,'signing':signing,'compat':compat,
-               'notes_cn':'推荐 ztjm-suite 单包（主题+界面+取数+切换+中文+配置一包全有）；其余四包供旧脚本兼容'}
+               'single_package':True,
+               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
           print('已生成 latest-release.json: tag=%s ipk=%d apk=%d recommended=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),recommended))
           JSONPY
