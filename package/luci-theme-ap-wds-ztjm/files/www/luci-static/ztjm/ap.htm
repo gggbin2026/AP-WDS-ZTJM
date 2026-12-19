@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZTJM · AP</title>
+<script>
+/* R292：head 内、CSS 之前定色（上游 25.12 主题契约惯例）。
+   按能力检测而不是版本/内核嗅探；localStorage 不可用也不抛错。 */
+(function(){try{
+  var d=document.documentElement,t=null;
+  try{t=localStorage.getItem('ztjm-theme');}catch(e){}
+  if(t!=='dark'&&t!=='light'){
+    t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+  }
+  d.setAttribute('data-theme',t);
+}catch(e){}})();
+</script>
 <link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css">
 </head>
 <body data-page="ap">
@@ -11,9 +23,11 @@
 <header class="uf-top">
   <div class="uf-top-l">
     <span class="uf-logo">ZTJM</span>
-    <nav class="uf-crumb">无线 / <b data-mode-label>--</b></nav>
+    <nav class="uf-crumb">无线 / <b>桥接状态</b></nav>
   </div>
   <div class="uf-top-r">
+    <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
+    <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
     <div class="uf-segmented" role="group" aria-label="运行模式">
       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
       <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
@@ -26,76 +40,155 @@
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" class="is-on">AP 接入点</a>
-    <a href="/luci-static/ztjm/wds.htm">WDS 网桥</a>
     <a href="/luci-static/ztjm/admin.htm">系统后台</a>
-    <div class="uf-side-foot">
-      <div>运行 <b data-uptime="boot">--</b></div>
-      <div>固件 <b data-k="system.firmware">--</b></div>
+    <!-- ===== R303 统一组件②：工具按钮，全项目只此一套 ===== -->
+    <div class="dev-tools">
+      <div class="uf-side-group">工具</div>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="align">天线对准</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="survey">站点扫描</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="discovery">发现</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="ping">Ping</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="traceroute">路由追踪</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="speed">测速</button>
+      <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="airview">频谱</button>
+      <div class="uf-hint" data-tool-out>工具：点击上方按钮查看说明；站点扫描与 Ping 在本页已有对应窗口。</div>
     </div>
+    <!-- ===== 统一组件② 结束 ===== -->
+    <p class="uf-side-fw">固件版本 <b data-k="system.firmware">--</b></p>
+    <p class="uf-side-cp">ZTJM · 版权所有</p>
+
   </aside>
 
   <main class="uf-main">
-    <section class="uf-metrics">
-      <div class="uf-metric"><span>运行模式</span><strong data-mode-label>--</strong></div>
-      <div class="uf-metric"><span>已关联终端</span><strong data-k="wireless.assoc_count">--</strong><em>台</em></div>
-      <div class="uf-metric"><span>信道</span><strong data-k="wireless.channel">--</strong><em>频</em></div>
-      <div class="uf-metric"><span>发射功率</span><strong data-k="wireless.txpower">--</strong><em>dBm</em></div>
+    <!-- ===== R303 统一组件①：设备身份 + 状态条 + 速率四宫格 + 实时流量折线 =====
+         三页逐字节一致；原各页重复的型号/IP/主机名/MAC/固件/运行时长/速率全部收敛到这里。 -->
+    <section class="dev-hero">
+      <div class="dev-hero-l">
+        <h1 class="dev-model" data-k="self.model">--</h1>
+        <div class="dev-sub">
+          <span>主机名 <b data-k="self.hostname">--</b></span>
+          <span>MAC <b data-k="self.mac">--</b></span>
+        </div>
+      </div>
+      <div class="dev-hero-r">
+        <span class="dev-pill is-mode" data-mode-label>--</span>
+      </div>
+    </section>
+    <section class="dev-status" data-dev-status data-linkstate>
+      <i class="dot"></i><b data-dev-net data-linkstate-txt>--</b>
+      <span class="dev-st-sep"></span>
+      <span>已运行 <b data-uptime="boot">--</b></span>
+    </section>
+    <!-- R304 设备信息四宫格：参考图「工作模式 / 本机 IP / 射频数量 / 在线客户端」 -->
+    <section class="uf-metrics dev-metrics">
+      <div class="uf-metric"><span>工作模式</span><strong data-mode-label>--</strong></div>
+      <div class="uf-metric"><span>本机 IP</span><strong data-dev-self-ip>--</strong></div>
+      <div class="uf-metric"><span>射频数量</span><strong data-k="wireless.radio_count">--</strong><em>个射频 · 2.4G / 5GHz</em></div>
+      <div class="uf-metric"><span>在线客户端</span><strong data-dev-online>--</strong><em>台</em></div>
+    </section>
+    <section class="uf-card dev-flow">
+      <div class="dev-flow-h">
+        <h3 class="uf-card-h">实时流量 <span class="uf-hint">每 5 秒真实采样 · 网桥/WAN 累计字节增量</span></h3>
+        <div class="dev-legend"><span class="dl">下载</span><span class="ul">上传</span></div>
+        <div class="flow-nums">
+          <span class="flow-num" data-dir="dl"><b data-traffic="dl">--</b><small>Mbps 下载</small></span>
+          <span class="flow-num" data-dir="ul"><b data-traffic="ul">--</b><small>Mbps 上传</small></span>
+        </div>
+      </div>
+      <svg class="dev-chart" viewBox="0 0 720 160" preserveAspectRatio="none" role="img" aria-label="实时下载与上传流量">
+        <g class="dev-grid">
+          <line x1="0" y1="40" x2="720" y2="40"/><line x1="0" y1="80" x2="720" y2="80"/>
+          <line x1="0" y1="120" x2="720" y2="120"/>
+        </g>
+        <polyline class="dev-line-dl" data-flow-line="dl" points=""/>
+        <polyline class="dev-line-ul" data-flow-line="ul" points=""/>
+      </svg>
+      <div class="dev-axis"><span data-flow-axis>--</span><span>最近 30 次采样</span><span>现在</span></div>
+      <p class="uf-note">下载 / 上传速率取网桥或 WAN 网口 /sys/class/net 的真实累计字节，按相邻两次 5 秒轮询的增量换算 Mbps（下载=rx_bytes、上传=tx_bytes，与 WAN 视角一致）；折线只画真实采样点，不足 2 点不画线、零速率平线，取不到显示 --，不编造历史。</p>
+    </section>
+    <!-- ===== 统一组件① 结束 ===== -->
+
+
+    <!-- R304：射频状态大卡，参考图 wlan0·2.4GHz 在左 / wlan1·5GHz 在右；9 行真值一项不少 -->
+    <section class="uf-card rf-wrap">
+      <h3 class="uf-card-h">射频状态 <span class="card-anno">按本机实际射频显示</span></h3>
+      <div class="rf-cols">
+        <div class="rf-card">
+          <h4 class="rf-card-h">2.4G 无线信息 <span class="rf-tag" data-band="2g">2.4GHz</span></h4>
+          <div class="uf-kv"><span>SSID</span><b data-k="w24.ssid">--</b></div>
+          <div class="uf-kv"><span>信道</span><b data-k="w24.channel">--</b></div>
+          <div class="uf-kv"><span>频点</span><b><i data-k="w24.freq_mhz">--</i> MHz</b></div>
+          <div class="uf-kv"><span>带宽</span><b><i data-k="w24.ht_mhz">--</i> MHz</b></div>
+          <div class="uf-kv"><span>发射功率</span><b><i data-k="w24.txpower">--</i> dBm</b></div>
+          <div class="uf-kv"><span>噪声</span><b><i data-k="w24.noise">--</i> dBm</b></div>
+          <div class="uf-kv"><span>SNR</span><b><i data-k="w24.snr_db">--</i> dB</b></div>
+          <div class="uf-kv"><span>关联客户端</span><b data-k="w24.assoc_count">--</b></div>
+          <div class="uf-kv"><span>射频接口</span><b data-k="w24._if">--</b></div>
+        </div>
+        <div class="rf-card">
+          <h4 class="rf-card-h">5G 无线信息 <span class="rf-tag" data-band="5g">5GHz</span></h4>
+          <div class="uf-kv"><span>SSID</span><b data-k="wireless.ssid">--</b></div>
+          <div class="uf-kv"><span>信道</span><b data-k="wireless.channel">--</b></div>
+          <div class="uf-kv"><span>频点</span><b><i data-k="wireless.freq_mhz">--</i> MHz</b></div>
+          <div class="uf-kv"><span>带宽</span><b><i data-k="wireless.ht_mhz">--</i> MHz</b></div>
+          <div class="uf-kv"><span>发射功率</span><b><i data-k="wireless.txpower">--</i> dBm</b></div>
+          <div class="uf-kv"><span>噪声</span><b><i data-k="wireless.noise">--</i> dBm</b></div>
+          <div class="uf-kv"><span>SNR</span><b><i data-k="wireless.snr_db">--</i> dB</b></div>
+          <div class="uf-kv"><span>关联客户端</span><b data-k="wireless.assoc_count">--</b></div>
+          <div class="uf-kv"><span>射频接口</span><b data-k="wireless._if">--</b></div>
+        </div>
+      </div>
     </section>
 
-    <section class="uf-bar-line" data-linkstate>
-      <i class="dot"></i><span data-linkstate-txt>--</span>
-      <span class="uf-sep">|</span><span>SSID <b data-k="wireless.ssid">--</b></span>
-      <span class="uf-sep">|</span><span>频段 <b data-k="wireless.freq_mhz">--</b> MHz</span>
-      <span class="uf-sep">|</span><span>噪声 <b data-k="wireless.noise">--</b> dBm</span>
-    </section>
-
-    <section class="uf-cols">
-      <div class="uf-card">
-        <h3 class="uf-card-h">射频状态</h3>
-        <div class="uf-kv"><span>工作模式</span><b data-mode-label>--</b></div>
-        <div class="uf-kv"><span>SSID</span><b data-k="wireless.ssid">--</b></div>
-        <div class="uf-kv"><span>信道 / 频点</span><b><i data-k="wireless.channel">--</i> / <i data-k="wireless.freq_mhz">--</i> MHz</b></div>
-        <div class="uf-kv"><span>发射功率</span><b data-k="wireless.txpower">--</b></div>
-        <div class="uf-kv"><span>噪声</span><b><i data-k="wireless.noise">--</i> dBm</b></div>
-        <div class="uf-kv"><span>射频接口</span><b data-k="wireless._if">--</b></div>
+    <!-- ===== R304 连接用户卡：滑动查看未显示行（参考布局），10 列真值一项不少 ===== -->
+    <section class="uf-card uf-clients" id="clientsCard">
+      <div class="cl-head">
+        <h3 class="uf-card-h">已连接用户</h3>
+        <span class="cl-badges">
+          <span class="cl-badge is-on">在线 <b data-cl-on>--</b></span>
+          <span class="cl-badge">离线 <b data-cl-off>--</b></span>
+        </span>
+        <span class="uf-hint cl-hint">实时刷新 · 上下滑动查看</span>
       </div>
-
-      <div class="uf-card">
-        <h3 class="uf-card-h">本机信息</h3>
-        <div class="uf-kv"><span>主机名</span><b data-k="self.hostname">--</b></div>
-        <div class="uf-kv"><span>设备型号</span><b data-k="self.model">--</b></div>
-        <div class="uf-kv"><span>IP / MAC</span><b><i data-k="self.ip">--</i> / <i data-k="self.mac">--</i></b></div>
-        <div class="uf-kv"><span>运行时长</span><b data-uptime="boot">--</b></div>
-        <div class="uf-kv"><span>固件</span><b data-k="system.firmware">--</b></div>
-        <div class="uf-kv"><span>坐标</span><b id="selfCoord">--</b></div>
+      <div class="uf-scroll uf-scroll-10 uf-scroll-users" data-cl-scroll>
+      <table class="uf-tb cl-tb"><thead><tr>
+        <th>主机名</th><th>MAC 地址</th><th>所属射频</th><th>速率</th><th>已连接时长</th><th>上传</th><th>下载</th><th>信号</th><th>累计流量</th><th>操作</th>
+      </tr></thead><tbody id="tblClients">
+        <tr><td colspan="10" class="td-na">--</td></tr>
+      </tbody></table>
       </div>
+      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
+      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
     </section>
 
     <section class="uf-card">
-      <h3 class="uf-card-h">已关联终端</h3>
+      <h3 class="uf-card-h">有线网口 <span class="card-anno">按本机实际物理端口显示</span></h3>
+      <div class="port-grid" id="portGrid"><div class="port-empty">--</div></div>
+      <p class="uf-note">网口卡按本机实际物理端口显示真实协商速率与连接状态，低于 1G 标红、已连接恒绿；无线速率见「实时流量」卡。</p>
+    </section>
+    <!-- R297 Ping 窗口：IP 输入 + 开始/停止 + 延时序列（观察桥接质量/干扰） -->
+    <section class="uf-card" id="pgWin">
+      <h3 class="uf-card-h">Ping 对话框 <span class="pg-anno">可修改为任意 IP，手动开始 / 停止</span></h3>
+      <div class="uf-row-btn">
+        <input class="uf-in" type="text" data-ping-ip placeholder="目标 IP（留空自动取对端）" autocomplete="off" spellcheck="false">
+        <button class="uf-btn" type="button" data-ping-start>开始</button>
+        <button class="uf-btn uf-btn-ghost" type="button" data-ping-stop disabled>停止</button>
+      </div>
+      <div class="uf-hint pg-foot" data-ping-stat>已发 0 · 丢包 0% · 平均 -- · 抖动 --</div>
+      <div class="uf-scroll uf-scroll-10 uf-scroll-users" data-ping-scroll>
       <table class="uf-tb"><thead><tr>
-        <th>MAC</th><th>IP</th><th>RSSI</th><th>速率</th><th>距离</th>
-      </tr></thead><tbody id="tblClients">
+        <th>序号</th><th>时间</th><th>IP</th><th>延迟</th><th>结果</th>
+      </tr></thead><tbody data-ping-out>
         <tr><td colspan="5" class="td-na">--</td></tr>
       </tbody></table>
-      <p class="uf-note">终端距离仅在装点坐标齐备时按坐标计算；无坐标显示 --，不用信号强度估算。</p>
+      </div>
+      <p class="uf-note">默认自动取对端 IP，也可随时改成任意 IP；每秒 1 包、链式排程不堆积，页面隐藏自动停表。时间取设备时钟、IP 为本次目标真值；用平均延时、抖动、丢包观察桥接链路质量与干扰，结果上下拉动查看。</p>
     </section>
 
-    <section class="uf-card">
-      <h3 class="uf-card-h">有线网口</h3>
-      <table class="uf-tb"><thead><tr>
-        <th>网口</th><th>速率</th><th>状态</th><th>MAC</th>
-      </tr></thead><tbody id="tblIfaces">
-        <tr><td colspan="4" class="td-na">--</td></tr>
-      </tbody></table>
-    </section>
   </main>
 </div>
+<p class="uf-foot-cp">ZTJM 无线网桥 · 版权所有</p>
 <script src="/luci-static/ztjm/js/ztjm.js"></script>
-<!-- ZTJM 模式切换：AP 页（无切换，只进后台，不出现 WDS） -->
-<div data-ztjm-panel="ap" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-  <a data-ztjm-goto="admin">进系统后台</a>
-</div>
 <script src="/luci-static/ztjm/js/ztjm-role.js"></script>
 </body>
 </html>
