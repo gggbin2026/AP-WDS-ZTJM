@@ -210,6 +210,49 @@ sh scripts/rebuild-from-package.sh --zip R314-清空重建全包-*.zip --apply -
 zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/local-check.sh`。
 完整说明见 `清空重建说明.md`。
 
+## 版本号与更新说明
+
+**每次发布版本号都自动递增，不用手改**：`VERSION` 只是「主.次」基线（当前 `1.0`），
+发布号 = `基线.${{ github.run_number }}`，由 `scripts/compute-version.sh` 在 CI 里算出。
+`github.run_number` 每次运行必然比上一次大，所以 `v1.0.501` < `v1.0.502`，
+看数字就能分清新旧；推 `v*` 标签只是触发器，不再决定版本号（避免重复推同一 tag 发同版本）。
+手动调试可用 workflow_dispatch 的 `pkgver` 覆盖，留空即自动。
+
+| 在哪看 | 内容 |
+|---|---|
+| **Release 下载页** | `RELEASE_NOTES.md` 由 `scripts/gen-release-notes.sh` 从 `修改日志.md` 最新一条 R 记录生成：**这次更新了啥**（人话要点）、本次真实产出的 6 个安装包及各自作用、装法 / 覆盖更新 / 编译期拉最新、逐包 sha256、真值口径与边界 |
+| `latest-release.json`（固定名清单） | `tag` / `version` / `run_number` / 三包精确文件名 / sha256 / size / `release_url` / `release_notes_url` |
+| `修改日志.md` / `界面更新记录.md` | 完整历轮记录与界面更新归档 |
+
+三包 `PKG_VERSION`、页面资产 `?v=` 缓存戳、`buildinfo.txt`、Release 标题与资产名全部跟随自动版本号
+（**只改 SDK 副本，不改仓库 `VERSION`**，仓库内 16 页版本戳仍与基线一致）。
+更新器 `ztjm-update` 通过 `/releases/latest` 的 `tag` 与本地标记比较，版本不同即覆盖安装。
+
+## 编译与发布
+
+**仓库提供编译的源码与流水线，SDK 由 CI 运行时下载**——这是 OpenWrt SDK 单包编译的标准分工，仓库不需要（也不应该）塞一份 SDK 进去。
+
+| 谁来 | 提供什么 |
+|---|---|
+| 本仓库 | `VERSION`（版本号）、`.github/workflows/release.yml`（双矩阵流水线）、三份 `package/<包>/Makefile`（含 `Package/install` 段）、三份 `files/` 源码树、`scripts/build-packages.sh`（本地自检 + 出包引导） |
+| GitHub Actions | `ubuntu-24.04` runner、宿主编译依赖、`downloads.openwrt.org` 上的官方 SDK（`rules.mk`、`include/package.mk`、`.config`、工具链）、`make`、发布令牌 |
+
+**链路**：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把三包源码拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、写 `CONFIG_PACKAGE_<包>=m` 并 `make defconfig` → `make package/ztjm/<包>/compile`（三级兜底）→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
+
+```sh
+# 本地没有 SDK 时：只做自检与口径核验（不出真包）
+sh scripts/build-packages.sh
+sh scripts/verify-build-chain.sh   # 编译链路接线逐项复核
+sh scripts/verify-release-notes.sh # 自动版本号与下载页说明复核
+
+# 本地已有对应 SDK 时（与 CI 同口径，三包逐个）
+make package/ztjm/luci-theme-ap-wds-ztjm/compile V=s
+make package/ztjm/ztjm-rpcd/compile V=s
+make package/ztjm/ztjm-role/compile V=s
+```
+
+三份 Makefile 只用 SDK 一定自带的 `$(TOPDIR)/rules.mk` 与 `$(INCLUDE_DIR)/package.mk`（R286 已弃用需 feeds 的 `luci.mk`），并显式定义空的 `Build/Configure` / `Build/Compile`；纯 shell/noarch 包不需要宿主机交叉编译器编译源码，SDK 只负责打包成 ipk/apk。
+
 ## 本地自检
 
 ```sh
@@ -227,6 +270,8 @@ sha256sum -c SHA256SUMS.txt     # 逐文件校验
 |---|---|
 | **本仓是干嘛的 / 能干什么 / 配置 / 效果图** | 本页 `README.md` |
 | **清空重建包怎么用 / 一键刷仓** | `清空重建说明.md` |
+| **怎么编译 / 编译链路接线复核** | 本页「编译与发布」+ `scripts/verify-build-chain.sh` |
+| **版本号怎么自动更新 / 下载页更新了啥** | 本页「版本号与更新说明」+ `scripts/gen-release-notes.sh` |
 | **哪些版本更新了什么（历轮记录）** | **`界面更新记录.md`** ← 更新日志已单独放这里 |
 | 唯一总日志（逐轮交付全记录，只追加） | `修改日志.md` |
 | 每次核验结论 | `核验报告.md` |
@@ -245,7 +290,7 @@ package/luci-theme-ap-wds-ztjm/  # 主题与三界面源码
 package/ztjm-rpcd/               # 只读取数 CGI
 package/ztjm-role/               # 切换引擎、配置、更新器、运行期适配、keep.d
 resources-5.4/ resources-6.18/  # 按内核隔离的资源与两固件仓配置快照
-scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理
+scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理 / 版本号 / 发布说明
 配置清单.md 界面更新记录.md 修改日志.md 核验报告.md 修改原则.md 交付标准说明.md 清空重建说明.md
 ```
 

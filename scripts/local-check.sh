@@ -1008,5 +1008,23 @@ grep -q '## 45.' 配置清单.md && grep -q '## R315' 修改日志.md && grep -q
   && grep -q 'R315' 修改原则.md && grep -q 'R315' 交付标准说明.md && grep -q 'R315' 界面更新记录.md \
   && echo "OK  文档固化 R315 编译链路口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 35. R316 自动版本号 / 下载页更新说明 =="
+sh scripts/verify-release-notes.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+RM=rd('README.md'); LC=rd('scripts/local-check.sh'); W=rd('.github/workflows/release.yml')
+for k in ['## 版本号与更新说明','compute-version.sh','gen-release-notes.sh','latest-release.json','run_number']:
+    if k not in RM: bad('README 自动版本号章节缺 '+k)
+if '== 35.' not in LC: bad('自检缺第 35 项')
+if 'gen-release-notes.sh' not in W or '--notes-file RELEASE_NOTES.md' not in W: bad('workflow 缺发布说明生成')
+print('OK  自动版本号与下载页说明的文档/自检/workflow 接线齐')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 46.' 配置清单.md && grep -q '## R316' 修改日志.md && grep -q '五之二十四' 核验报告.md \
+  && grep -q 'R316' 修改原则.md && grep -q 'R316' 交付标准说明.md && grep -q 'R316' 界面更新记录.md \
+  && echo "OK  文档固化 R316 自动版本与发布说明口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

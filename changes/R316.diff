@@ -1,0 +1,729 @@
+diff -ruN r315/.github/workflows/release.yml r316/.github/workflows/release.yml
+--- r315/.github/workflows/release.yml	2026-12-19 15:38:01.000000000 +0800
++++ r316/.github/workflows/release.yml	2026-12-19 16:06:52.000000000 +0800
+@@ -30,6 +30,10 @@
+         description: "6.18口径(25.12)版本号，留空用默认"
+         required: false
+         default: ""
++      pkgver:
++        description: "包版本号覆盖（调试用，留空=按运行序号自动递增）"
++        required: false
++        default: ""
+ 
+ permissions:
+   contents: write
+@@ -59,20 +63,17 @@
+       - uses: actions/checkout@v5
+ 
+       - id: ver
+-        name: 确定版本号
++        name: 自动确定版本号（R316）
+         run: |
+           set -e
+-          V=""
+-          if [ -f VERSION ]; then V="$(tr -d '\r\n ' < VERSION)"; fi
+-          if [ -n "${{ github.ref_name }}" ] && [ "${{ github.ref_name }}" != "main" ]; then
+-            V="${{ github.ref_name }}"
+-          fi
+-          if [ -n "${{ inputs.ver540 }}" ]; then V="${{ inputs.ver540 }}"; fi
+-          V="${V#v}"
+-          [ -n "$V" ] || V="1.0.0"
++          # R316：版本号按 github.run_number 自动递增，每次发布必然不同。
++          # VERSION 只是「主.次」基线；推 v* 标签仅是触发器，不再决定版本号；
++          # inputs.ver540/ver618 是 SDK 版本选择，绝不拿来当包版本号（旧写法 bug）。
++          V="$(sh scripts/compute-version.sh '${{ github.run_number }}' '${{ inputs.pkgver }}')"
+           echo "version=$V" >> "$GITHUB_OUTPUT"
+           echo "_VERSION=$V" >> "$GITHUB_ENV"
+-          echo "版本号：$V"
++          echo "自动版本号：$V（基线 $(cat VERSION) / 运行序号 ${{ github.run_number }} / 覆盖项 '${{ inputs.pkgver }}'）"
++          echo "本次发布的更新说明将由 scripts/gen-release-notes.sh 从 修改日志.md 生成到下载页"
+ 
+       - id: sdk
+         name: 探测可用 SDK
+@@ -275,6 +276,12 @@
+           done
+           echo "--- 包 Makefile 版本行 ---"
+           grep -H '^PKG_VERSION' "$D"/package/ztjm/*/Makefile || true
++          # R316：页面资产缓存戳跟随自动版本号（只改 SDK 副本，仓库 16 页与 VERSION 基线不动）
++          for p in $(find "$D/package/ztjm" -type f \( -name '*.htm' -o -name '*.ut' \)); do
++            sed -i -E "s/\?v=[0-9A-Za-z.\-]+/?v=${V}/g" "$p"
++          done
++          echo "--- 资产缓存戳（自动版本）---"
++          grep -rhoE '\?v=[0-9A-Za-z.\-]+' "$D/package/ztjm" | sort -u | head -5
+           echo "--- 可用编译目标 ---"
+           ( cd "$D" && make help 2>/dev/null | grep -i ztjm || echo "(make help 未列出，继续)" )
+ 
+@@ -424,19 +431,13 @@
+           # 汇总校验文件：只在确有逐包校验时生成，绝不生成 0 字节资产
+           if ls ./*.sha256 >/dev/null 2>&1; then cat ./*.sha256 > SHA256SUMS.txt; fi
+           if ls ./*.md5    >/dev/null 2>&1; then cat ./*.md5    > MD5SUMS.txt; fi
+-          {
+-            echo "# ZTJM 主题 v${V}"
+-            echo
+-            echo "## 安装"
+-            echo "- 24.10 口径（opkg）：\`opkg install *.ipk\`"
+-            echo "- 25.12 口径（apk）：\`apk add --allow-untrusted *.apk\`"
+-            echo
+-            echo "## 校验"
+-            echo '```'; cat SHA256SUMS.txt 2>/dev/null || echo "(无)"; echo '```'
+-            echo
+-            echo "> 主题包为 noarch，x86_64 SDK 编译产物可安装到 IPQ5000/IPQ5018。"
+-            echo "> apk 未签名，安装需 --allow-untrusted。"
+-          } > RELEASE_NOTES.md
++          # R316：下载页显示「这次更新了啥」——从 修改日志.md 抽最新 R 记录的人话要点，
++          # 列真实产出的 6 个安装包、装法/升级/固定清单/校验/边界，别人打开 Release 就能看懂。
++          cd "$GITHUB_WORKSPACE"
++          sh scripts/gen-release-notes.sh "$V" "$REPO" R266/dist
++          echo "--- 下载页更新说明（前 30 行）---"
++          head -30 R266/dist/RELEASE_NOTES.md
++          cd R266/dist
+ 
+                     # ---- R312：固定资产名清单，让其他固件仓编译期"直接拉最新" ----
+                     # /releases/latest/download/latest-release.json 永远指向最新 Release，
+@@ -464,9 +465,13 @@
+           for ext in assets:
+               miss=[p for p in pkgs if p not in assets[ext]]
+               if miss: print('::warning::latest-release.json: %s 缺包 %s'%(ext,','.join(miss)))
+-          obj={'schema':2,'repository':repo,'tag':'v'+v,'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ'),
++          obj={'schema':3,'repository':repo,'tag':'v'+v,'version':v,
++               'run_number':int(os.environ.get('ZTJM_RUN_NUMBER','0') or 0),
++               'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ'),
+                'packages':pkgs,'assets':assets,
+-               'notes':'固定名清单；下载入口 https://github.com/%s/releases/latest/download/<name>'%repo}
++               'notes':'固定名清单；下载入口 https://github.com/%s/releases/latest/download/<name>'%repo,
++               'release_url':'https://github.com/%s/releases/tag/v%s'%(repo,v),
++               'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v)}
+           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
+           print('已生成 latest-release.json: tag=%s ipk=%d apk=%d'%(obj['tag'],len(assets['ipk']),len(assets['apk'])))
+           JSONPY
+@@ -489,6 +494,7 @@
+           gh release list --repo "$REPO" --limit 10
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          ZTJM_RUN_NUMBER: ${{ github.run_number }}
+ 
+   # ---------------- 清理：运行记录只留 5 条 ----------------
+   cleanup_runs:
+diff -ruN r315/README.md r316/README.md
+--- r315/README.md	2026-12-19 15:38:43.000000000 +0800
++++ r316/README.md	2026-12-19 16:07:31.000000000 +0800
+@@ -210,6 +210,24 @@
+ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/local-check.sh`。
+ 完整说明见 `清空重建说明.md`。
+ 
++## 版本号与更新说明
++
++**每次发布版本号都自动递增，不用手改**：`VERSION` 只是「主.次」基线（当前 `1.0`），
++发布号 = `基线.${{ github.run_number }}`，由 `scripts/compute-version.sh` 在 CI 里算出。
++`github.run_number` 每次运行必然比上一次大，所以 `v1.0.501` < `v1.0.502`，
++看数字就能分清新旧；推 `v*` 标签只是触发器，不再决定版本号（避免重复推同一 tag 发同版本）。
++手动调试可用 workflow_dispatch 的 `pkgver` 覆盖，留空即自动。
++
++| 在哪看 | 内容 |
++|---|---|
++| **Release 下载页** | `RELEASE_NOTES.md` 由 `scripts/gen-release-notes.sh` 从 `修改日志.md` 最新一条 R 记录生成：**这次更新了啥**（人话要点）、本次真实产出的 6 个安装包及各自作用、装法 / 覆盖更新 / 编译期拉最新、逐包 sha256、真值口径与边界 |
++| `latest-release.json`（固定名清单） | `tag` / `version` / `run_number` / 三包精确文件名 / sha256 / size / `release_url` / `release_notes_url` |
++| `修改日志.md` / `界面更新记录.md` | 完整历轮记录与界面更新归档 |
++
++三包 `PKG_VERSION`、页面资产 `?v=` 缓存戳、`buildinfo.txt`、Release 标题与资产名全部跟随自动版本号
++（**只改 SDK 副本，不改仓库 `VERSION`**，仓库内 16 页版本戳仍与基线一致）。
++更新器 `ztjm-update` 通过 `/releases/latest` 的 `tag` 与本地标记比较，版本不同即覆盖安装。
++
+ ## 编译与发布
+ 
+ **仓库提供编译的源码与流水线，SDK 由 CI 运行时下载**——这是 OpenWrt SDK 单包编译的标准分工，仓库不需要（也不应该）塞一份 SDK 进去。
+@@ -225,6 +243,7 @@
+ # 本地没有 SDK 时：只做自检与口径核验（不出真包）
+ sh scripts/build-packages.sh
+ sh scripts/verify-build-chain.sh   # 编译链路接线逐项复核
++sh scripts/verify-release-notes.sh # 自动版本号与下载页说明复核
+ 
+ # 本地已有对应 SDK 时（与 CI 同口径，三包逐个）
+ make package/ztjm/luci-theme-ap-wds-ztjm/compile V=s
+@@ -252,6 +271,7 @@
+ | **本仓是干嘛的 / 能干什么 / 配置 / 效果图** | 本页 `README.md` |
+ | **清空重建包怎么用 / 一键刷仓** | `清空重建说明.md` |
+ | **怎么编译 / 编译链路接线复核** | 本页「编译与发布」+ `scripts/verify-build-chain.sh` |
++| **版本号怎么自动更新 / 下载页更新了啥** | 本页「版本号与更新说明」+ `scripts/gen-release-notes.sh` |
+ | **哪些版本更新了什么（历轮记录）** | **`界面更新记录.md`** ← 更新日志已单独放这里 |
+ | 唯一总日志（逐轮交付全记录，只追加） | `修改日志.md` |
+ | 每次核验结论 | `核验报告.md` |
+@@ -270,7 +290,7 @@
+ package/ztjm-rpcd/               # 只读取数 CGI
+ package/ztjm-role/               # 切换引擎、配置、更新器、运行期适配、keep.d
+ resources-5.4/ resources-6.18/  # 按内核隔离的资源与两固件仓配置快照
+-scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理
++scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理 / 版本号 / 发布说明
+ 配置清单.md 界面更新记录.md 修改日志.md 核验报告.md 修改原则.md 交付标准说明.md 清空重建说明.md
+ ```
+ 
+diff -ruN r315/SHA256SUMS.txt r316/SHA256SUMS.txt
+--- r315/SHA256SUMS.txt	2026-12-19 15:41:35.000000000 +0800
++++ r316/SHA256SUMS.txt	2026-12-19 16:14:43.000000000 +0800
+@@ -1,7 +1,7 @@
+ # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
+-a390058f7ba4cc9ade7f2f98d4ed65c6bb2b0adcfdcb3878fb77b583616b6c40  .github/workflows/release.yml
++569a5a22e27d82586d4c1e88fe7978a902bf87bbf8613f5b2c3563c468378d62  .github/workflows/release.yml
+ 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-07f38fff581000b4587eb9f0e0152c2ec079e84b8370a6533c4e008119273955  README.md
++609ee5c9339732dabf7fcb45045f63d83fc29ea10130c46133d53c3f83df8689  README.md
+ 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+ 42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+ ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -100,22 +100,25 @@
+ 0d70fcda415714817b5560318eb3d0e62f3bd70b0398e6e140241b33383fee04  resources-6.18/resources/luci-static/ztjm/wds.ut
+ 29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+ dfaa2518554d62558cefe511e76d8fada41f3a5609aafad2fca8cd78466d4f6f  scripts/cleanup-logs.sh
++155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+ 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+-f15c25158eaf226573b335a7c18cb65fe85c726233c6df97e66ffc8d5fd93b44  scripts/local-check.sh
++7f9fcdcabb5e70812ac8086a2a491caeeed5abf7fff21a9eef3eb5f0af293be6  scripts/gen-release-notes.sh
++03c49c4da0625ef39fbdc69c6bb0e0090d340263125273ab9d8845a711fe6fd9  scripts/local-check.sh
+ 20bfad3acca0b3f1f4a1d795a6baf499ba6a77bf90dc90dded8c5948a2e2e3a8  scripts/rebuild-from-package.sh
+ 64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+ ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+ 31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+ 54619097f861ca1b2118a0de7485d1e93b02f4cd03c870c5f94948a26d27b92c  scripts/verify-rebuild.sh
++9de610882193345feeeff9c7d9addf0242145f2009f26742eff4f91dc5c37ce5  scripts/verify-release-notes.sh
+ 52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+ af42cf37cee4af542ba0b4320219177de08c540eeba12997ab74e1af486d08ff  scripts/ztjm-latest-fetch.sh
+ a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-1d0f0dfb7ffff390df44dc39608798776be2190f0b739ab8fb73e7b42ce35833  交付标准说明.md
+-e948d48e32d7da613288b81c44903b11b6e58092e4f083aa0947542158c412fe  修改原则.md
+-ee343b434de86de7c19cdce4d8393b4010e2d660f82b276418af49cb15b738a1  修改日志.md
+-334d78c4a9e6640b8e1e2c24da806c2fdb2c21094a475b311ef2d6e2b8a1df4b  核验报告.md
+-7e957c2db5e51a16595b6c6bcec10086a36411788a57e5498c32e57f73169052  清空重建说明.md
+-5119278c27e6a25ca2f02261213fb7f72855943bfb133913adf4ab43a7f64356  界面更新记录.md
+-2c3cd6349a37061d3670d2bb36b9409d3cc757cd53ea507d6f886e46793d4345  配置清单.md
+-1572ccdddbc6b13268c8d8ad0627b8fe2fb2e9d14a092b2ca1c2c277d827565f  全包内容清单.txt
++ae2627691b9008b47ad65be6e932fd910466069e558f082500373e1d98e80ab7  交付标准说明.md
++9a5f968c08a09854952ee33186a5db9ad559896ce80fc09386f20964b6d72c25  修改原则.md
++607466ae99edfcd12cd3e0b6d17d5fb2055f918505b969601adb9382c6143c37  修改日志.md
++65208ed4c1a63a446ccc2b7471d37a511ec00e9d59516e2d9c69892b09115c9d  核验报告.md
++055eb095633500e5da7e5a1eb1175f054e33efffc195852de2f7869ed79d45b5  清空重建说明.md
++2459ea0d66636e7f604d290b84159f8c3bdfa88b5f952520bdce4abee14d3401  界面更新记录.md
++1e07b0c00b20c3a0eb45918ecf03de231b6b9adc42ce10761f2c489b920e8046  配置清单.md
++385bfa861f12933d3ec4bf287ac9f69225c89b914530936923dcb921b3a8d7f9  全包内容清单.txt
+diff -ruN r315/scripts/compute-version.sh r316/scripts/compute-version.sh
+--- r315/scripts/compute-version.sh	1970-01-01 08:00:00.000000000 +0800
++++ r316/scripts/compute-version.sh	2026-12-19 16:06:37.000000000 +0800
+@@ -0,0 +1,40 @@
++#!/bin/sh
++# ============================================================
++# R316 · 自动版本号计算（CI 与本仓护栏同源，唯一口径）
++# ------------------------------------------------------------
++# 用法：
++#   sh scripts/compute-version.sh <run_number> [显式覆盖版本]
++#   sh scripts/compute-version.sh 42            → 1.0.42
++#   sh scripts/compute-version.sh 42 2.1.0      → 2.1.0
++#
++# 规则：
++#  ① 读 VERSION 取「主.次」基线（VERSION=1.0.1 → 1.0），PATCH 位用
++#     GitHub Actions 的 github.run_number：每次运行必然比上一次大，
++#     所以每次产出的 tag / 包名 / Release 标题都不会重复，拉取者一眼能分清新旧。
++#  ② 推 v* 标签只是「触发」，不再决定版本号（旧写法会把 tag 名当版本，
++#     重复推同一个 tag 就永远发同一个版本）。
++#  ③ 显式覆盖只给手动调试用（workflow_dispatch 的 pkgver），留空即自动。
++#  ④ 输出必须是纯数字点分三段，供 apk/ipk 版本号与 sed 使用；非法即报错退出。
++#  ⑤ 不写文件、不联网、不改 VERSION（仓库 VERSION 是主次基线，不是发布号）。
++# ============================================================
++set -eu
++ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
++N="${1:-}"
++OVR="${2:-}"
++[ -n "$N" ] || { echo "缺少 run_number" >&2; exit 1; }
++case "$N" in (*[!0-9]*|'') echo "run_number 非法: $N" >&2; exit 1 ;; esac
++
++BASE="$(tr -d '\r\n ' < "$ROOT/VERSION" 2>/dev/null || echo 1.0.0)"
++[ -n "$BASE" ] || BASE="1.0.0"
++MAJMIN="${BASE%.*}"
++
++if [ -n "$OVR" ]; then
++  V="${OVR#v}"
++else
++  V="${MAJMIN}.${N}"
++fi
++
++# 三段纯数字：apk 版本号不接受字母/日期戳/带前缀 v
++printf '%s' "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || {
++  echo "版本号非法（需 主.次.修订 三段数字）: $V" >&2; exit 1; }
++printf '%s\n' "$V"
+diff -ruN r315/scripts/gen-release-notes.sh r316/scripts/gen-release-notes.sh
+--- r315/scripts/gen-release-notes.sh	1970-01-01 08:00:00.000000000 +0800
++++ r316/scripts/gen-release-notes.sh	2026-12-19 16:14:17.000000000 +0800
+@@ -0,0 +1,165 @@
++#!/bin/sh
++# ============================================================
++# R316 · 生成 Release 下载页的「这次更新了啥」
++# ------------------------------------------------------------
++# 用法：
++#   sh scripts/gen-release-notes.sh <版本> <repo> <dist目录>
++#   sh scripts/gen-release-notes.sh 1.0.42 gggbin2026/AP-WDS-ZTJM R266/dist
++# 输出：<dist>/RELEASE_NOTES.md（由 gh release create --notes-file 使用，并作为资产上传）
++#
++# 口径：
++#  ① 「本次更新」从 修改日志.md 最新一条 R 记录里抽「人能看懂」的要点，
++#     过滤掉实测/护栏/不变量/边界等技术行，最多 8 条，不编造、不翻译掉原意；
++#     同时给出 界面更新记录.md 最新段的标题，方便按轮次查完整历史。
++#  ② 「包含的安装包」按 dist 里真实存在的 ipk/apk 列文件名，不猜、不写死；
++#     三包各一句中文作用说明。
++#  ③ 装法、升级、固定清单、校验、边界全部写人话，别人打开下载页就能懂。
++#  ④ 只读仓库文档与 dist，不联网、不改任何配置。
++# ============================================================
++set -eu
++ZTJM_ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
++export ZTJM_ROOT
++python3 - "$@" <<'PY'
++import sys,os,re,glob,datetime,pathlib
++if len(sys.argv)!=4:
++    print('用法: gen-release-notes.sh <版本> <repo> <dist目录>',file=sys.stderr); sys.exit(1)
++V,REPO,DIST=sys.argv[1],sys.argv[2],sys.argv[3]
++ROOT=os.environ.get('ZTJM_ROOT') or os.getcwd()
++def rd(p):
++    try: return pathlib.Path(p).read_text(encoding='utf-8',errors='replace')
++    except Exception: return ''
++
++# ---- 1. 从累计修改日志抽「最新一条 R 记录」的人话要点 ----
++LOG=rd(os.path.join(ROOT,'修改日志.md'))
++m=re.search(r'^## (R\d+)\s*·\s*([^\n]*)$',LOG,re.M)
++if m:
++    start=m.start(); nxt=re.search(r'^## R\d+\s*·',LOG[m.end():],re.M)
++    body=LOG[start:(m.end()+nxt.start())] if nxt else LOG[start:]
++    RID,TITLE=m.group(1),m.group(2).strip()
++else:
++    body,RID,TITLE='','(无)','(未找到修改日志)'
++
++def clean(s):
++    s=re.sub(r'\*\*','',s)
++    s=re.sub(r'`([^`]*)`',r'\1',s)
++    # 人话化：下载页不出现 GitHub Actions 表达式占位
++    s=re.sub(r'\$\{\{\s*github\.run_number\s*\}\}','运行序号',s)
++    s=re.sub(r'\$\{\{\s*inputs\.([A-Za-z0-9_]+)\s*\}\}',r'\1 输入项',s)
++    s=re.sub(r'\$\{\{[^}]*\}\}','流水线变量',s)
++    s=re.sub(r'\s+',' ',s).strip()
++    return s.rstrip('。;；')
++
++SKIP=('实测','护栏','不变量','边界','校验','断言','桩','逐字节','sha256sum','自检','check3')
++pts=[]
++for line in body.splitlines():
++    t=line.strip()
++    if not t.startswith('- '): continue
++    c=clean(t[2:])
++    if any(k in c[:24] for k in SKIP): continue
++    if len(c)<10: continue
++    # 过滤"核验发现的两个真问题："这类只有标题的占位行，下载页要点必须自带信息
++    if c.endswith(('：',':')) and len(c)<40: continue
++    # 需求/落地/修复/新增/整仓/一键/优化 这类才进下载页
++    pts.append(c[:190]+('…' if len(c)>190 else ''))
++    if len(pts)>=8: break
++if not pts: pts=['本轮为文档与流水线维护，界面与安装包内容不变（详见仓库修改日志）。']
++
++# 界面更新记录最新段标题
++AR=rd(os.path.join(ROOT,'界面更新记录.md'))
++# 归档是按轮次「只追加」的，最新段在文件末尾 → 取最后一个匹配；
++# 字符类必须是 [^\n]（单反斜杠），写成 [^\\n] 会在字母 n 处截断标题。
++am=re.findall(r'^##\s+(R\d+[^\n]*)$',AR,re.M)
++ARCH=(am[-1].strip() if am else '见仓库 界面更新记录.md')
++
++# ---- 2. dist 里真实存在的安装包 ----
++ipk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.ipk')))
++apk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.apk')))
++PKG_DESC={
++ 'luci-theme-ap-wds-ztjm':'主题与三套界面（后台 / AP / WDS），纯 CSS+原生 JS，含 8 张效果图对应的真实页面',
++ 'ztjm-rpcd':'只读取数后端：速率 / 信号 / 客户端 / 实时流量等真值，输出 JSON，取不到显示 --',
++ 'ztjm-role':'切换引擎：IP 固化、AP/WDS 主客切换、回滚、覆盖更新、跨版本适配与插件策略',
++}
++def row(names,fmt):
++    if not names: return '- （本次未产出该格式包）\n'
++    out=''
++    for n in names:
++        p=next((k for k in PKG_DESC if n.startswith(k+'-') or n.startswith(k+'_')),None)
++        out+='- `%s`%s\n'%(n,('：'+PKG_DESC[p]) if p else '')
++    return out
++SUMS=rd(os.path.join(DIST,'SHA256SUMS.txt')).strip()
++NOW=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
++LATEST='https://github.com/%s/releases/latest/download/latest-release.json'%REPO
++PAGE='https://github.com/%s/releases/tag/v%s'%(REPO,V)
++
++out=[]
++out.append('# ZTJM 主题 v%s'%V)
++out.append('')
++out.append('> 生成时间：%s ｜ 版本由流水线按运行序号自动递增（主.次.修订），**每次发布版本号都不同**，比数字大小即可判断新旧。'%NOW)
++out.append('> 本页说明「这次生成的安装包更新了啥」；完整历轮记录见仓库 `修改日志.md` 与 `界面更新记录.md`。')
++out.append('')
++out.append('## 这次更新了什么')
++out.append('')
++out.append('**%s · %s**（对应归档章节：%s）'%(RID,clean(TITLE),clean(ARCH)))
++out.append('')
++for p in pts: out.append('- '+p)
++out.append('')
++out.append('> 以上是本轮改动要点；界面、按钮、真值口径与编译链路的完整说明见 `README.md` / `配置清单.md`。')
++out.append('')
++out.append('## 本次包含的安装包')
++out.append('')
++out.append('三个包都是 `noarch`（arch=all），**同一份源码按 SDK 出两种格式**：')
++out.append('')
++out.append('### `.ipk`（24.10 / 5.4 内核口径，opkg）')
++out.append('')
++out.append(row(ipk,'ipk').rstrip())
++out.append('')
++out.append('### `.apk`（25.12 / 6.18 内核口径，apk）')
++out.append('')
++out.append(row(apk,'apk').rstrip())
++out.append('')
++out.append('共 %d 个安装包，每个都附 `.sha256` / `.md5` 逐包校验文件。'%(len(ipk)+len(apk)))
++out.append('')
++out.append('## 怎么装 / 怎么升级')
++out.append('')
++out.append('```sh')
++out.append('# 5.4 / 24.10（opkg）')
++out.append('opkg install luci-theme-ap-wds-ztjm_*.ipk ztjm-rpcd_*.ipk ztjm-role_*.ipk')
++out.append('# 6.18 / 25.12（apk 未签名，需 --allow-untrusted）')
++out.append('apk add --allow-untrusted luci-theme-ap-wds-ztjm-*.apk ztjm-rpcd-*.apk ztjm-role-*.apk')
++out.append('')
++out.append('# 已装过旧版：设备上一键覆盖更新（不改 uci 配置 / 网络 / IP / 密码）')
++out.append('ztjm-update check && ztjm-update apply')
++out.append('```')
++out.append('')
++out.append('开机还会自动检查一次最新 Release；想关掉：`touch /etc/ztjm/no-auto-update`。')
++out.append('')
++out.append('**编译固件时拉最新**（不用拼 tag、不用猜带哈希的资产名）：')
++out.append('')
++out.append('```sh')
++out.append('curl -fsSL https://raw.githubusercontent.com/%s/main/scripts/ztjm-latest-fetch.sh -o /tmp/z.sh'%REPO)
++out.append('ZTJM_FMT=ipk sh /tmp/z.sh     # 6.18 用 apk；只列 URL 用 ZTJM_LIST=1')
++out.append('```')
++out.append('')
++out.append('固定名清单（含 tag、三包精确文件名 / sha256 / size / 直接下载地址）：`%s`'%LATEST)
++out.append('')
++out.append('## 校验')
++out.append('')
++out.append('```')
++out.append(SUMS if SUMS else '(本次无逐包校验文件)')
++out.append('```')
++out.append('')
++out.append('## 说明与边界')
++out.append('')
++out.append('- 界面所有数值都取设备实测值（速率、信号、实时流量、客户端、Ping 等），取不到显示 `--`，不写死、不编造；两端距离只按配置坐标算，不由信号反推。')
++out.append('- 主题包 noarch、不带内核模块；x86_64 SDK 产物可装到 IPQ5000/IPQ5018，无线/有线吞吐与长期稳定性由两个固件仓的驱动 / NSS / QSDK / 内核决定。')
++out.append('- 覆盖更新不动 `/etc/config/ztjm` 等用户配置；装完建议 Ctrl+F5 强刷浏览器。')
++out.append('- 仅做 UBNT 界面风格参考，不使用其商标/图标/配色；仅供研究与个人学习、自己编译固件使用，不得用于商业活动。')
++out.append('')
++out.append('发布页：%s'%PAGE)
++
++text='\n'.join(out)+'\n'
++os.makedirs(DIST,exist_ok=True)
++p=os.path.join(DIST,'RELEASE_NOTES.md')
++open(p,'w',encoding='utf-8').write(text)
++print('已生成 %s：v%s / 更新要点 %d 条 / ipk %d + apk %d'%(p,V,len(pts),len(ipk),len(apk)))
++PY
+diff -ruN r315/scripts/local-check.sh r316/scripts/local-check.sh
+--- r315/scripts/local-check.sh	2026-12-19 15:38:50.000000000 +0800
++++ r316/scripts/local-check.sh	2026-12-19 16:07:38.000000000 +0800
+@@ -1008,5 +1008,23 @@
+   && grep -q 'R315' 修改原则.md && grep -q 'R315' 交付标准说明.md && grep -q 'R315' 界面更新记录.md \
+   && echo "OK  文档固化 R315 编译链路口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
++echo "== 35. R316 自动版本号 / 下载页更新说明 =="
++sh scripts/verify-release-notes.sh || fail=1
++python3 - <<'PYINNER'
++import sys,re
++def bad(m): print('FAIL '+m); sys.exit(1)
++def rd(p): return open(p,encoding='utf-8').read()
++RM=rd('README.md'); LC=rd('scripts/local-check.sh'); W=rd('.github/workflows/release.yml')
++for k in ['## 版本号与更新说明','compute-version.sh','gen-release-notes.sh','latest-release.json','run_number']:
++    if k not in RM: bad('README 自动版本号章节缺 '+k)
++if '== 35.' not in LC: bad('自检缺第 35 项')
++if 'gen-release-notes.sh' not in W or '--notes-file RELEASE_NOTES.md' not in W: bad('workflow 缺发布说明生成')
++print('OK  自动版本号与下载页说明的文档/自检/workflow 接线齐')
++PYINNER
++[ $? -eq 0 ] || fail=1
++grep -q '## 46.' 配置清单.md && grep -q '## R316' 修改日志.md && grep -q '五之二十四' 核验报告.md \
++  && grep -q 'R316' 修改原则.md && grep -q 'R316' 交付标准说明.md && grep -q 'R316' 界面更新记录.md \
++  && echo "OK  文档固化 R316 自动版本与发布说明口径" || { echo "FAIL 文档未同步"; fail=1; }
++echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN r315/scripts/verify-release-notes.sh r316/scripts/verify-release-notes.sh
+--- r315/scripts/verify-release-notes.sh	1970-01-01 08:00:00.000000000 +0800
++++ r316/scripts/verify-release-notes.sh	2026-12-19 16:14:17.000000000 +0800
+@@ -0,0 +1,85 @@
++#!/bin/sh
++# ============================================================
++# R316 · 自动版本号 + 下载页「更新了啥」逐项复核（只读断言 + 临时目录桩）
++# 把"版本号每次都不同、拉取者能分清新旧、Release 页能看懂更新内容"变成可复验断言
++# ============================================================
++set -eu
++cd "$(dirname "$0")/.."
++python3 - <<'PY'
++import os,re,sys,glob,tempfile,subprocess,shutil,pathlib
++FAIL=[]
++def chk(c,m):
++    if c: print('OK  '+m)
++    else: FAIL.append(m); print('FAIL '+m)
++def rd(p): return pathlib.Path(p).read_text(encoding='utf-8',errors='replace')
++def run(*a,**kw): return subprocess.run(list(a),capture_output=True,text=True,**kw)
++W=rd('.github/workflows/release.yml'); CV=rd('scripts/compute-version.sh'); GN=rd('scripts/gen-release-notes.sh')
++LC=rd('scripts/local-check.sh'); RM=rd('README.md'); LF=rd('scripts/ztjm-latest-fetch.sh')
++
++# ---- 1. 自动版本号（同源脚本，单调可比较） ----
++chk('compute-version.sh' in W and 'github.run_number' in W and "inputs.pkgver" in W,
++    'workflow 的 ver 步骤调用同源 compute-version.sh 且带 run_number / pkgver')
++chk('V="${{ github.ref_name }}"' not in W and 'V="${{ inputs.ver540 }}"' not in W,
++    '旧写法已清：tag 名 / SDK 版本号不再当包版本号')
++chk('MAJMIN' in CV and 'run_number' in CV and '^[0-9]+\\.[0-9]+\\.[0-9]+$' in CV,
++    'compute-version.sh 取 VERSION 主次基线 + 三段数字校验')
++a=run('sh','scripts/compute-version.sh','501').stdout.strip()
++b=run('sh','scripts/compute-version.sh','502').stdout.strip()
++chk(a=='1.0.501' and b=='1.0.502', '桩：运行序号递增 → 版本号 %s → %s（每次发布都不同）'%(a,b))
++pa=a.split('.'); pb=b.split('.')
++chk([int(x) for x in pb]>[int(x) for x in pa], '桩：版本号可按数字段比较新旧（拉取者好区分）')
++c=run('sh','scripts/compute-version.sh','502','v2.1.0').stdout.strip()
++d=run('sh','scripts/compute-version.sh','502','nope')
++chk(c=='2.1.0' and d.returncode!=0, '桩：显式覆盖可用、非法版本被拒')
++chk('ZTJM_RUN_NUMBER' in W and "'version':v" in W and "'run_number'" in W,
++    'latest-release.json 带 version / run_number，拉取方可比大小')
++
++# ---- 2. 下载页更新说明 ----
++chk('gen-release-notes.sh' in W and '--notes-file RELEASE_NOTES.md' in W and 'head -30' in W,
++    'workflow 用生成脚本产出 RELEASE_NOTES.md 并作为 Release 说明 + 日志可见')
++for k in ['修改日志.md','界面更新记录.md','## 这次更新了什么','## 本次包含的安装包','怎么装 / 怎么升级','latest-release.json','不写死、不编造']:
++    chk(k in GN, '生成脚本含人话章节/真值来源：'+k)
++chk('== 35.' in LC and 'verify-release-notes.sh' in LC, '自检第 35 项调用复核脚本')
++chk('## 版本号与更新说明' in RM, 'README 门面写清自动版本号与下载页说明')
++chk('schema' in LF or 'latest-release.json' in LF, '拉包脚本仍读固定清单（自动版本号不影响接线）')
++
++# ---- 3. 临时目录桩：真实跑一遍生成脚本 ----
++with tempfile.TemporaryDirectory() as t:
++    D=os.path.join(t,'dist'); os.makedirs(D)
++    names=[]
++    for ext,form in [('ipk','_'),('apk','-')]:
++        for p in ['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']:
++            n='%s%s1.0.502-1.%s'%(p,form,ext); names.append(n)
++            open(os.path.join(D,n),'wb').write(b'PKGSTUB')
++    open(os.path.join(D,'SHA256SUMS.txt'),'w').write(
++        ''.join('%064d  %s\n'%(i+1,n) for i,n in enumerate(names)))
++    r=run('sh','scripts/gen-release-notes.sh','1.0.502','gggbin2026/AP-WDS-ZTJM',D)
++    chk(r.returncode==0, '桩：生成脚本执行成功（'+r.stdout.strip()+'）')
++    N=rd(os.path.join(D,'RELEASE_NOTES.md'))
++    chk('# ZTJM 主题 v1.0.502' in N and '自动递增' in N, '桩：下载页含版本号与"每次发布都不同"说明')
++    chk('## 这次更新了什么' in N and 'R316' in N and '版本号' in N,
++        '桩：本次更新要点来自 修改日志.md 最新 R 记录（R316 自动版本号需求）')
++    arch=re.search(r'对应归档章节：([^\n]*)',N)
++    chk(arch is not None and arch.group(1).startswith('R316') and ' - ' not in arch.group(1),
++        '桩：对应归档章节取 界面更新记录.md 最新 R316 段且标题不被要点截断')
++    chk(all(n in N for n in names), '桩：6 个真实安装包文件名全部列出（ipk 3 + apk 3）')
++    chk('opkg install' in N and 'apk add --allow-untrusted' in N and 'ztjm-update' in N,
++        '桩：装法 / 覆盖更新命令齐全')
++    chk('/releases/latest/download/latest-release.json' in N and 'ztjm-latest-fetch.sh' in N,
++        '桩：固定清单与编译期拉最新入口写清')
++    chk('%064d  %s'%(1,names[0]) in N and '## 校验' in N, '桩：校验章节含真实 sha256 行')
++    chk('不写死、不编造' in N and 'noarch' in N and '## 说明与边界' in N, '桩：真值口径与边界保留')
++    chk(not re.search(r'undefined|None|NaN|\{\{',N), '桩：无未替换占位/空值')
++    pts=re.findall(r'^- .+$',N[N.index('## 这次更新了什么'):N.index('## 本次包含的安装包')],re.M)
++    chk(1<=len(pts)<=10 and not any(x.endswith('：') and len(x)<45 for x in pts),
++        '桩：更新要点 %d 条（≤8 条人话，无空标题占位）'%len(pts))
++    # 版本变了，说明里的版本与资产戳跟着变
++    r2=run('sh','scripts/gen-release-notes.sh','1.0.503','gggbin2026/AP-WDS-ZTJM',D)
++    N2=rd(os.path.join(D,'RELEASE_NOTES.md'))
++    chk('v1.0.503' in N2 and 'v1.0.502' not in N2, '桩：新版本重新生成，不会残留旧版本号')
++
++print()
++if FAIL:
++    print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
++print('R316 复核通过：版本号自动递增可比较 / 下载页更新说明人话化 / 6 包与校验真值 全部可复验')
++PY
+diff -ruN "r315/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md" "r316/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"
+--- "r315/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 15:39:26.000000000 +0800
++++ "r316/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 16:08:25.000000000 +0800
+@@ -145,3 +145,7 @@
+ ## R315 补充（编译链路澄清）
+ - 涉及"是不是少了编译文件"类质疑，须给出逐项核验清单（仓库侧文件 + Makefile 结构 + install 源 + workflow 节点）与分工结论，并把接线做成复核脚本（自检递增调用）+ 首页/清空重建说明的明确章节。
+ - 澄清轮次不得改动任何编译文件（VERSION/workflow/Makefile/files 树逐字节不变），只加说明与护栏；六份文档与归档同步；两个标准包重出并做解包复检。
++
++## R316 补充（自动版本号 / 下载页说明）
++- 涉及"版本号自动更新、下载页显示更新了啥"须交付：同源版本号脚本 + 发布说明生成脚本 + 复核脚本（自检递增调用）+ workflow 接线（ver 步骤 / 资产戳 / --notes-file / 清单字段）+ README/清空重建说明章节 + 六份文档与归档同步。
++- 版本号必须每次不同且可按数字段比较；Release 说明必须来自真实修改日志、列真实资产、不编造；两个标准包与前端/后端/16 页真值内容/Makefile/files 树不动；`VERSION` 不因发布轮次变动。
+diff -ruN "r315/\344\277\256\346\224\271\345\216\237\345\210\231.md" "r316/\344\277\256\346\224\271\345\216\237\345\210\231.md"
+--- "r315/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 15:39:26.000000000 +0800
++++ "r316/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 16:08:25.000000000 +0800
+@@ -192,3 +192,9 @@
+ - 仓库必须提供完整编译源码侧：`VERSION`、workflow（触发/双矩阵/SDK 下载/准备包源码/defconfig/compile/发布）、三份 Makefile、三份 `files/` 树、本地出包引导；SDK 侧（`rules.mk`/`include/package.mk`/`.config`/工具链）由 CI 运行时从官方源下载，不许塞进仓库。
+ - Makefile 只用 SDK 一定自带的双 include（不依赖 feeds/luci.mk），纯脚本 noarch 包显式定义空 Build 段；版本号由 workflow 从 `VERSION` sed 统一。
+ - 编译接线必须有复核脚本：断言 Makefile 结构、install 引用源存在、workflow 全部编译节点、双矩阵、模拟"准备包源码"；首页与清空重建说明必须写清"仓库提供什么 / CI 提供什么 / 怎么触发 / 本地无 SDK 只能自检"。
++
++## R316 追加（自动版本号 / 下载页可读）
++- 版本号必须自动递增且可比较：唯一口径 `scripts/compute-version.sh`（VERSION 主次基线 + run_number 作 PATCH，严格三段数字）；推 tag 只作触发，不许用 tag 名或 SDK 版本号当包版本；手动覆盖只作调试。
++- 自动版本号要贯穿 PKG_VERSION / 页面资产 `?v=` 戳 / buildinfo / 清单 tag / Release 标题与资产名；仓库 VERSION 与 16 页基线不动，SDK 副本可改。
++- 每次发布的下载页必须能看懂「这次更新了啥」：由 `scripts/gen-release-notes.sh` 从修改日志最新 R 段抽 ≤8 条人话要点（过滤技术行），列真实产出的安装包与各自作用、装法/升级/固定清单/校验/边界；用 `--notes-file` 发布并作为资产上传，日志打印前 30 行。
++- 护栏要断言：旧写法已清、版本号递增可比较、覆盖可用非法被拒、清单含 version/run_number、临时桩实跑生成脚本且换版本不残留旧号。
+diff -ruN "r315/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r316/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r315/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 15:41:14.000000000 +0800
++++ "r316/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 16:14:24.000000000 +0800
+@@ -3,6 +3,29 @@
+ > 规则：每次改动在最上面加一条 R 记录（日期 / 改了什么 / 为什么 / 影响文件 / 没做的部分）；
+ > 作废只标「已作废」保留原文；同步更新 `配置清单.md`。复核方法：R 号对照 git log 的 commit hash。
+ 
++## R316 · 2026-12-19 · 版本号自动更新 + 下载页显示「这次更新了啥」
++- **本轮需求**：版本号不自动更新、大家拉取不好区分哪个是新包；要在下载页显示这次生成的安装包更新了啥，让人能看懂。
++- **核验发现的两个真问题**：
++  1. `VERSION` 写死 `1.0.1`；`ver` 步骤读 VERSION，推 `v*` 标签时又用 `github.ref_name`（tag 名）覆盖，手动跑还可被 `inputs.ver540`（**SDK 版本号，不是包版本号**）覆盖成 `24.10.8`。所以反复推同一 tag 或手动跑永远发同一个 `v1.0.1`，`release` 步骤还会 `gh release delete v${V} --cleanup-tag` 删旧重发 → 别人分不出新旧。
++  2. Release 页 `RELEASE_NOTES.md` 只有"安装 + 校验"两段 echo，**没有任何"更新了啥"**，也看不出每个包是干什么的。
++- **自动版本号（唯一口径 `scripts/compute-version.sh`）**：
++  - 读 `VERSION` 取「主.次」基线（`1.0.1` → `1.0`），PATCH 位用 `github.run_number` → `1.0.<运行序号>`，每次运行必然比上次大，可按三段数字比较；输出严格三段数字（apk 不接受日期戳/字母/带 v 前缀）。
++  - `ver` 步骤改调 `sh scripts/compute-version.sh '${{ github.run_number }}' '${{ inputs.pkgver }}'`；**推 `v*` 标签只是触发器不再决定版本号**；删掉 `ref_name` 与 `ver540` 当包版本号的旧写法；`workflow_dispatch` 新增 `pkgver` 调试覆盖（留空=自动）。
++  - 三包 `PKG_VERSION`（已有 sed）、**页面资产 `?v=` 缓存戳**（准备包源码步骤新增，只改 SDK 副本）、`buildinfo.txt`、`latest-release.json` 的 `tag`、Release 标题与资产名全部跟随自动版本号；**仓库 `VERSION` 与 16 页 `?v=1.0.1` 基线不动**，R311 护栏不受影响。
++  - `latest-release.json` 升 `schema:3`：加 `version` / `run_number` / `release_url` / `release_notes_url`，拉取方比数字即可分清新旧；`ztjm-update` 通过 `/releases/latest` 的 `tag` 与本地标记比较，版本不同即覆盖安装（无需改更新器）。
++- **下载页更新说明（`scripts/gen-release-notes.sh`）**：
++  - 「**这次更新了什么**」：从 `修改日志.md` **最新一条 R 记录**抽人话要点（过滤实测/护栏/不变量/边界等技术行，最多 8 条、每条 ≤190 字，不编造不翻译掉原意），并给出 `界面更新记录.md` 最新段标题便于查完整历史。
++  - 「**本次包含的安装包**」：按 dist 里**真实存在**的 ipk/apk 列文件名（不猜不写死），三包各一句中文作用说明，标注共几个包与逐包校验文件。
++  - 还写人话版：装法（opkg / `apk add --allow-untrusted`）、`ztjm-update` 覆盖更新与关闭开关、编译期拉最新脚本与固定清单 URL、`## 校验`（真实 SHA256 行）、`## 说明与边界`（真值不编造 / noarch / 固件仓决定吞吐 / 不动 uci / 非商业用途）、发布页链接。
++  - `release` job 用 `sh scripts/gen-release-notes.sh "$V" "$REPO" R266/dist` 生成，日志打印前 30 行便于排查；`gh release create --notes-file RELEASE_NOTES.md ./*` 让它成为**下载页正文 + 可下载资产**。
++- **端到端实跑揪出并修的 2 个显示 bug**（一键刷仓后真跑 `gen-release-notes.sh` 才发现）：
++  1. 归档章节正则写成 `[^\\n]`（字符类误含反斜杠）、且用 `re.search` 只取首个匹配 → 下载页「对应归档章节」错显示成 R305 旧段并把首条要点拼进标题；已改 `[^\n]` + `findall(...)[-1]` 取最新 R316 段，护栏加断言。
++  2. 修改日志里「核验发现的两个真问题：」这类**空标题占位行**被当成更新要点、GitHub 表达式 `${{ ... }}` 也原样上页；已过滤短冒号行并把 `github.run_number`/`inputs.x` 转成人话（运行序号 / x 输入项），护栏加「无空标题占位 / 无未替换占位」断言。
++- **护栏**：`scripts/verify-release-notes.sh`（自检第 35 项）：断言 workflow 调同源脚本且带 run_number/pkgver、旧写法已清、`compute-version.sh` 三段数字校验、`501→1.0.501` / `502→1.0.502` 递增且可按数字段比较、显式覆盖可用非法被拒、清单带 version/run_number；临时目录桩造 6 个真实安装包 + sha256 跑一遍生成脚本，断言含版本号与"每次发布都不同"、R316 更新要点、6 个包名、装法/更新/固定清单、真实校验行、边界、无占位、要点 ≤8 条、换版本不残留旧号；`check316.py` 新增 R316 断言组。
++- **实测**：`verify-release-notes.sh` 全过；自检 **35 项 PASS**；**242** 项配置断言全过；7 个复核脚本全过（R316 桩实测下载页要点 8 条、6 个包名全列出）；`sh -n`/js/json/yml 全过（YAML 解析通过）；16 页 HTML 嵌套零错误；三处 CSS/JS 一致；`sha256sum -c` 全过；全包/补丁解包逐字节复检一致；清理器 dry-run 自身 0 可删；真实全包一键清空重建后端到端复跑自检与编译链路复核通过。
++- **不变量**：`VERSION`、三包 Makefile/`files/` 源码、前端/后端/16 页真值内容、13 段 JSON、双内核隔离、R283~R315 修复、双格式矩阵与 R283~R290 编译修复全保留；零新请求/定时器/常驻/依赖/库；文件总数 121→**124**（+3：`compute-version.sh`、`gen-release-notes.sh`、`verify-release-notes.sh`）。
++- **边界**：`github.run_number` 是仓库级单次运行计数，重跑同一 run 会复用同号（可用 `pkgver` 覆盖）；`VERSION` 是主次基线不是发布号，改它会重置 PATCH 序列；Release 说明来自本仓 `修改日志.md`，改口径要同步；桩 ≠ 真机 / 真实 runner，ipk/apk 仍由 CI 出；效果图为本地实渲非真机拍照。
++
+ ## R315 · 2026-12-19 · 编译链路澄清与接线护栏（回答"是不是少了编译类文件"）
+ - **本轮需求**：用户质疑"没有编译的文件，仓库怎么编译"。逐项核验结论：**一个编译文件都没少**——这是 OpenWrt SDK 单包编译的标准分工，仓库提供源码与流水线，SDK 由 CI 运行时下载。本轮把这条接线讲清并做成可复验护栏。
+ - **逐项核验（全包 120 文件里）**：`VERSION`、`.github/workflows/release.yml`、三份 `package/<包>/Makefile`（`luci-theme-ap-wds-ztjm`/`ztjm-rpcd`/`ztjm-role`）、三份 `files/` 源码树、`scripts/build-packages.sh` 全在；Makefile 头部 `include $(TOPDIR)/rules.mk` + `include $(INCLUDE_DIR)/package.mk`（R286 已弃用需 feeds 的 `luci.mk`）、`PKG_NAME/VERSION/RELEASE`、`define Package/...` 与 `/install`、空 `Build/Configure`/`Build/Compile`、`$(eval $(call BuildPackage ...))` 齐；install 段引用的 `files/` 源路径全部存在（3 处"缺"为把 `$(CP) ./files/xxx/.` 展开成绝对路径的正则误报）。
+diff -ruN "r315/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r316/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r315/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 15:41:26.000000000 +0800
++++ "r316/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 16:14:34.000000000 +0800
+@@ -1,9 +1,9 @@
+ # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
+ # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
+-文件数: 119
+-   24270  a390058f7ba4cc9ade7f2f98d4ed65c6bb2b0adcfdcb3878fb77b583616b6c40  .github/workflows/release.yml
++文件数: 122
++   25368  569a5a22e27d82586d4c1e88fe7978a902bf87bbf8613f5b2c3563c468378d62  .github/workflows/release.yml
+     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-   14527  07f38fff581000b4587eb9f0e0152c2ec079e84b8370a6533c4e008119273955  README.md
++   16250  609ee5c9339732dabf7fcb45045f63d83fc29ea10130c46133d53c3f83df8689  README.md
+        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -102,22 +102,25 @@
+    17904  0d70fcda415714817b5560318eb3d0e62f3bd70b0398e6e140241b33383fee04  resources-6.18/resources/luci-static/ztjm/wds.ut
+      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+     7435  dfaa2518554d62558cefe511e76d8fada41f3a5609aafad2fca8cd78466d4f6f  scripts/cleanup-logs.sh
++    1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+-   62574  f15c25158eaf226573b335a7c18cb65fe85c726233c6df97e66ffc8d5fd93b44  scripts/local-check.sh
++    8503  7f9fcdcabb5e70812ac8086a2a491caeeed5abf7fff21a9eef3eb5f0af293be6  scripts/gen-release-notes.sh
++   63716  03c49c4da0625ef39fbdc69c6bb0e0090d340263125273ab9d8845a711fe6fd9  scripts/local-check.sh
+     5549  20bfad3acca0b3f1f4a1d795a6baf499ba6a77bf90dc90dded8c5948a2e2e3a8  scripts/rebuild-from-package.sh
+     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+     5116  31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+     5343  54619097f861ca1b2118a0de7485d1e93b02f4cd03c870c5f94948a26d27b92c  scripts/verify-rebuild.sh
++    5835  9de610882193345feeeff9c7d9addf0242145f2009f26742eff4f91dc5c37ce5  scripts/verify-release-notes.sh
+     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+     7899  af42cf37cee4af542ba0b4320219177de08c540eeba12997ab74e1af486d08ff  scripts/ztjm-latest-fetch.sh
+     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-   14157  1d0f0dfb7ffff390df44dc39608798776be2190f0b739ab8fb73e7b42ce35833  交付标准说明.md
+-   20782  e948d48e32d7da613288b81c44903b11b6e58092e4f083aa0947542158c412fe  修改原则.md
+-  128443  ee343b434de86de7c19cdce4d8393b4010e2d660f82b276418af49cb15b738a1  修改日志.md
+-   64045  334d78c4a9e6640b8e1e2c24da806c2fdb2c21094a475b311ef2d6e2b8a1df4b  核验报告.md
+-    5377  7e957c2db5e51a16595b6c6bcec10086a36411788a57e5498c32e57f73169052  清空重建说明.md
+-   15196  5119278c27e6a25ca2f02261213fb7f72855943bfb133913adf4ab43a7f64356  界面更新记录.md
+-   66814  2c3cd6349a37061d3670d2bb36b9409d3cc757cd53ea507d6f886e46793d4345  配置清单.md
+-原始总字节: 4939368
++   14763  ae2627691b9008b47ad65be6e932fd910466069e558f082500373e1d98e80ab7  交付标准说明.md
++   21797  9a5f968c08a09854952ee33186a5db9ad559896ce80fc09386f20964b6d72c25  修改原则.md
++  134209  607466ae99edfcd12cd3e0b6d17d5fb2055f918505b969601adb9382c6143c37  修改日志.md
++   66523  65208ed4c1a63a446ccc2b7471d37a511ec00e9d59516e2d9c69892b09115c9d  核验报告.md
++    6119  055eb095633500e5da7e5a1eb1175f054e33efffc195852de2f7869ed79d45b5  清空重建说明.md
++   16574  2459ea0d66636e7f604d290b84159f8c3bdfa88b5f952520bdce4abee14d3401  界面更新记录.md
++   69458  1e07b0c00b20c3a0eb45918ecf03de231b6b9adc42ce10761f2c489b920e8046  配置清单.md
++原始总字节: 4974172
+diff -ruN "r315/\346\240\270\351\252\214\346\212\245\345\221\212.md" "r316/\346\240\270\351\252\214\346\212\245\345\221\212.md"
+--- "r315/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 15:39:26.000000000 +0800
++++ "r316/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 16:09:41.000000000 +0800
+@@ -13,6 +13,7 @@
+ > R302 追加：AP 客户端卡借鉴参考布局并丰富，原 8 列不减 + 新增 2 列真值；实渲深浅色全页 + 客户端卡局部高清裁切共 3 张。
+ > R305 追加：主机名前图标按无线/有线分型、两类不同色，桥 FDB 真值判定接入类型；实渲 6 张含客户端卡滑动到底局部高清。
+ > R304 追加：按参考图完全细化，网口标红/恒绿、2.4G↔5G 对调、客户端滑动统计、WDS 设备信息/桥接状态布局移植；实渲 6 张含 WDS 深浅供审阅。
++> R316 追加：版本号按 run_number 自动递增；下载页由 gen-release-notes.sh 显示「这次更新了啥」。
+ > R315 追加：编译链路澄清与接线护栏；核验确认编译文件未少，SDK 由 CI 运行时下载。
+ > R314 追加：清空重建包 / 整仓重新整合与修复（修 ZipInfo、锚点、计数口径），一键刷仓脚本 + 复核桩。
+ > R313 追加：README 门面化（干嘛/能干什么/配置/效果图），更新日志单独归档，8 张效果图入仓。
+@@ -525,8 +526,26 @@
+ ### 边界
+ 仓库不含 SDK/工具链/.config，由 CI 运行时下载（不是缺文件）；本地无 SDK 只能自检；ipk/apk 仍由 CI Release 出。
+ 
++## 五之二十四、R316 自动版本号 / 下载页更新说明
++
++### 真问题
++① `VERSION` 写死 1.0.1，`ver` 步骤被 `ref_name`/`inputs.ver540`（SDK 版本）覆盖，反复推同一 tag 永远发 `v1.0.1` 且删旧重发，拉取方分不出新旧；② Release notes 只有安装+校验，没有"更新了啥"。
++
++### 自动版本号
++`scripts/compute-version.sh`：读 VERSION 取主次基线（1.0），PATCH = `github.run_number` → `1.0.<序号>`，严格三段数字；`ver` 步骤改调同源脚本，推 `v*` 只作触发，新增 `pkgver` 调试覆盖。三包 PKG_VERSION、SDK 副本页面 `?v=` 戳、buildinfo、清单 tag、Release 标题与资产名全跟随；仓库 VERSION 与 16 页基线不动。`latest-release.json` 升 schema 3：加 version / run_number / release_url / release_notes_url。
++
++### 下载页说明
++`scripts/gen-release-notes.sh` 从 `修改日志.md` 最新 R 段抽 ≤8 条人话要点（过滤技术行），带 `界面更新记录.md` 最新段；按 dist 真实文件列 6 个 ipk/apk + 三包作用；人话版装法 / ztjm-update 覆盖更新 / 编译期拉最新 / 固定清单 / 真实 sha256 / 边界。release job 生成并 `gh release create --notes-file`，日志打印前 30 行；RELEASE_NOTES.md 同时是下载页正文与可下载资产。
++
++### 护栏与实测
++`scripts/verify-release-notes.sh`（自检第 35 项）：旧写法已清、run_number/pkgver 接线、三段数字校验、501→502 递增且可比较、覆盖可用非法被拒、清单字段；临时桩造 6 包 + sha256 实跑生成脚本，断言版本号/要点/包名/装法/清单/校验/边界/无占位/≤8 条/换号无残留。自检 35 项、242 项断言、7 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包/补丁解包复检、一键刷仓端到端全过。
++
++### 边界
++run_number 单次运行计数，重跑同 run 复用同号（可 pkgver 覆盖）；VERSION 是基线不是发布号；Release 说明来自本仓修改日志；桩 ≠ 真机，ipk/apk 仍由 CI 出。
++
+ ## 六、边界
+ 
++28. R316：run_number 是单次运行计数，重跑同 run 复用同号（可 pkgver 覆盖）；VERSION 是主次基线不是发布号，改它会重置 PATCH 序列；Release 说明来自本仓修改日志，改口径需同步；桩 ≠ 真机/真实 runner，ipk/apk 仍由 CI 出。
+ 27. R315：仓库不含 SDK/工具链/.config，由 CI 运行时从 downloads.openwrt.org 下载，不是缺文件；本地无 SDK 只能自检不出真包；编译文件本轮逐字节未动。
+ 26. R314：清空重建脚本只动工作区、不 push / 不建分支 / 不碰远端；全包属仓库层不进设备包；效果图为本地真实模板+取数桩实渲（非真机拍照）；归档与历轮文档为历史快照，现行能力以 README+配置清单.md 为准；历轮"N 项配置断言"为当时估算，本轮起用真实 ok( 计数（check314=228）。
+ 25. R313：效果图为本地真实模板+取数桩实渲（非真机拍照），归档为历史快照、现行能力以 README+配置清单.md 为准，图片属仓库层不进设备包；口径变更需重新核验同步。
+diff -ruN "r315/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md" "r316/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"
+--- "r315/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 15:38:43.000000000 +0800
++++ "r316/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 16:08:25.000000000 +0800
+@@ -92,3 +92,9 @@
+ - 效果图为本地真实模板 + 真实取数桩实渲，非真机拍照
+ - `界面更新记录.md` 是历史快照，现行能力以 `README.md` + `配置清单.md` 为准
+ - 历轮文档里"N 项配置断言"为当时的估算表述；R314 起改用复核脚本真实计数（见修改日志 R314 段）
++
++## 版本号与下载页（R316）
++
++版本号**自动递增**：`scripts/compute-version.sh` 用 `VERSION` 主次基线 + `github.run_number` 算出 `1.0.<序号>`，每次发布都不同、按数字段即可分清新旧；推 `v*` 标签只是触发器。三包 `PKG_VERSION`、页面资产戳、清单 `tag`、Release 标题与资产名全跟随，仓库 `VERSION` 不动。
++
++下载页的「这次更新了啥」由 `scripts/gen-release-notes.sh` 从 `修改日志.md` 最新 R 段生成，含人话要点、6 个真实安装包与各自作用、装法/升级/固定清单/校验/边界；`latest-release.json` 带 `version` / `run_number` / `release_notes_url`。重建后可跑 `sh scripts/verify-release-notes.sh` 复核这套接线。
+diff -ruN "r315/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md" "r316/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"
+--- "r315/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 15:39:26.000000000 +0800
++++ "r316/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 16:08:25.000000000 +0800
+@@ -173,3 +173,13 @@
+ - README 加 `## 编译与发布`（仓库/CI 分工表、完整链路、本地有/无 SDK 命令、导航入口）；`清空重建说明.md` 加 `## 编译链路` 与重建后复核命令。
+ - 新增 `scripts/verify-build-chain.sh`（自检第 34 项）：Makefile 结构 / install 源存在 / workflow 14 个编译节点 / 双矩阵 / 官方 SDK 来源 / 临时假 SDK 树模拟"准备包源码"逐项断言；`check315.py` 新增 R315 组。
+ - **编译文件本轮逐字节未动**，只加说明与护栏。
++
++---
++
++## R316 · 版本号自动更新 + 下载页显示「这次更新了啥」（本次改动）
++
++- 修掉两个真问题：VERSION 写死 1.0.1 且 ver 步骤被 tag 名 / SDK 版本号覆盖，反复发布同版本、拉取方分不出新旧；Release 页只有安装+校验，没有更新内容。
++- 新增 `scripts/compute-version.sh`：VERSION 主次基线 + `github.run_number` 作 PATCH → `1.0.<序号>`，严格三段数字；`ver` 步骤改调同源脚本，推 `v*` 只作触发，新增 `pkgver` 调试覆盖；三包 PKG_VERSION、SDK 副本页面 `?v=` 戳、buildinfo、清单 tag、Release 标题全部跟随，仓库 VERSION 与 16 页基线不动。
++- `latest-release.json` 升 schema 3：加 `version` / `run_number` / `release_url` / `release_notes_url`，比数字即可分清新旧。
++- 新增 `scripts/gen-release-notes.sh`：从 `修改日志.md` 最新 R 段抽 ≤8 条人话要点 + 归档最新段标题，列 dist 真实产出的 6 个 ipk/apk 与三包作用，写装法 / `ztjm-update` 覆盖更新 / 编译期拉最新 / 固定清单 / 真实 sha256 / 边界；release job 生成并 `--notes-file` 发到下载页，RELEASE_NOTES.md 同时是可下载资产。
++- README 加 `## 版本号与更新说明`（自动规则 + 三处查看入口）；新增 `scripts/verify-release-notes.sh`（自检第 35 项）与 `check316.py` R316 断言组。
+diff -ruN "r315/\351\205\215\347\275\256\346\270\205\345\215\225.md" "r316/\351\205\215\347\275\256\346\270\205\345\215\225.md"
+--- "r315/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 15:41:14.000000000 +0800
++++ "r316/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 16:09:41.000000000 +0800
+@@ -406,3 +406,13 @@
+ - **实测**：自检 34 项、234 项断言、6 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包/补丁解包复检全过；清理器 dry-run 0 可删。
+ - **不变量**：VERSION/release.yml/三包 Makefile/三包 files 源码/前端/后端/16 页真值内容/13 段 JSON/双内核隔离/R283~R314 逐字节未动；零新请求/定时器/常驻/依赖/库；文件总数 120→121。
+ - **边界**：仓库不含 SDK/工具链/.config 由 CI 运行时下载，不是缺文件；本地无 SDK 只能自检；ipk/apk 仍由 CI Release 出。
++
++## 46. R316 自动版本号 / 下载页更新说明
++- **自动版本号**：`scripts/compute-version.sh` 读 `VERSION` 取「主.次」基线（1.0），PATCH=`github.run_number` → `1.0.<序号>`，严格三段数字；`ver` 步骤改调同源脚本，推 `v*` 标签只作触发器不再决定版本号，删掉 `ref_name`/`ver540` 当包版本号的旧写法；`workflow_dispatch` 加 `pkgver` 调试覆盖。
++- **版本跟随**：三包 `PKG_VERSION`（已有 sed）、SDK 副本页面 `?v=` 戳（准备包源码步骤新增，只改副本）、`buildinfo.txt`、`latest-release.json` 的 `tag`、Release 标题与资产名全跟随；**仓库 `VERSION` 与 16 页 `?v=1.0.1` 基线不动**，R311 护栏不受影响。
++- **清单字段**：`latest-release.json` 升 `schema:3`，加 `version` / `run_number` / `release_url` / `release_notes_url`；`ztjm-update` 仍按 `/releases/latest` 的 tag 与本地标记比较，版本不同即覆盖安装。
++- **下载页说明**：`scripts/gen-release-notes.sh` 从 `修改日志.md` 最新 R 段抽 ≤8 条人话要点（过滤实测/护栏/不变量/边界技术行）、带 `界面更新记录.md` 最新段标题；按 dist **真实** ipk/apk 列 6 个文件名 + 三包作用；人话版装法（opkg / `apk add --allow-untrusted`）、`ztjm-update` 覆盖更新与关闭开关、编译期拉最新脚本与固定清单、`## 校验`（真实 sha256 行）、`## 说明与边界`（真值不编造 / noarch / 固件仓决定吞吐 / 不动 uci / 非商业）。release job 生成并 `--notes-file` 发布，日志打印前 30 行，RELEASE_NOTES.md 同时是可下载资产。
++- **护栏**：`scripts/verify-release-notes.sh`（自检第 35 项）断言 workflow/脚本接线与旧写法已清、三段数字校验、501→502 递增可比较、覆盖可用非法被拒、清单字段；临时桩造 6 包 + sha256 实跑生成脚本，断言版本/要点/包名/装法/清单/校验/边界/无占位/≤8 条/换号无残留；`check316.py` 新增 R316 组。
++- **实测**：自检 35 项、242 项断言、7 个复核脚本、sh/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包/补丁解包复检、一键刷仓端到端全过。
++- **不变量**：VERSION、三包 Makefile/files 源码、前端/后端/16 页真值内容、13 段 JSON、双内核隔离、R283~R315 修复、双格式矩阵与编译修复全保留；零新请求/定时器/常驻/依赖/库。
++- **边界**：run_number 重跑同 run 复用同号（可 pkgver 覆盖）；VERSION 是基线不是发布号；Release 说明来自本仓修改日志；桩 ≠ 真机，ipk/apk 仍由 CI 出。
