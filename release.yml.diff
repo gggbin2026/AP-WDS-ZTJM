@@ -1,0 +1,75 @@
+--- chk290/release.yml	2026-12-18 15:35:05.000000000 +0800
++++ fix290/.github/workflows/release.yml	2026-12-18 15:37:48.000000000 +0800
+@@ -393,19 +393,37 @@
+     timeout-minutes: 15
+     if: always() && needs.build.result == 'success'
+     steps:
++      # #21 根因之一：gh release create 需要 git 仓库上下文推断 repo 与 tag 目标，
++      # 此前本 job 只有 download-artifact，工作目录不是 git 仓库 → "汇总并发布" exit 1。
++      - uses: actions/checkout@v5
++        with: { fetch-depth: 1 }
+       - uses: actions/download-artifact@v4
+         with: { path: R266/out }
+       - name: 汇总并发布
+         run: |
+           set -e
++          set -o pipefail
+           V="${{ needs.prepare.outputs.version }}"
+-          mkdir -p R266/dist
+-          find R266/out -type f \( -name "*.ipk" -o -name "*.apk" -o -name "*.sha256" \
+-                                   -o -name "*.md5" -o -name "*.txt" \) \
+-            -exec cp -v {} R266/dist/ \; 2>/dev/null || true
++          REPO="${{ github.repository }}"
++          rm -rf R266/dist && mkdir -p R266/dist
++          [ -d R266/out ] || { echo "::error::没有下载到任何 artifact（download-artifact 失败）"; exit 1; }
++
++          # 两个 matrix artifact 下载后各占一个子目录，同名 SHA256SUMS.txt/MD5SUMS.txt/
++          # buildinfo.txt 直接 cp 会互相覆盖；这里只取安装包与逐包校验文件
++          find R266/out -type f \( -name "*.ipk" -o -name "*.apk" -o -name "*.sha256" -o -name "*.md5" \) \
++            -exec cp -v {} R266/dist/ \;
+           cd R266/dist
+-          cat *.sha256 2>/dev/null > SHA256SUMS.txt || true
+-          cat *.md5    2>/dev/null > MD5SUMS.txt   || true
++
++          echo "--- 收集到的资产（发布前）---"
++          ls -l
++          # 没有安装包就不发 Release，避免发出空 release
++          if ! ls ./*.ipk ./*.apk >/dev/null 2>&1; then
++            echo "::error::没有 ipk/apk 产物，拒绝发布空 Release"; exit 1
++          fi
++
++          # 汇总校验文件：只在确有逐包校验时生成，绝不生成 0 字节资产
++          if ls ./*.sha256 >/dev/null 2>&1; then cat ./*.sha256 > SHA256SUMS.txt; fi
++          if ls ./*.md5    >/dev/null 2>&1; then cat ./*.md5    > MD5SUMS.txt; fi
+           {
+             echo "# ZTJM 主题 v${V}"
+             echo
+@@ -419,17 +437,23 @@
+             echo "> 主题包为 noarch，x86_64 SDK 编译产物可安装到 IPQ5000/IPQ5018。"
+             echo "> apk 未签名，安装需 --allow-untrusted。"
+           } > RELEASE_NOTES.md
++
++          # 显式 --repo / --target：不依赖当前目录是不是 git 仓库，也不猜 tag 指向
+           echo "--- 发布内容 ---"; ls -l
+-          gh release delete "v${V}" -y --cleanup-tag 2>/dev/null || true
+-          gh release create "v${V}" --title "v${V}" --notes-file RELEASE_NOTES.md ./*
++          gh release delete "v${V}" -y --cleanup-tag --repo "$REPO" 2>/dev/null || true
++          # 兜底：旧 release 不存在但同名 tag 残留时，显式删 tag，避免 create 撞 tag
++          gh api -X DELETE "repos/$REPO/git/refs/tags/v${V}" >/dev/null 2>&1 || true
++          gh release create "v${V}" --repo "$REPO" --target "${{ github.sha }}" \
++            --title "v${V}" --notes-file RELEASE_NOTES.md ./*
+           echo "已发布 v${V}"
++
+           echo "--- 现有 Release（保留最近5条）---"
+-          gh release list --limit 100 --json tagName,createdAt \
++          gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
+             --jq 'sort_by(.createdAt) | reverse | .[5:].[].tagName' > /tmp/old.txt
+           while IFS= read -r t; do
+-            [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag || true; }
++            [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag --repo "$REPO" || true; }
+           done < /tmp/old.txt
+-          gh release list --limit 10
++          gh release list --repo "$REPO" --limit 10
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+ 

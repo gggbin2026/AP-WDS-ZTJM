@@ -1,0 +1,858 @@
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/README.md r305/README.md
+--- r304/README.md	2026-12-19 08:49:11.000000000 +0800
++++ r305/README.md	2026-12-19 09:11:15.000000000 +0800
+@@ -72,6 +72,13 @@
+ 全包内容清单.txt SHA256SUMS.txt Makefile VERSION
+ ```
+ 
++## R305 界面要点（接入类型图标与分色）
++- **主机名前图标按接入类型**：无线用户=无线标识（蓝），有线用户=电脑标识（琥珀），两类不同色
++- 有线/无线由桥 FDB 端口真值 + station dump 判定，查不到端口只算离线不编造
++- 有线行「所属射频」显示「有线」，无源字段 `--` 且退出禁用
++- 底部统计加「有线 x 台」；在线数含无线+有线，离线徽标不含已判有线的租约
++- 10 列客户端卡、滑动查看、信号彩条、频段统计、迷你真实波形全保留
++
+ ## R304 界面要点（参考布局细化）
+ - **网口卡**：只显示实际网口速率与已连接，低于 1G 标红、已连接恒绿，不再显示 MAC
+ - **AP 射频**：「射频状态」大卡，2.4G 在左 / 5G 在右，各 9 行真值
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm r305/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
+--- r304/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm	2026-12-19 08:46:20.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm	2026-12-19 09:08:14.000000000 +0800
+@@ -196,8 +196,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>        <p class="uf-note">站名由 DHCP 租约按 MAC 反查；连接频率 5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫；连接时长取内核 connected time；上传/下载为累计字节（用户视角），取不到显示 --。点「退出」踢除站点。</p>
+       </div>
+     </section>
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm r305/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+--- r304/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm	2026-12-19 08:43:26.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm	2026-12-19 09:08:14.000000000 +0800
+@@ -158,8 +158,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>
+ 
+     <section class="uf-card">
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
+--- r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm	2026-12-19 08:46:21.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm	2026-12-19 09:08:14.000000000 +0800
+@@ -195,8 +195,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>        <p class="uf-note">站名由 DHCP 租约按 MAC 反查；连接频率 5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫；连接时长取内核 connected time；上传/下载为累计字节（用户视角），取不到显示 --。点「退出」踢除站点。</p>
+       </div>
+     </section>
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+--- r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm	2026-12-19 08:43:27.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm	2026-12-19 09:08:15.000000000 +0800
+@@ -157,8 +157,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>
+ 
+     <section class="uf-card">
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
+--- r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css	2026-12-19 08:41:39.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css	2026-12-19 09:08:08.000000000 +0800
+@@ -594,3 +594,42 @@
+ /* 侧栏固件 / 底部版权 */
+ .uf-side-fw{margin:10px 0 0;font-size:12px;color:var(--uf-tx2)}
+ .uf-foot-cp{margin:16px 0 4px;text-align:center;font-size:12px;color:var(--uf-tx2)}
++
++/* ---- R305：主机名前的设备图标按接入类型区分；有线/无线不同色 ---- */
++/* 无线用户：WiFi 波纹标识（默认）；有线用户：显示器/电脑标识 */
++.cl-ico{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico::before,.cl-ico::after{content:none}
++.cl-ico[data-kind="wireless"]{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico[data-kind="wireless"]::before{content:"";position:absolute;left:5px;right:5px;top:8px;height:9px;
++  border:1.8px solid var(--uf-blue);border-bottom:0;border-radius:9px 9px 0 0}
++.cl-ico[data-kind="wireless"]::after{content:"";position:absolute;left:10px;right:10px;bottom:6px;height:3px;
++  border-radius:50%;background:var(--uf-blue)}
++.cl-ico[data-kind="wired"]{border-color:var(--uf-warn);background:rgba(210,153,34,.13)}
++.cl-ico[data-kind="wired"]::before{content:"";position:absolute;left:6px;right:6px;top:8px;height:7px;
++  border:1.5px solid var(--uf-warn);border-radius:2px}
++.cl-ico[data-kind="wired"]::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;height:1.5px;
++  background:var(--uf-warn);border-radius:2px}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]{border-color:#0969da;background:#ddf4ff}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::before{border-color:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::after{background:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wired"]{border-color:#9a6700;background:#fff8c5}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::before{border-color:#9a6700}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::after{background:#9a6700}
++/* 主机名 / IP 副行 / 行首标记：无线蓝、有线琥珀，一眼可分 */
++.cl-dev[data-kind="wireless"] .cl-dev-n{color:var(--uf-blue)}
++.cl-dev[data-kind="wired"] .cl-dev-n{color:var(--uf-warn)}
++.cl-dev[data-kind="wireless"] .cl-dev-s{color:var(--uf-blue);opacity:.75}
++.cl-dev[data-kind="wired"] .cl-dev-s{color:var(--uf-warn);opacity:.8}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-n{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-n{color:#9a6700}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-s{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-s{color:#9a6700}
++.cl-tb tr[data-kind="wireless"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-blue)}
++.cl-tb tr[data-kind="wired"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-warn)}
++/* 「所属射频」列：有线行显示「有线」并用有线色，无线图标不画波纹 */
++.cl-band[data-band="wired"]{color:var(--uf-warn)}
++html[data-theme="light"] .cl-band[data-band="wired"]{color:#9a6700}
++.cl-band[data-band="wired"] .cl-band-ico{border:0;border-radius:0;width:12px;height:12px;
++  border:1.6px solid currentColor;border-radius:2px;opacity:.9}
++.cl-band[data-band="wired"] .cl-band-ico::before{content:"";left:3px;right:3px;top:auto;bottom:1px;
++  height:1.6px;border:0;background:currentColor;border-radius:0}
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
+--- r304/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js	2026-12-19 08:47:39.000000000 +0800
++++ r305/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js	2026-12-19 09:08:38.000000000 +0800
+@@ -190,6 +190,24 @@
+     return 2 * R * Math.asin(Math.sqrt(h));
+   }
+ 
++  /* R305：客户端显示行 = 无线站点(links) + 桥 FDB 判为有线的 DHCP 租约。
++   * 有线行只带 mac/host/ip/link_type 真值，速率/信号/字节等无源字段留 null → 显示 --，不编造。 */
++  function clientRows(d) {
++    var L = (d && d.links) || [], LS = (d && d.leases) || [], out = [], i, r;
++    for (i = 0; i < L.length; i++) {
++      r = L[i]; out.push({ mac: r.mac, host: r.host, ip: r.ip, band: r.band,
++        rate_mbps: r.rate_mbps, connected_s: r.connected_s,
++        rx_bytes: r.rx_bytes, tx_bytes: r.tx_bytes, rssi: r.rssi,
++        link_type: r.link_type || 'wireless' });
++    }
++    for (i = 0; i < LS.length; i++) {
++      r = LS[i];
++      if (r && r.link_type === 'wired') out.push({ mac: r.mac, host: r.host, ip: r.ip,
++        band: null, rate_mbps: null, connected_s: null,
++        rx_bytes: null, tx_bytes: null, rssi: null, link_type: 'wired' });
++    }
++    return out;
++  }
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -241,7 +259,7 @@
+     paintTraffic(tinfo);
+     fillHero(d);
+     sampleClients(d);
+-    fillClients(L);
++    fillClients(clientRows(d));
+     paintSparks();
+     fillClientMeta(d);
+     fillPortCards(d);
+@@ -405,7 +423,7 @@
+     var W = ((d && d.wireless) || {}), S = ((d && d.self) || {}), P = ((d && d.peer) || {}),
+         L = (d && d.links) || [], sc = S.coord, pc = P.coord;
+     /* 顶部四宫格 / 设备信息大标题的补充真值 */
+-    $$('[data-dev-online]').forEach(function (el) { txt(el, L.length); });
++    $$('[data-dev-online]').forEach(function (el) { txt(el, clientRows(d).length); });
+     $$('[data-dev-self-ip]').forEach(function (el) { txt(el, S.ip); });
+     $$('[data-dev-peer-ip]').forEach(function (el) { txt(el, P.ip); });
+     $$('[data-dev-dist]').forEach(function (el) {
+@@ -550,12 +568,16 @@
+     }
+   }
+   function fillClientMeta(d) {
+-    var L = (d && d.links) || [], LS = (d && d.leases) || [], on = {}, off = 0, i, m;
++    var L = (d && d.links) || [], R = clientRows(d), LS = (d && d.leases) || [], on = {}, off = 0, wired = 0, i, m;
+     for (i = 0; i < L.length; i++) { m = String(L[i].mac || '').toLowerCase(); if (m) on[m] = 1; }
+-    for (i = 0; i < LS.length; i++) { m = String(LS[i].mac || '').toLowerCase(); if (m && !on[m]) off++; }
+-    txt($('[data-cl-on]'), L.length);
++    for (i = 0; i < LS.length; i++) {
++      m = String(LS[i].mac || '').toLowerCase();
++      /* R305：FDB 判为有线或 station dump 已关联的租约都在线，只有 offline 真值算离线 */
++      if (m && !on[m] && LS[i].link_type !== 'wired' && LS[i].link_type !== 'wireless') off++;
++    }
++    txt($('[data-cl-on]'), R.length);
+     txt($('[data-cl-off]'), LS.length ? off : NA); /* 无租约真值不编造离线数 */
+-    txt($('[data-cl-total]'), L.length);
++    txt($('[data-cl-total]'), R.length);
+     /* R304 底部统计：共 N 条 · 2.4G x 台 · 5G y 台 · 6G z 台（按 links 真值） */
+     var b2 = 0, b5 = 0, b6 = 0;
+     for (i = 0; i < L.length; i++) {
+@@ -564,6 +586,8 @@
+       else if (b.indexOf('6') === 0) b6++;
+     }
+     txt($('[data-cl-b2]'), b2); txt($('[data-cl-b5]'), b5); txt($('[data-cl-b6]'), b6);
++    for (i = 0; i < R.length; i++) if (R[i].link_type === 'wired') wired++;
++    txt($('[data-cl-wired]'), wired);
+   }
+   function wireClients() {
+     /* R304：客户端一律用滚动容器查看未显示行，不再有展开按钮 */
+@@ -592,10 +616,12 @@
+     }
+     rows.slice(0, 50).forEach(function (r) {
+       var tr = document.createElement('tr'), td, i, mac = String(r.mac || '').toLowerCase();
+-      /* 0 设备：CSS 图标 + 名称/IP 双行（参考图布局），站名与 IP 字段不丢 */
++      var kind = r.link_type === 'wired' ? 'wired' : 'wireless';
++      tr.setAttribute('data-kind', kind);
++      /* 0 设备：接入类型图标（无线波纹/有线电脑）+ 名称/IP 双行，两类不同色 */
+       td = document.createElement('td'); td.className = 'cl-td-dev'; td.setAttribute('data-host', v(r.host));
+-      var dev = document.createElement('div'); dev.className = 'cl-dev';
+-      var ico = document.createElement('span'); ico.className = 'cl-ico';
++      var dev = document.createElement('div'); dev.className = 'cl-dev'; dev.setAttribute('data-kind', kind);
++      var ico = document.createElement('span'); ico.className = 'cl-ico'; ico.setAttribute('data-kind', kind);
+       var t = document.createElement('div'); t.className = 'cl-dev-t';
+       var n = document.createElement('span'); n.className = 'cl-dev-n'; n.textContent = v(r.host);
+       var sub = document.createElement('span'); sub.className = 'cl-dev-s';
+@@ -604,14 +630,15 @@
+       tr.appendChild(td);
+       /* 1 MAC（原字段保留） */
+       td = document.createElement('td'); td.textContent = v(r.mac); tr.appendChild(td);
+-      /* 2 接入方式：小无线图标 + 频段真值，沿用 data-band 着色 */
++      /* 2 所属射频：无线为频段真值（带波纹小图标）；有线为「有线」+ 电脑小图标，独立着色 */
+       td = document.createElement('td');
+       var bd = document.createElement('span'); bd.className = 'cl-band';
+-      if (bandKey(r.band)) bd.setAttribute('data-band', bandKey(r.band));
++      var bkey = kind === 'wired' ? 'wired' : (bandKey(r.band) || '');
++      if (bkey) bd.setAttribute('data-band', bkey);
+       var bi = document.createElement('span'); bi.className = 'cl-band-ico';
+-      var bt = document.createElement('span'); bt.textContent = v(r.band);
++      var bt = document.createElement('span'); bt.textContent = kind === 'wired' ? '有线' : v(r.band);
+       bd.appendChild(bi); bd.appendChild(bt); td.appendChild(bd);
+-      td.setAttribute('data-band', bandKey(r.band) || '');
++      td.setAttribute('data-band', bkey);
+       tr.appendChild(td);
+       /* 3 速率 / 4 连接时长 / 5 上传 / 6 下载 / 7 信号 / 8 累计流量 */
+       var vals = [
+@@ -650,8 +677,8 @@
+       td = document.createElement('td'); td.className = 'cl-td-act';
+       var b = document.createElement('button');
+       b.type = 'button'; b.className = 'uf-btn uf-btn-sm'; b.textContent = '退出';
+-      b.setAttribute('data-kick', v(r.mac) === NA ? '' : String(r.mac));
+-      if (v(r.mac) === NA) b.disabled = true;
++      b.setAttribute('data-kick', (v(r.mac) === NA || kind === 'wired') ? '' : String(r.mac));
++      if (v(r.mac) === NA || kind === 'wired') b.disabled = true;  /* 有线用户不在 station dump，无踢除真值 */
+       td.appendChild(b); tr.appendChild(td);
+       body.appendChild(tr);
+     });
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh r305/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
+--- r304/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh	2026-12-19 08:41:22.000000000 +0800
++++ r305/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh	2026-12-19 09:07:45.000000000 +0800
+@@ -85,6 +85,7 @@
+ 			s=s "\"ip\":" (ip[mac]!="" ? "\"" esc(ip[mac]) "\"" : "null") ",";
+ 			s=s "\"freq_mhz\":" (FREQ ~ /^[0-9.]+$/ ? FREQ : "null") ",";
+ 			s=s "\"band\":" (band!="" ? "\"" band "\"" : "null") ",";
++			s=s "\"link_type\":\"wireless\",";
+ 			s=s "\"rate_mbps\":" (txr!="" && txr ~ /^[0-9.]+$/ ? txr : "null") ",";
+ 			s=s "\"rx_rate_mbps\":" (rxr!="" && rxr ~ /^[0-9.]+$/ ? rxr : "null") ",";
+ 			s=s "\"rssi\":" (sig!="" && sig ~ /^-?[0-9.]+$/ ? sig : "null") ",";
+@@ -110,22 +111,49 @@
+ 	# 缓存文件由 trap 统一清理，不在本函数删（后面还要取 CCQ/容量真值）
+ }
+ 
++# ---------- R305：桥 FDB 真值（区分有线/无线客户端，不靠猜） ----------
++# brctl showmacs 给出 MAC→port no；/sys/class/net/br-X/brif/<port>/port_no 给出 port no→端口名。
++# 端口名以 wlan/wifi/ath 开头视为无线，其余（eth/lan...）视为有线；取不到输出空，绝不编造。
++fdb_ports() {
++	local br d pn
++	for br in $(ls /sys/class/net/ 2>/dev/null | grep '^br-' | head -4); do
++		[ -d "/sys/class/net/$br/brif" ] || continue
++		{
++			for d in /sys/class/net/$br/brif/*; do
++				[ -f "$d/port_no" ] || continue
++				pn="$(cat "$d/port_no" 2>/dev/null)"
++				case "$pn" in ''|*[!0-9]*) continue ;; esac
++				printf 'P %s %s\n' "$pn" "${d##*/}"
++			done
++			brctl showmacs "$br" 2>/dev/null | awk 'NR>1 && $3=="no" { print "M", $1, $2 }'
++		} | awk '$1=="P" { port[$2]=$3; next }
++		         $1=="M" && port[$2]!="" { print $3, port[$2] }'
++	done
++}
++
+ # ---------- R302：DHCP 租约真值（连接用户卡的离线徽标/站名反查口径） ----------
+ # 只读 /tmp/dhcp.leases；每行：expire MAC IP host [id]，expire=0 表示无过期。
+ # 取不到文件输出 []，前端离线徽标显示 --，绝不编造在线/离线数。
+ station_leases() {
+-	local leases=/tmp/dhcp.leases
++	local leases=/tmp/dhcp.leases fdb="$FDB_DUMP" sta="$STA_DUMP"
+ 	[ -f "$leases" ] || { printf '[]'; return; }
+-	awk '
++	[ -s "$fdb" ] || fdb=/dev/null
++	[ -s "$sta" ] || sta=/dev/null
++	awk -v FDBF="$fdb" -v STAF="$sta" '
++		FILENAME==FDBF { port[tolower($1)]=$2; next }
++		FILENAME==STAF { if ($1=="Station") sta[tolower($2)]=1; next }
+ 		NF>=4 {
+ 			e=$1; mac=$2; ip=$3; host=$4
+ 			gsub(/"/,"",host); gsub(/\\/,"",host); gsub(/\t/," ",host)
+ 			if (e !~ /^[0-9]+$/) e="null"
++			m=tolower(mac); p=port[m]; lt="offline"
++			if (m in sta) lt="wireless"
++			else if (p!="") { if (p ~ /^(wlan|wifi|ath)/) lt="wireless"; else lt="wired" }
+ 			if (o!="") o=o ","
+-			o=o "{\"mac\":\"" mac "\",\"ip\":\"" ip "\",\"host\":\"" host "\",\"expire\":" e "}"
++			o=o "{\"mac\":\"" mac "\",\"ip\":\"" ip "\",\"host\":\"" host "\",\"expire\":" e ",\"link_type\":\"" lt "\"}"
+ 		}
+ 		END { printf "[%s]", o }
+-	' "$leases" 2>/dev/null
++	' "$fdb" "$sta" "$leases" 2>/dev/null
+ }
+ 
+ # ---------- JSON 基础 ----------
+@@ -438,7 +466,8 @@
+ V_TR_if="$(traffic_if)"; V_TR_rx="$(traffic_rx)"; V_TR_tx="$(traffic_tx)"
+ 
+ TMP=/tmp/ztjm-data.tmp.$$
+-trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" 2>/dev/null' EXIT
++trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" "$FDB_DUMP" 2>/dev/null' EXIT
++FDB_DUMP="$TMP.fdb"; fdb_ports > "$FDB_DUMP" 2>/dev/null
+ exec 3>&1 1>"$TMP"
+ 
+ printf '{'
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-5.4/resources/luci-static/ztjm/admin.htm r305/resources-5.4/resources/luci-static/ztjm/admin.htm
+--- r304/resources-5.4/resources/luci-static/ztjm/admin.htm	2026-12-19 08:46:21.000000000 +0800
++++ r305/resources-5.4/resources/luci-static/ztjm/admin.htm	2026-12-19 09:08:15.000000000 +0800
+@@ -195,8 +195,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>        <p class="uf-note">站名由 DHCP 租约按 MAC 反查；连接频率 5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫；连接时长取内核 connected time；上传/下载为累计字节（用户视角），取不到显示 --。点「退出」踢除站点。</p>
+       </div>
+     </section>
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-5.4/resources/luci-static/ztjm/ap.htm r305/resources-5.4/resources/luci-static/ztjm/ap.htm
+--- r304/resources-5.4/resources/luci-static/ztjm/ap.htm	2026-12-19 08:43:27.000000000 +0800
++++ r305/resources-5.4/resources/luci-static/ztjm/ap.htm	2026-12-19 09:08:15.000000000 +0800
+@@ -157,8 +157,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>
+ 
+     <section class="uf-card">
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-5.4/resources/luci-static/ztjm/css/cascade.css r305/resources-5.4/resources/luci-static/ztjm/css/cascade.css
+--- r304/resources-5.4/resources/luci-static/ztjm/css/cascade.css	2026-12-19 08:41:40.000000000 +0800
++++ r305/resources-5.4/resources/luci-static/ztjm/css/cascade.css	2026-12-19 09:08:08.000000000 +0800
+@@ -594,3 +594,42 @@
+ /* 侧栏固件 / 底部版权 */
+ .uf-side-fw{margin:10px 0 0;font-size:12px;color:var(--uf-tx2)}
+ .uf-foot-cp{margin:16px 0 4px;text-align:center;font-size:12px;color:var(--uf-tx2)}
++
++/* ---- R305：主机名前的设备图标按接入类型区分；有线/无线不同色 ---- */
++/* 无线用户：WiFi 波纹标识（默认）；有线用户：显示器/电脑标识 */
++.cl-ico{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico::before,.cl-ico::after{content:none}
++.cl-ico[data-kind="wireless"]{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico[data-kind="wireless"]::before{content:"";position:absolute;left:5px;right:5px;top:8px;height:9px;
++  border:1.8px solid var(--uf-blue);border-bottom:0;border-radius:9px 9px 0 0}
++.cl-ico[data-kind="wireless"]::after{content:"";position:absolute;left:10px;right:10px;bottom:6px;height:3px;
++  border-radius:50%;background:var(--uf-blue)}
++.cl-ico[data-kind="wired"]{border-color:var(--uf-warn);background:rgba(210,153,34,.13)}
++.cl-ico[data-kind="wired"]::before{content:"";position:absolute;left:6px;right:6px;top:8px;height:7px;
++  border:1.5px solid var(--uf-warn);border-radius:2px}
++.cl-ico[data-kind="wired"]::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;height:1.5px;
++  background:var(--uf-warn);border-radius:2px}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]{border-color:#0969da;background:#ddf4ff}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::before{border-color:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::after{background:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wired"]{border-color:#9a6700;background:#fff8c5}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::before{border-color:#9a6700}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::after{background:#9a6700}
++/* 主机名 / IP 副行 / 行首标记：无线蓝、有线琥珀，一眼可分 */
++.cl-dev[data-kind="wireless"] .cl-dev-n{color:var(--uf-blue)}
++.cl-dev[data-kind="wired"] .cl-dev-n{color:var(--uf-warn)}
++.cl-dev[data-kind="wireless"] .cl-dev-s{color:var(--uf-blue);opacity:.75}
++.cl-dev[data-kind="wired"] .cl-dev-s{color:var(--uf-warn);opacity:.8}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-n{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-n{color:#9a6700}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-s{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-s{color:#9a6700}
++.cl-tb tr[data-kind="wireless"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-blue)}
++.cl-tb tr[data-kind="wired"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-warn)}
++/* 「所属射频」列：有线行显示「有线」并用有线色，无线图标不画波纹 */
++.cl-band[data-band="wired"]{color:var(--uf-warn)}
++html[data-theme="light"] .cl-band[data-band="wired"]{color:#9a6700}
++.cl-band[data-band="wired"] .cl-band-ico{border:0;border-radius:0;width:12px;height:12px;
++  border:1.6px solid currentColor;border-radius:2px;opacity:.9}
++.cl-band[data-band="wired"] .cl-band-ico::before{content:"";left:3px;right:3px;top:auto;bottom:1px;
++  height:1.6px;border:0;background:currentColor;border-radius:0}
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-5.4/resources/luci-static/ztjm/js/ztjm.js r305/resources-5.4/resources/luci-static/ztjm/js/ztjm.js
+--- r304/resources-5.4/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 08:47:40.000000000 +0800
++++ r305/resources-5.4/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 09:08:38.000000000 +0800
+@@ -190,6 +190,24 @@
+     return 2 * R * Math.asin(Math.sqrt(h));
+   }
+ 
++  /* R305：客户端显示行 = 无线站点(links) + 桥 FDB 判为有线的 DHCP 租约。
++   * 有线行只带 mac/host/ip/link_type 真值，速率/信号/字节等无源字段留 null → 显示 --，不编造。 */
++  function clientRows(d) {
++    var L = (d && d.links) || [], LS = (d && d.leases) || [], out = [], i, r;
++    for (i = 0; i < L.length; i++) {
++      r = L[i]; out.push({ mac: r.mac, host: r.host, ip: r.ip, band: r.band,
++        rate_mbps: r.rate_mbps, connected_s: r.connected_s,
++        rx_bytes: r.rx_bytes, tx_bytes: r.tx_bytes, rssi: r.rssi,
++        link_type: r.link_type || 'wireless' });
++    }
++    for (i = 0; i < LS.length; i++) {
++      r = LS[i];
++      if (r && r.link_type === 'wired') out.push({ mac: r.mac, host: r.host, ip: r.ip,
++        band: null, rate_mbps: null, connected_s: null,
++        rx_bytes: null, tx_bytes: null, rssi: null, link_type: 'wired' });
++    }
++    return out;
++  }
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -241,7 +259,7 @@
+     paintTraffic(tinfo);
+     fillHero(d);
+     sampleClients(d);
+-    fillClients(L);
++    fillClients(clientRows(d));
+     paintSparks();
+     fillClientMeta(d);
+     fillPortCards(d);
+@@ -405,7 +423,7 @@
+     var W = ((d && d.wireless) || {}), S = ((d && d.self) || {}), P = ((d && d.peer) || {}),
+         L = (d && d.links) || [], sc = S.coord, pc = P.coord;
+     /* 顶部四宫格 / 设备信息大标题的补充真值 */
+-    $$('[data-dev-online]').forEach(function (el) { txt(el, L.length); });
++    $$('[data-dev-online]').forEach(function (el) { txt(el, clientRows(d).length); });
+     $$('[data-dev-self-ip]').forEach(function (el) { txt(el, S.ip); });
+     $$('[data-dev-peer-ip]').forEach(function (el) { txt(el, P.ip); });
+     $$('[data-dev-dist]').forEach(function (el) {
+@@ -550,12 +568,16 @@
+     }
+   }
+   function fillClientMeta(d) {
+-    var L = (d && d.links) || [], LS = (d && d.leases) || [], on = {}, off = 0, i, m;
++    var L = (d && d.links) || [], R = clientRows(d), LS = (d && d.leases) || [], on = {}, off = 0, wired = 0, i, m;
+     for (i = 0; i < L.length; i++) { m = String(L[i].mac || '').toLowerCase(); if (m) on[m] = 1; }
+-    for (i = 0; i < LS.length; i++) { m = String(LS[i].mac || '').toLowerCase(); if (m && !on[m]) off++; }
+-    txt($('[data-cl-on]'), L.length);
++    for (i = 0; i < LS.length; i++) {
++      m = String(LS[i].mac || '').toLowerCase();
++      /* R305：FDB 判为有线或 station dump 已关联的租约都在线，只有 offline 真值算离线 */
++      if (m && !on[m] && LS[i].link_type !== 'wired' && LS[i].link_type !== 'wireless') off++;
++    }
++    txt($('[data-cl-on]'), R.length);
+     txt($('[data-cl-off]'), LS.length ? off : NA); /* 无租约真值不编造离线数 */
+-    txt($('[data-cl-total]'), L.length);
++    txt($('[data-cl-total]'), R.length);
+     /* R304 底部统计：共 N 条 · 2.4G x 台 · 5G y 台 · 6G z 台（按 links 真值） */
+     var b2 = 0, b5 = 0, b6 = 0;
+     for (i = 0; i < L.length; i++) {
+@@ -564,6 +586,8 @@
+       else if (b.indexOf('6') === 0) b6++;
+     }
+     txt($('[data-cl-b2]'), b2); txt($('[data-cl-b5]'), b5); txt($('[data-cl-b6]'), b6);
++    for (i = 0; i < R.length; i++) if (R[i].link_type === 'wired') wired++;
++    txt($('[data-cl-wired]'), wired);
+   }
+   function wireClients() {
+     /* R304：客户端一律用滚动容器查看未显示行，不再有展开按钮 */
+@@ -592,10 +616,12 @@
+     }
+     rows.slice(0, 50).forEach(function (r) {
+       var tr = document.createElement('tr'), td, i, mac = String(r.mac || '').toLowerCase();
+-      /* 0 设备：CSS 图标 + 名称/IP 双行（参考图布局），站名与 IP 字段不丢 */
++      var kind = r.link_type === 'wired' ? 'wired' : 'wireless';
++      tr.setAttribute('data-kind', kind);
++      /* 0 设备：接入类型图标（无线波纹/有线电脑）+ 名称/IP 双行，两类不同色 */
+       td = document.createElement('td'); td.className = 'cl-td-dev'; td.setAttribute('data-host', v(r.host));
+-      var dev = document.createElement('div'); dev.className = 'cl-dev';
+-      var ico = document.createElement('span'); ico.className = 'cl-ico';
++      var dev = document.createElement('div'); dev.className = 'cl-dev'; dev.setAttribute('data-kind', kind);
++      var ico = document.createElement('span'); ico.className = 'cl-ico'; ico.setAttribute('data-kind', kind);
+       var t = document.createElement('div'); t.className = 'cl-dev-t';
+       var n = document.createElement('span'); n.className = 'cl-dev-n'; n.textContent = v(r.host);
+       var sub = document.createElement('span'); sub.className = 'cl-dev-s';
+@@ -604,14 +630,15 @@
+       tr.appendChild(td);
+       /* 1 MAC（原字段保留） */
+       td = document.createElement('td'); td.textContent = v(r.mac); tr.appendChild(td);
+-      /* 2 接入方式：小无线图标 + 频段真值，沿用 data-band 着色 */
++      /* 2 所属射频：无线为频段真值（带波纹小图标）；有线为「有线」+ 电脑小图标，独立着色 */
+       td = document.createElement('td');
+       var bd = document.createElement('span'); bd.className = 'cl-band';
+-      if (bandKey(r.band)) bd.setAttribute('data-band', bandKey(r.band));
++      var bkey = kind === 'wired' ? 'wired' : (bandKey(r.band) || '');
++      if (bkey) bd.setAttribute('data-band', bkey);
+       var bi = document.createElement('span'); bi.className = 'cl-band-ico';
+-      var bt = document.createElement('span'); bt.textContent = v(r.band);
++      var bt = document.createElement('span'); bt.textContent = kind === 'wired' ? '有线' : v(r.band);
+       bd.appendChild(bi); bd.appendChild(bt); td.appendChild(bd);
+-      td.setAttribute('data-band', bandKey(r.band) || '');
++      td.setAttribute('data-band', bkey);
+       tr.appendChild(td);
+       /* 3 速率 / 4 连接时长 / 5 上传 / 6 下载 / 7 信号 / 8 累计流量 */
+       var vals = [
+@@ -650,8 +677,8 @@
+       td = document.createElement('td'); td.className = 'cl-td-act';
+       var b = document.createElement('button');
+       b.type = 'button'; b.className = 'uf-btn uf-btn-sm'; b.textContent = '退出';
+-      b.setAttribute('data-kick', v(r.mac) === NA ? '' : String(r.mac));
+-      if (v(r.mac) === NA) b.disabled = true;
++      b.setAttribute('data-kick', (v(r.mac) === NA || kind === 'wired') ? '' : String(r.mac));
++      if (v(r.mac) === NA || kind === 'wired') b.disabled = true;  /* 有线用户不在 station dump，无踢除真值 */
+       td.appendChild(b); tr.appendChild(td);
+       body.appendChild(tr);
+     });
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-6.18/resources/luci-static/ztjm/admin.ut r305/resources-6.18/resources/luci-static/ztjm/admin.ut
+--- r304/resources-6.18/resources/luci-static/ztjm/admin.ut	2026-12-19 08:46:21.000000000 +0800
++++ r305/resources-6.18/resources/luci-static/ztjm/admin.ut	2026-12-19 09:08:15.000000000 +0800
+@@ -195,8 +195,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>        <p class="uf-note">站名由 DHCP 租约按 MAC 反查；连接频率 5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫；连接时长取内核 connected time；上传/下载为累计字节（用户视角），取不到显示 --。点「退出」踢除站点。</p>
+       </div>
+     </section>
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-6.18/resources/luci-static/ztjm/ap.ut r305/resources-6.18/resources/luci-static/ztjm/ap.ut
+--- r304/resources-6.18/resources/luci-static/ztjm/ap.ut	2026-12-19 08:43:27.000000000 +0800
++++ r305/resources-6.18/resources/luci-static/ztjm/ap.ut	2026-12-19 09:08:15.000000000 +0800
+@@ -157,8 +157,8 @@
+         <tr><td colspan="10" class="td-na">--</td></tr>
+       </tbody></table>
+       </div>
+-      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台</div>
+-      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
++      <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
++      <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
+     </section>
+ 
+     <section class="uf-card">
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-6.18/resources/luci-static/ztjm/css/cascade.css r305/resources-6.18/resources/luci-static/ztjm/css/cascade.css
+--- r304/resources-6.18/resources/luci-static/ztjm/css/cascade.css	2026-12-19 08:41:40.000000000 +0800
++++ r305/resources-6.18/resources/luci-static/ztjm/css/cascade.css	2026-12-19 09:08:08.000000000 +0800
+@@ -594,3 +594,42 @@
+ /* 侧栏固件 / 底部版权 */
+ .uf-side-fw{margin:10px 0 0;font-size:12px;color:var(--uf-tx2)}
+ .uf-foot-cp{margin:16px 0 4px;text-align:center;font-size:12px;color:var(--uf-tx2)}
++
++/* ---- R305：主机名前的设备图标按接入类型区分；有线/无线不同色 ---- */
++/* 无线用户：WiFi 波纹标识（默认）；有线用户：显示器/电脑标识 */
++.cl-ico{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico::before,.cl-ico::after{content:none}
++.cl-ico[data-kind="wireless"]{border-color:var(--uf-blue);background:rgba(88,166,255,.12)}
++.cl-ico[data-kind="wireless"]::before{content:"";position:absolute;left:5px;right:5px;top:8px;height:9px;
++  border:1.8px solid var(--uf-blue);border-bottom:0;border-radius:9px 9px 0 0}
++.cl-ico[data-kind="wireless"]::after{content:"";position:absolute;left:10px;right:10px;bottom:6px;height:3px;
++  border-radius:50%;background:var(--uf-blue)}
++.cl-ico[data-kind="wired"]{border-color:var(--uf-warn);background:rgba(210,153,34,.13)}
++.cl-ico[data-kind="wired"]::before{content:"";position:absolute;left:6px;right:6px;top:8px;height:7px;
++  border:1.5px solid var(--uf-warn);border-radius:2px}
++.cl-ico[data-kind="wired"]::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;height:1.5px;
++  background:var(--uf-warn);border-radius:2px}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]{border-color:#0969da;background:#ddf4ff}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::before{border-color:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wireless"]::after{background:#0969da}
++html[data-theme="light"] .cl-ico[data-kind="wired"]{border-color:#9a6700;background:#fff8c5}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::before{border-color:#9a6700}
++html[data-theme="light"] .cl-ico[data-kind="wired"]::after{background:#9a6700}
++/* 主机名 / IP 副行 / 行首标记：无线蓝、有线琥珀，一眼可分 */
++.cl-dev[data-kind="wireless"] .cl-dev-n{color:var(--uf-blue)}
++.cl-dev[data-kind="wired"] .cl-dev-n{color:var(--uf-warn)}
++.cl-dev[data-kind="wireless"] .cl-dev-s{color:var(--uf-blue);opacity:.75}
++.cl-dev[data-kind="wired"] .cl-dev-s{color:var(--uf-warn);opacity:.8}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-n{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-n{color:#9a6700}
++html[data-theme="light"] .cl-dev[data-kind="wireless"] .cl-dev-s{color:#0969da}
++html[data-theme="light"] .cl-dev[data-kind="wired"] .cl-dev-s{color:#9a6700}
++.cl-tb tr[data-kind="wireless"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-blue)}
++.cl-tb tr[data-kind="wired"] td:first-child{box-shadow:inset 3px 0 0 var(--uf-warn)}
++/* 「所属射频」列：有线行显示「有线」并用有线色，无线图标不画波纹 */
++.cl-band[data-band="wired"]{color:var(--uf-warn)}
++html[data-theme="light"] .cl-band[data-band="wired"]{color:#9a6700}
++.cl-band[data-band="wired"] .cl-band-ico{border:0;border-radius:0;width:12px;height:12px;
++  border:1.6px solid currentColor;border-radius:2px;opacity:.9}
++.cl-band[data-band="wired"] .cl-band-ico::before{content:"";left:3px;right:3px;top:auto;bottom:1px;
++  height:1.6px;border:0;background:currentColor;border-radius:0}
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/resources-6.18/resources/luci-static/ztjm/js/ztjm.js r305/resources-6.18/resources/luci-static/ztjm/js/ztjm.js
+--- r304/resources-6.18/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 08:47:40.000000000 +0800
++++ r305/resources-6.18/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 09:08:38.000000000 +0800
+@@ -190,6 +190,24 @@
+     return 2 * R * Math.asin(Math.sqrt(h));
+   }
+ 
++  /* R305：客户端显示行 = 无线站点(links) + 桥 FDB 判为有线的 DHCP 租约。
++   * 有线行只带 mac/host/ip/link_type 真值，速率/信号/字节等无源字段留 null → 显示 --，不编造。 */
++  function clientRows(d) {
++    var L = (d && d.links) || [], LS = (d && d.leases) || [], out = [], i, r;
++    for (i = 0; i < L.length; i++) {
++      r = L[i]; out.push({ mac: r.mac, host: r.host, ip: r.ip, band: r.band,
++        rate_mbps: r.rate_mbps, connected_s: r.connected_s,
++        rx_bytes: r.rx_bytes, tx_bytes: r.tx_bytes, rssi: r.rssi,
++        link_type: r.link_type || 'wireless' });
++    }
++    for (i = 0; i < LS.length; i++) {
++      r = LS[i];
++      if (r && r.link_type === 'wired') out.push({ mac: r.mac, host: r.host, ip: r.ip,
++        band: null, rate_mbps: null, connected_s: null,
++        rx_bytes: null, tx_bytes: null, rssi: null, link_type: 'wired' });
++    }
++    return out;
++  }
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -241,7 +259,7 @@
+     paintTraffic(tinfo);
+     fillHero(d);
+     sampleClients(d);
+-    fillClients(L);
++    fillClients(clientRows(d));
+     paintSparks();
+     fillClientMeta(d);
+     fillPortCards(d);
+@@ -405,7 +423,7 @@
+     var W = ((d && d.wireless) || {}), S = ((d && d.self) || {}), P = ((d && d.peer) || {}),
+         L = (d && d.links) || [], sc = S.coord, pc = P.coord;
+     /* 顶部四宫格 / 设备信息大标题的补充真值 */
+-    $$('[data-dev-online]').forEach(function (el) { txt(el, L.length); });
++    $$('[data-dev-online]').forEach(function (el) { txt(el, clientRows(d).length); });
+     $$('[data-dev-self-ip]').forEach(function (el) { txt(el, S.ip); });
+     $$('[data-dev-peer-ip]').forEach(function (el) { txt(el, P.ip); });
+     $$('[data-dev-dist]').forEach(function (el) {
+@@ -550,12 +568,16 @@
+     }
+   }
+   function fillClientMeta(d) {
+-    var L = (d && d.links) || [], LS = (d && d.leases) || [], on = {}, off = 0, i, m;
++    var L = (d && d.links) || [], R = clientRows(d), LS = (d && d.leases) || [], on = {}, off = 0, wired = 0, i, m;
+     for (i = 0; i < L.length; i++) { m = String(L[i].mac || '').toLowerCase(); if (m) on[m] = 1; }
+-    for (i = 0; i < LS.length; i++) { m = String(LS[i].mac || '').toLowerCase(); if (m && !on[m]) off++; }
+-    txt($('[data-cl-on]'), L.length);
++    for (i = 0; i < LS.length; i++) {
++      m = String(LS[i].mac || '').toLowerCase();
++      /* R305：FDB 判为有线或 station dump 已关联的租约都在线，只有 offline 真值算离线 */
++      if (m && !on[m] && LS[i].link_type !== 'wired' && LS[i].link_type !== 'wireless') off++;
++    }
++    txt($('[data-cl-on]'), R.length);
+     txt($('[data-cl-off]'), LS.length ? off : NA); /* 无租约真值不编造离线数 */
+-    txt($('[data-cl-total]'), L.length);
++    txt($('[data-cl-total]'), R.length);
+     /* R304 底部统计：共 N 条 · 2.4G x 台 · 5G y 台 · 6G z 台（按 links 真值） */
+     var b2 = 0, b5 = 0, b6 = 0;
+     for (i = 0; i < L.length; i++) {
+@@ -564,6 +586,8 @@
+       else if (b.indexOf('6') === 0) b6++;
+     }
+     txt($('[data-cl-b2]'), b2); txt($('[data-cl-b5]'), b5); txt($('[data-cl-b6]'), b6);
++    for (i = 0; i < R.length; i++) if (R[i].link_type === 'wired') wired++;
++    txt($('[data-cl-wired]'), wired);
+   }
+   function wireClients() {
+     /* R304：客户端一律用滚动容器查看未显示行，不再有展开按钮 */
+@@ -592,10 +616,12 @@
+     }
+     rows.slice(0, 50).forEach(function (r) {
+       var tr = document.createElement('tr'), td, i, mac = String(r.mac || '').toLowerCase();
+-      /* 0 设备：CSS 图标 + 名称/IP 双行（参考图布局），站名与 IP 字段不丢 */
++      var kind = r.link_type === 'wired' ? 'wired' : 'wireless';
++      tr.setAttribute('data-kind', kind);
++      /* 0 设备：接入类型图标（无线波纹/有线电脑）+ 名称/IP 双行，两类不同色 */
+       td = document.createElement('td'); td.className = 'cl-td-dev'; td.setAttribute('data-host', v(r.host));
+-      var dev = document.createElement('div'); dev.className = 'cl-dev';
+-      var ico = document.createElement('span'); ico.className = 'cl-ico';
++      var dev = document.createElement('div'); dev.className = 'cl-dev'; dev.setAttribute('data-kind', kind);
++      var ico = document.createElement('span'); ico.className = 'cl-ico'; ico.setAttribute('data-kind', kind);
+       var t = document.createElement('div'); t.className = 'cl-dev-t';
+       var n = document.createElement('span'); n.className = 'cl-dev-n'; n.textContent = v(r.host);
+       var sub = document.createElement('span'); sub.className = 'cl-dev-s';
+@@ -604,14 +630,15 @@
+       tr.appendChild(td);
+       /* 1 MAC（原字段保留） */
+       td = document.createElement('td'); td.textContent = v(r.mac); tr.appendChild(td);
+-      /* 2 接入方式：小无线图标 + 频段真值，沿用 data-band 着色 */
++      /* 2 所属射频：无线为频段真值（带波纹小图标）；有线为「有线」+ 电脑小图标，独立着色 */
+       td = document.createElement('td');
+       var bd = document.createElement('span'); bd.className = 'cl-band';
+-      if (bandKey(r.band)) bd.setAttribute('data-band', bandKey(r.band));
++      var bkey = kind === 'wired' ? 'wired' : (bandKey(r.band) || '');
++      if (bkey) bd.setAttribute('data-band', bkey);
+       var bi = document.createElement('span'); bi.className = 'cl-band-ico';
+-      var bt = document.createElement('span'); bt.textContent = v(r.band);
++      var bt = document.createElement('span'); bt.textContent = kind === 'wired' ? '有线' : v(r.band);
+       bd.appendChild(bi); bd.appendChild(bt); td.appendChild(bd);
+-      td.setAttribute('data-band', bandKey(r.band) || '');
++      td.setAttribute('data-band', bkey);
+       tr.appendChild(td);
+       /* 3 速率 / 4 连接时长 / 5 上传 / 6 下载 / 7 信号 / 8 累计流量 */
+       var vals = [
+@@ -650,8 +677,8 @@
+       td = document.createElement('td'); td.className = 'cl-td-act';
+       var b = document.createElement('button');
+       b.type = 'button'; b.className = 'uf-btn uf-btn-sm'; b.textContent = '退出';
+-      b.setAttribute('data-kick', v(r.mac) === NA ? '' : String(r.mac));
+-      if (v(r.mac) === NA) b.disabled = true;
++      b.setAttribute('data-kick', (v(r.mac) === NA || kind === 'wired') ? '' : String(r.mac));
++      if (v(r.mac) === NA || kind === 'wired') b.disabled = true;  /* 有线用户不在 station dump，无踢除真值 */
+       td.appendChild(b); tr.appendChild(td);
+       body.appendChild(tr);
+     });
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' r304/scripts/local-check.sh r305/scripts/local-check.sh
+--- r304/scripts/local-check.sh	2026-12-19 08:49:10.000000000 +0800
++++ r305/scripts/local-check.sh	2026-12-19 09:11:15.000000000 +0800
+@@ -606,5 +606,42 @@
+ grep -q '## 34.' 配置清单.md && grep -q '## R304' 修改日志.md && grep -q '五之十二' 核验报告.md \
+   && echo "OK  文档固化 R304 口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
++echo "== 24. R305 接入类型图标/分色：无线标识 / 电脑标识 / 有线无线不同色 / FDB 真值 =="
++P=package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm
++AP=$P/ap.htm; Z=$P/js/ztjm.js; CS=$P/css/cascade.css
++D=package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
++# 数据真值：links 标 wireless；leases 按 FDB 端口判 wired/wireless/offline
++grep -qF 'link_type' "$D" || { echo "FAIL 数据脚本缺 link_type"; fail=1; }
++for k in 'fdb_ports()' 'FDB_DUMP' 'brctl showmacs' 'port_no' 'lt="wired"' 'lt="offline"' 'link_type' ; do
++  grep -qF -- "$k" "$D" || { echo "FAIL 数据脚本缺 $k"; fail=1; }
++done
++grep -q 'local leases=/tmp/dhcp.leases fdb=' "$D" || { echo "FAIL 租约函数变量声明异常"; fail=1; }
++echo "OK  真值：links=无线站点；leases 由桥 FDB 端口判有线/无线/离线，不编造"
++# 前端：合并行 + 图标分型 + 分色 + 统计
++for k in 'function clientRows' "link_type === 'wired'" "tr.setAttribute('data-kind'" \
++         "ico.setAttribute('data-kind'" "dev.setAttribute('data-kind'" \
++         "bkey = kind === 'wired' ? 'wired'" "'有线'" 'data-cl-wired'; do
++  grep -qF -- "$k" "$Z" || { echo "FAIL ztjm.js 缺 $k"; fail=1; }
++done
++for k in '.cl-ico[data-kind="wireless"]' '.cl-ico[data-kind="wired"]' \
++         '.cl-dev[data-kind="wireless"] .cl-dev-n' '.cl-dev[data-kind="wired"] .cl-dev-n' \
++         '.cl-band[data-band="wired"]'; do
++  grep -qF -- "$k" "$CS" || { echo "FAIL CSS 缺 $k"; fail=1; }
++done
++echo "OK  前端：主机名前图标按类型分（无线波纹/电脑），无线蓝/有线琥珀，行首分色"
++# 8 份客户端卡：统计/说明/表头不减
++N24=0
++for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.18 \
++            -name 'ap.htm' -o -name 'ap.ut' -o -name 'admin.htm' -o -name 'admin.ut'); do
++  for k in 'data-cl-wired' '无线用户为无线标识' '有线用户为电脑标识' '有线 <b data-cl-wired>' \
++           '<th>主机名</th>' '<th>所属射频</th>' 'colspan="10"'; do
++    grep -qF -- "$k" "$f" || { echo "FAIL $f 缺 $k"; fail=1; }
++  done
++  N24=$((N24+1))
++done
++echo "OK  $N24 份客户端卡：有线计数/说明口径/10 列不减"
++grep -q '## 35.' 配置清单.md && grep -q '## R305' 修改日志.md && grep -q '五之十三' 核验报告.md \
++  && echo "OK  文档固化 R305 口径" || { echo "FAIL 文档未同步"; fail=1; }
++echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' "r304/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md" "r305/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"
+--- "r304/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 08:49:11.000000000 +0800
++++ "r305/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 09:11:16.000000000 +0800
+@@ -93,3 +93,8 @@
+ - 日志追加 R304，配置清单加第 34 节，核验报告加「五之十二」，README/原则同步。
+ - 效果图需覆盖 WDS 深浅（供用户审阅）、AP 深浅、后台，并实渲量测网口色阶、射频左右顺序、客户端滑动统计与信号彩条、四宫格口径、桥接状态格、设备信息双卡、方位角、胶囊/固件/版权。
+ - 边界写明：网口速率为协商真值、虚拟网桥只在流量段作来源、菲涅尔余限与方位无真值 `--`、参考图仅视觉借鉴。
++
++## R305 补充（接入类型图标与分色）
++- 日志追加 R305，配置清单加第 35 节，核验报告加「五之十三」，README/原则同步。
++- 效果图需覆盖 AP 深浅、后台、WDS、客户端卡顶部与**滑动到底**局部高清，并实渲量测图标 data-kind、主机名/图标 computed color、有线行「所属射频」与退出禁用、底部有线统计、在线/离线徽标。
++- 边界写明：有线判定依赖 FDB 端口真值、无 FDB 只算离线；有线行无源字段 `--` 且不可踢除。
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' "r304/\344\277\256\346\224\271\345\216\237\345\210\231.md" "r305/\344\277\256\346\224\271\345\216\237\345\210\231.md"
+--- "r304/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 08:49:11.000000000 +0800
++++ "r305/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 09:11:16.000000000 +0800
+@@ -129,3 +129,8 @@
+ - 未显示的行一律用滚动容器查看，不额外加"展开全部"按钮；底部统计按真值分段计数。
+ - 参考图的设备信息四宫格/双卡/状态格按页面角色落地，同一数值收敛到唯一承载位（IP 在四宫格、固件在侧栏、坐标在链路双卡），实时速率由流量卡大数字统一承载。
+ - 方位角等派生指标必须由坐标真值按标准公式计算，无源显示 `--`，不得编造角度或方位缩写。
++
++### 二十、R305 接入类型分型补充
++- 设备图标必须按接入类型真值分型：无线用无线标识、有线才用电脑标识；两类用可区分且深浅色都达标的颜色。
++- 有线/无线判定必须有内核真值（桥 FDB 端口 + station dump），查不到端口的租约只算离线，不得凭设备名/MAC 猜测接入方式。
++- 合并显示行时无源字段一律显示 `--`；不在 station dump 的用户不得给踢除操作；在线/离线统计口径须与合并行一致，避免把有线用户误算离线。
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' "r304/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r305/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r304/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 08:53:26.000000000 +0800
++++ "r305/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 09:11:15.000000000 +0800
+@@ -3,6 +3,19 @@
+ > 规则：每次改动在最上面加一条 R 记录（日期 / 改了什么 / 为什么 / 影响文件 / 没做的部分）；
+ > 作废只标「已作废」保留原文；同步更新 `配置清单.md`。复核方法：R 号对照 git log 的 commit hash。
+ 
++## R305 · 2026-12-19 · 主机名前图标按接入类型区分；有线/无线不同色
++- **本轮需求**：AP 主机名前的图标不能统一是电脑标识——**无线用户显示无线标识**，**有线用户才显示电脑标识**；**有线用户和无线用户显示不同颜色**。
++- **接入类型真值（不靠猜）**：
++  - `links`（`iw station dump` 关联站点）每条加 `link_type:"wireless"`。
++  - 新增 `fdb_ports()`：用 `brctl showmacs <br>` 的 MAC→port no 与 `/sys/class/net/br-X/brif/<port>/port_no` 的 port no→端口名，得到「MAC 从哪个端口学到」的真值；端口名以 `wlan/wifi/ath` 开头判无线，其余（eth/lan…）判有线。
++  - `station_leases()` 每条加 `link_type`：MAC 在 station dump→`wireless`；在 FDB 且无线端口→`wireless`；在 FDB 且有线端口→`wired`；查不到端口→`offline`（只算离线，**绝不把离线租约编造成有线用户**）。
++  - 前端 `clientRows(d)` 合并显示行 = links（无线站点）+ leases 中 `wired` 的行；有线行只带 mac/host/ip 真值，速率/信号/字节等无源字段显示 `--`，不编造；有线用户不在 station dump，**「退出」按钮禁用**。
++- **图标与分色**：主机名前的 `.cl-ico` 按 `data-kind` 分两种造型——无线=WiFi 波纹标识（蓝 `#58a6ff`），有线=显示器/电脑标识（琥珀 `#d29922`）；主机名与 IP 副行、行首细条、所属射频列同步分色；浅色下分别用 `#0969da` / `#9a6700` 保证对比度。有线行的「所属射频」显示「有线」并用电脑小图标，不再显示频段或 `--`。
++- **统计与徽标**：底部统计加「有线 x 台」；在线/总数按合并行数（无线+有线），离线徽标只统计 `offline` 真值租约（有线用户不再误算离线）；四宫格「在线客户端」同步为合并行数。
++- **口径延续**：全部真值、取不到 `--`；零额外请求；签名相同不重建 DOM；10 列客户端卡、滑动查看、信号彩条、频段统计、迷你真实波形、踢除无线站点、Ping/工具/网口/R304 参考布局全保留；纯 CSS + 内联 SVG，无图片/字体库/新依赖/新服务；R190 隔离、release.yml 与三包 Makefile、更新器、引擎/rpcd/ACL/CGI/接线 JS、两固件仓任何文件均未改；文件总数仍 55、13 段 JSON 不变。
++- **校验**：数据脚本桩（13 段合法，links 全 wireless、leases 无线/无线/离线/有线、CCQ 97 / w24 SNR 32 / traffic br-lan 不回退）；DOM 桩（行类型 wireless,wireless,wired、图标 data-kind 对应、有线行 `data-band=wired` 且退出禁用、底部有线 1 台、在线 3 / 离线 1）；浏览器实渲 **6 张**（AP 深浅、后台、WDS、客户端卡顶部与滑动到底局部高清），量测 14 行 = 12 无线 + 2 有线、图标 12 无线/2 电脑、主机名颜色深色 `rgb(88,166,255)`/`rgb(210,153,34)`、浅色 `rgb(9,105,218)`/`rgb(154,103,0)`、有线图标边框琥珀、所属射频「有线」、退出禁用、统计「共 14 条 · 2.4G 3 · 5G 8 · 6G 1 · 有线 2」、`dupK=""`、无白屏；**200 项配置断言**、`local-check.sh` **24 项 full PASS**、三处 CSS/JS 一致、`sha256sum -c` 全过。
++- **边界**：有线判定依赖桥 FDB 端口真值（`brctl showmacs` + sysfs `port_no`），无 FDB 端口的租约只显示离线，不会误标成有线；有线用户无 station dump 数据，速率/信号/累计流量显示 `--` 且不能踢除；参考图仅作视觉借鉴；桩 ≠ 真机，ipk/apk 由 CI 出。
++
+ ## R304 · 2026-12-19 · 按参考图完全细化：网口标红/恒绿、2.4↔5G、滑动统计、设备信息布局、WDS 效果图
+ - **本轮需求（5 条）**：
+   1. 有线网口**只显示实际网口的速率和已连接**；**低于 1G 标红**、**已连接恒绿**；**不再显示 MAC 地址**
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' "r304/\346\240\270\351\252\214\346\212\245\345\221\212.md" "r305/\346\240\270\351\252\214\346\212\245\345\221\212.md"
+--- "r304/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 08:49:11.000000000 +0800
++++ "r305/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 09:11:15.000000000 +0800
+@@ -11,6 +11,7 @@
+ > R300 追加：桥接后测速、双卡字体与三色条清晰度、WCAG 对比度审计，实渲深浅色各 1 张。
+ > R301 追加：深色底层清晰度实证修复、CCQ 等取设备真实计数、搜索加入后锁定主端频率信道；实渲深浅色全页 + 深色局部高清裁切共 4 张。
+ > R302 追加：AP 客户端卡借鉴参考布局并丰富，原 8 列不减 + 新增 2 列真值；实渲深浅色全页 + 客户端卡局部高清裁切共 3 张。
++> R305 追加：主机名前图标按无线/有线分型、两类不同色，桥 FDB 真值判定接入类型；实渲 6 张含客户端卡滑动到底局部高清。
+ > R304 追加：按参考图完全细化，网口标红/恒绿、2.4G↔5G 对调、客户端滑动统计、WDS 设备信息/桥接状态布局移植；实渲 6 张含 WDS 深浅供审阅。
+ > R303 追加：合并两轮共 6 条需求，统一组件覆盖三页、实时上下行真值、全界面去重、AP 双射频、参考布局细节、登录页重排；实渲 7 张。
+ 
+@@ -248,6 +249,18 @@
+ ### 实测
+ 数据脚本桩：13 段合法，ports 排除虚拟网桥、traffic._if=br-lan、w24 SNR 32 / radio 2 / CCQ 97 不回退。DOM 桩：网口 3 卡每卡 3 子项、WAN 标红、LAN1 恒绿、频段统计 2.4G 1 / 5G 1、信号彩条 good-100、本端/对端 IP 与型号真值、桥接状态 5GHz·ch36 / 80 MHz / 23 dBm / -95 dBm / 37 dB、胶囊、10 列、Ping 5 列、主题切换、10.0/3.0 Mbps 真值换算。浏览器实渲 6 张：WDS 四宫格「WDS 主模式 / 172.10.10.241 / 172.10.10.242 / 743 m」、流量双大数字 17.9 / 8.0、网口 5 卡（1 标红 / 3 恒绿 / 0 MAC）、桥接状态 7 格「5GHz·ch149」、设备信息双卡、固件 R186 / 版权 / 胶囊；AP 四宫格「AP / 172.10.10.242 / 2 个射频 / 12 台」、射频 2.4G 在左、客户端 10 列 + 12 条信号彩条 + 「共 12 条 · 2.4G 3 · 5G 8 · 6G 1」+ 无展开按钮；`dupK=""`、工具 7/1、无白屏。188 项断言、23 项自检、三处 CSS/JS 一致、sha 全过。
+ 
++## 五之十三、R305 接入类型图标与分色核验（本轮）
++
++### 需求→落地
++| 需求 | 落地 |
++|---|---|
++| 无线用户显示无线标识、不是电脑标识 | `.cl-ico[data-kind="wireless"]` WiFi 波纹（蓝） |
++| 有线用户才显示电脑标识 | `.cl-ico[data-kind="wired"]` 显示器（琥珀），由 FDB 端口真值判定 |
++| 有线/无线不同颜色 | 图标、主机名、IP 副行、行首细条、所属射频列统一蓝/琥珀；浅色对应深蓝/深琥珀 |
++
++### 实测
++数据脚本桩：13 段合法，links 全 `wireless`、leases `[wireless,wireless,offline,wired]`、CCQ 97 / w24 SNR 32 / traffic br-lan 不回退。DOM 桩：行类型 `wireless,wireless,wired`、图标 data-kind 一一对应、有线行 `data-band=wired` 且退出禁用、底部有线 1 台、在线 3 / 离线 1。浏览器实渲 6 张（AP 深浅、后台、WDS、客户端卡顶部与滑动到底局部高清）：14 行 = 12 无线 + 2 有线、图标 12 无线 / 2 电脑、主机名颜色深色 `rgb(88,166,255)` / `rgb(210,153,34)`、浅色 `rgb(9,105,218)` / `rgb(154,103,0)`、有线图标边框琥珀、所属射频「有线」、退出禁用、统计「共 14 条 · 2.4G 3 台 · 5G 8 台 · 6G 1 台 · 有线 2 台」、`dupK=""`、无白屏。200 项断言、24 项自检、三处 CSS/JS 一致、sha 全过。
++
+ ## 六、边界
+ 
+ 1. 上游"更新"结论来自检索索引文档（含 Releases 页 12-14 资产），**GitHub API/网页直取被拦截，未逐 commit 拉取**。
+@@ -258,6 +271,7 @@
+ 6. R294 的 DHCP Snooping 依赖固件已有的 `ebtables` 或 `nft`；两者都没有时只能保证"本机不开 DHCP 服务端"，做不到二层过滤，日志明确标降级；规则未真机验证（桩覆盖两分支）。
+ 7. R295 扫描只能列附近 SSID，**看不到对端是否真支持 4addr WDS**，靠连接结果验证、30 秒回滚兜底；扫描会短时影响无线；`iwinfo`/`iw` 都缺时返回空列表并提示，不白屏；搜索链路只在桩里验证，未真机跑过。
+ 8. `sysctl` 级 IPv6 栈关闭属固件侧，本仓只做 UCI/运行态服务开关；"关没用的插件"指停服务与禁用自启，不卸载包。
++17. R305：有线判定依赖桥 FDB 端口真值，无 FDB 端口的租约只显示离线、不误标有线；有线行无 station dump 数据，速率/信号/累计流量 `--` 且退出禁用。
+ 16. R304：网口速率为 /sys/class/net 协商真值，虚拟网桥只在 traffic 段取累计字节不进网口卡；菲涅尔余限与垂直/水平无真值显示 `--`；方位需双方坐标；参考图仅视觉借鉴。
+ 15. R303：实时速率为网口累计字节增量换算，非运营商测速；2.4G SNR 与两端距离无真值显示 `--`；登录页不显示未认证固件版本；参考图仅视觉借鉴；13 段 JSON 中 `interfaces` 仍为空数组，网口真值在 `network.ports`。
+ 14. R302：仅视觉借鉴参考主题，未引入其代码/资源；波形是真实字节增量速率而非历史趋势；离线数不含静态 IP 客户端；`leases` 段在 WDS 页也输出但不消费；桩 ≠ 真机。
+diff -ruN '--exclude=SHA256SUMS.txt' '--exclude=全包内容清单.txt' "r304/\351\205\215\347\275\256\346\270\205\345\215\225.md" "r305/\351\205\215\347\275\256\346\270\205\345\215\225.md"
+--- "r304/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 08:49:10.000000000 +0800
++++ "r305/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 09:11:15.000000000 +0800
+@@ -304,3 +304,12 @@
+ - **去重不破**：`data-dev-*` 占位由 `fillHero()` 统一填真值，各页 `data-k` 零重复；工具与模式切换各一套；IP/固件/坐标/在线数各收敛一处；admin 四宫格去掉与流量大数字重复的两格。
+ - **不变量**：13 段 JSON、文件总数 55、三处 CSS/JS 逐字节一致、零新依赖/图片/库/服务、引擎/接线 JS/Makefile/release.yml 不动。
+ - **边界**：网口速率为 `/sys/class/net` 协商真值；菲涅尔余限/垂直水平为 UBNT 专有显示 `--`；方位需双方坐标；参考图仅视觉借鉴；桩 ≠ 真机。
++
++## 35. R305 接入类型图标与分色口径
++- **真值**：`links` 每条 `link_type:"wireless"`；`fdb_ports()` 由 `brctl showmacs` + `/sys/class/net/br-X/brif/<port>/port_no` 得到 MAC→端口名；`station_leases()` 每条 `link_type`：station dump 命中→`wireless`，FDB 无线端口→`wireless`，FDB 有线端口→`wired`，查不到→`offline`。
++- **合并行**：`clientRows(d)` = links + leases 中 `wired`；有线行只带 mac/host/ip，其余字段 null → `--`；有线用户「退出」禁用（不在 station dump）。
++- **图标**：主机名前 `.cl-ico` 按 `data-kind` 分：无线=WiFi 波纹（蓝 `#58a6ff` / 浅色 `#0969da`）；有线=显示器电脑（琥珀 `#d29922` / 浅色 `#9a6700`）。主机名、IP 副行、行首细条、所属射频列同步分色。
++- **有线行展示**：「所属射频」显示「有线」+ 电脑小图标（`data-band="wired"`），不显示频段/`--`。
++- **统计**：底部加「有线 x 台」；在线/总数按合并行数；离线徽标只算 `offline` 租约，有线用户不误算离线；四宫格在线客户端同步。
++- **不变量**：13 段 JSON、文件总数 55、三处 CSS/JS 一致、10 列客户端卡与滑动查看、零新依赖/图片/库/服务、引擎/接线 JS/Makefile/release.yml 不动。
++- **边界**：无 FDB 端口真值的租约只显示离线；有线行速率/信号/流量 `--` 且不可踢除；参考图仅视觉借鉴；桩 ≠ 真机。
