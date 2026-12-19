@@ -1,8 +1,0 @@
-#!/bin/sh
-# APK 安装时序钩子：apk 不执行 opkg 的 postinst，故单独提供
-[ -x /etc/uci-defaults/99-ztjm-theme ] && /etc/uci-defaults/99-ztjm-theme
-chmod +x /www/cgi-bin/ztjm/* 2>/dev/null || true
-if /etc/init.d/uhttpd enabled >/dev/null 2>&1; then
-	/etc/init.d/uhttpd reload >/dev/null 2>&1 || /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
-fi
-exit 0
