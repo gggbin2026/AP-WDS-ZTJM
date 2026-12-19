@@ -1,13 +1,14 @@
 #!/bin/sh
 # ============================================================
-# R322 · AP/WDS 系统状态显示复核（CPU / 内存 / 剩余内存 / 存储 / 温度）
+# R322/R323 · AP/WDS 系统状态显示复核（R323 起为仿 UBNT 汽车仪表盘）
 # 只读断言 + 真实 /proc 与 CGI 桩，不改仓库 / 不联网。
-# 问题：后端 system 段早有 mem_pct/load_pct/disk_pct/temp_c，JS 也支持 data-bar，
+# 问题(R322)：后端 system 段早有 mem_pct/load_pct/disk_pct/temp_c，JS 也支持 data-bar，
 #       但只有 admin 的「资源」卡有进度条，AP/WDS 8 页没有任何系统状态显示位。
-# 本轮：后端补 cpu_pct / mem_total_mb / mem_avail_mb 真值，12 页接线，护栏固化：
+# R322 补 cpu_pct / mem_total_mb / mem_avail_mb 真值与 12 页接线；
+# R323 把进度条/文本行升级为汽车仪表盘（绿/黄/红同源真值），本护栏接线断言同步：
 #   ① 后端只报 /proc 与 df 真值，CPU 需相邻两次 /proc/stat 采样，首次 null → "--"；
 #   ② 12 页（主包 www / lua view / resources-5.4 / resources-6.18）接线齐且 HTML 合法；
-#   ③ 三处 JS 一致且 paintBars 支持 cpu；
+#   ③ 三处 JS 一致且 paintGauges 存在（paintBars cpu 分支保留不删）；
 #   ④ 桩真跑：函数级 + 整 CGI 两次轮询，验证 13 段 JSON 合法与 cpu_pct 收敛。
 # ============================================================
 set -eu
@@ -54,16 +55,15 @@ chk(r.returncode==0,'取数脚本 sh -n 通过')
 for p in APWDS:
     s=rd(p)
     chk(all(k in s for k in ['dev-sysstat','<h3 class="uf-card-h">系统状态',
-        'data-bar="cpu"','data-bar="mem"','data-bar="disk"',
-        'data-barval="cpu"','data-barval="mem"','data-barval="disk"',
-        'data-k="system.mem_avail_mb"','data-k="system.mem_total_mb"',
+        'gauge-grid','data-gauge="cpu"','data-gauge="mem"','data-gauge="disk"','data-gauge="avail"',
+        'data-gauge-needle','data-gauge-val','data-gauge-sub',
         'data-k="system.temp_c"','data-k="system.load_pct"','不填示例值']),
-        p+' 系统状态卡：CPU/内存/存储条 + 剩余内存/总量/温度/负载 + 真值说明齐')
+        p+' 系统状态卡：4 个仪表盘 + 温度/负载 + 真值口径说明齐')
 for p in ADMIN:
     s=rd(p)
-    chk(all(k in s for k in ['data-bar="cpu"','data-bar="mem"','data-bar="disk"',
-        'data-k="system.mem_avail_mb"','data-k="system.mem_total_mb"','不填示例']),
-        p+' 原「资源」卡补 CPU 条与剩余内存/总量')
+    chk(all(k in s for k in ['gauge-grid','data-gauge="cpu"','data-gauge="mem"',
+        'data-gauge="disk"','data-gauge="avail"','不填示例值']),
+        p+' 原「资源」卡升级为同一套 4 仪表盘')
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr','path','line','circle','rect','polyline','polygon','text','g','svg','use'}
 class P(HTMLParser):
     def __init__(s): super().__init__(); s.st=[]; s.bad=[]
@@ -82,8 +82,9 @@ chk(not bad,'12 页 HTML 嵌套合法（含 6.18 .ut）'+(str(bad) if bad else '
 # ---- 3. 前端契约 ----
 chk(len(set(h(p) for p in JSS))==1,'三处 JS 逐字节一致')
 JS=rd(JSS[0])
-chk("k === 'cpu') pct = S.cpu_pct" in JS and "k === 'mem') pct = S.mem_pct" in JS,
-    'paintBars 支持 cpu_pct 且原 mem/load/disk 分支未动')
+chk("k === 'cpu') pct = S.cpu_pct" in JS and 'function paintGauges' in JS
+    and 'GAUGE_GOOD = 60' in JS and 'GAUGE_BAD = 85' in JS and 'paintGauges(S)' in JS,
+    'paintBars cpu 分支保留 + R323 paintGauges 同源阈值在 fill() 同一响应内调用')
 chk("seg[0] === 'system'" in JS and "var API = '/www/cgi-bin/ztjm-data'" in JS,
     'fill() 的 system 段填充与 CGI 接线在（data-k 新字段无需改前端）')
 chk(all(k in JS for k in ['setTimeout(pull, pollMs)','applyPoll','visibilitychange']),
@@ -160,15 +161,16 @@ for f in ['/tmp/ztjm-data.cache','/tmp/ztjm-data.ts','/tmp/ztjm-r322-cgi.prev']:
 
 # ---- 6. 护栏接线 ----
 LC=rd('scripts/local-check.sh')
-chk('== 40.' in LC and 'verify-system-status.sh' in LC,'自检第 40 项调用本复核脚本')
+chk('== 40.' in LC and 'verify-system-status.sh' in LC and '== 41.' in LC
+    and 'verify-gauges.sh' in LC,'自检第 40/41 项调用本复核与仪表盘复核脚本')
 chk('## 52.' in rd('配置清单.md') and '## R322' in rd('修改日志.md')
     and '五之三十' in rd('核验报告.md') and 'R322' in rd('修改原则.md')
     and 'R322' in rd('交付标准说明.md') and 'R322' in rd('界面更新记录.md')
-    and 'R322' in rd('清空重建说明.md') and 'R322' in rd('README.md'),
-    '六份文档 + 现行说明 + 门面同步 R322 口径')
+    and 'R323' in rd('清空重建说明.md') and 'R323' in rd('README.md'),
+    '六份文档 + 现行说明 + 门面同步 R323 口径')
 
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R322 复核通过：12 页系统状态接线 / 后端真值字段 / 三处 JS 一致 / 函数级与整 CGI 桩实跑（首帧 null、次帧真值）/ 13 段 JSON 契约未破 全部可复验')
+print('R323 复核通过：12 页仪表盘接线 / 后端真值字段 / 三处 JS 一致 / 函数级与整 CGI 桩实跑（首帧 null、次帧真值）/ 13 段 JSON 契约未破 全部可复验')
 PY

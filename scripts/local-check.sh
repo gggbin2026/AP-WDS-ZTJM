@@ -1127,11 +1127,14 @@ G=[('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm','.htm'),
 PG=[g+'/'+n+e for g,e in G for n in ['ap','wds','admin']]
 for p in PG:
     s=rd(p)
-    if 'data-bar="cpu"' not in s or 'data-k="system.mem_avail_mb"' not in s:
-        bad(p+' 缺系统状态接线')
-print('OK  12 页均含 CPU 与剩余内存接线')
+    if 'data-gauge="cpu"' not in s or 'data-gauge="avail"' not in s:
+        bad(p+' 缺仪表盘接线')
+print('OK  12 页均含 CPU 与剩余内存仪表盘接线')
 PYINNER
 [ $? -eq 0 ] || fail=1
+echo
+echo "== 41. R323 仿 UBNT 汽车仪表盘（低绿 / 中黄 / 高红，真值同源） =="
+sh scripts/verify-gauges.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

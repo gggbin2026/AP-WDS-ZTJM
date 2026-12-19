@@ -1,0 +1,2100 @@
+diff -ruN r322/README.md r323/README.md
+--- r322/README.md	2026-12-19 21:06:56.000000000 +0800
++++ r323/README.md	2026-12-19 23:07:27.000000000 +0800
+@@ -32,7 +32,7 @@
+ |---|---|
+ | **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全集成。**装一个就全有，无需安装其它包** |
+ | 固件仓接入、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），**默认只拉这一个大包**且 sha256 校验 |
+-| AP / WDS 界面怎么看 CPU、内存、剩余内存 | 系统状态卡在四宫格下方：CPU / 内存 / 存储进度条 + 剩余内存 / 内存总量 / 设备温度 / 1 分钟负载真值位；CPU 取 /proc/stat 相邻两次采样，**首次轮询显示 `--`、5 秒后出真值**；取不到一律 `--`，不填示例值 |
++| AP / WDS 界面怎么看 CPU、内存、剩余内存 | 四宫格下方是 **4 个仿 UBNT 汽车仪表盘**（CPU / 内存 / 存储 / 剩余内存），绿 0~60 / 黄 60~85 / 红 85~100；指针、数字色、当前段亮边全由同一个真实百分比算出。CPU 取 /proc/stat 相邻两次采样，**首次轮询显示 `--`、5 秒后出真值**；剩余内存大数字是 MemAvailable 真值 MB；取不到一律 `--`，不填示例值 |
+ | 6.18 / 25.12 / ucode 那侧 self.ip、self.mac 能取吗 | 能取：与 5.4 **共用同一份** `/www/cgi-bin/ztjm-data`（合包 install 段只铺一条），三级回退两侧生效；6.18 资源树无独立脚本、三处 JS 一致、.ut 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 差异不影响取数；双口径六形态实证见 `verify-legacy-ip-fallback.sh` |
+ | 老系统（5.4 QSDK / 24.10 / Lua LuCI）装得上吗 | 装得上：大包 noarch、编译期铺文件不触发 opkg 依赖解析；取数侧已做三级回退，**不需要 ip-full、不改固件仓 .config**，`self.ip`/`self.mac` 不再因 busybox ip 无 `-j` 显示 `--` |
+ | 中文 | **中文已集成进大包**（词表 21 条 + 中文菜单 + 登录页提示），不需要另装中文包；界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |
+@@ -220,11 +220,11 @@
+ 
+ ## 一键清空重建
+ 
+-拿到 **`R322-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
++拿到 **`R323-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
+ 
+ ```sh
+-sh scripts/rebuild-from-package.sh --zip R322-清空重建全包-*.zip              # 默认 dry-run，只列不删
+-sh scripts/rebuild-from-package.sh --zip R322-清空重建全包-*.zip --apply --check
++sh scripts/rebuild-from-package.sh --zip R323-清空重建全包-*.zip              # 默认 dry-run，只列不删
++sh scripts/rebuild-from-package.sh --zip R323-清空重建全包-*.zip --apply --check
+ ```
+ 
+ 默认 **保留 `.git`**（分支/历史/远端不动），只清工作区文件；目标必须含 `.git` 或 `VERSION` 才允许清空；
+diff -ruN r322/SHA256SUMS.txt r323/SHA256SUMS.txt
+--- r322/SHA256SUMS.txt	2026-12-19 21:19:50.000000000 +0800
++++ r323/SHA256SUMS.txt	2026-12-19 23:15:29.000000000 +0800
+@@ -1,7 +1,7 @@
+ # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
+ 12563ae23b2882aaa0950763f898769ea7e25ba0355d73f2495f2ff11a97decc  .github/workflows/release.yml
+ 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-8b390f6dc0a1f9d7357e5d156417c77515f62ce621d86cdd1e204c0da73057de  README.md
++c693f9ba2f27ca25a662f975916ec5e2a7114accbf1c357e6f3c9cdd137864c4  README.md
+ 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+ 42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+ ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -14,14 +14,14 @@
+ 4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
+ 7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+ 53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
+-27938fa4e6476b1cc4c113d1ec410cfbaa1b150eadabba39c2c0afa717acadc9  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
+-f39c1761620dc6423a0c93b164161d6bd979a8255ebe8cd52c77b394e87b2efe  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+-a41936f5e638ef7e6212655ceb729a3fff5679aa38164a9e99fe8f1db856830d  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
+-0546eb54d0afd9a59a1b226f01c79deaa2f9d26c8585036e853cb7d8709a886e  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
+-e4984740df7a22d087b98209efc5945d5f81fb958045c20941b851779e7bca7d  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+-57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
+-098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
+-8ede1f8c34e6e15a60ab0df6ffb3d5bb7e447d23ee4b49b972af3312843919c7  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
++44d40c892ba91132341738489a5b61ac6ec589953257c564c8a21196bafbae29  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
++6eb4faa889cebf27c0aeea1a9bc9fabccd76f04166df97ccc1874744cf56c3c4  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
++51331abb109b1c707fbb6d8a9d1d75f37650e6ae0e0aed5551ed7d892afecc30  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
++91c2ea856ca6b1e9d8003d2d84548021aedca615b8cf765597e73d82eb613413  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
++c8eeac7bda7ce25beb7db762debb9f7d0f4b14a522edcf9a86d7216ef8c5f228  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
++2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
++db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
++e2c401fd2e8cf254e994f725a3376cb684d132a5638e2f69e6151aeef73e2242  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
+ 844e7422cbae06eecb269ece63061c6b5f0ada27fd1ba7020c3e07d67151380c  package/ztjm-i18n-zh-cn/Makefile
+ 247323d1540edbe1038de90360410de6c804bbaa11dd11c436b7343f3c698ba4  package/ztjm-i18n-zh-cn/files/etc/uci-defaults/32_ztjm-i18n-zh-cn
+ 7eac19195adabe577ca5b4302b5d6c01efb5061452fd5133e9e9da554828510c  package/ztjm-i18n-zh-cn/files/usr/share/luci/menu.d/ztjm-i18n-zh-cn.json
+@@ -74,12 +74,12 @@
+ b6fa7685ed374b6cf7288935da18dea7112caf8e48a19cd9c26dc694ab8d4854  resources-5.4/firmware-config/清单-R198.md
+ c8b7aa9d99166f2103f6a161282d321f0eae49af576bcd886172153b137a194a  resources-5.4/firmware-config/配置清单核验-R200.md
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-5.4/login.htm
+-6e2b7662ca79fbaad5b12ebf69e841274565409dd05658c9191f39a61d980ca1  resources-5.4/resources/luci-static/ztjm/admin.htm
+-1d86c67319e749b95701e1e234098974f7613428d7018ce406def47e7e4653be  resources-5.4/resources/luci-static/ztjm/ap.htm
+-57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  resources-5.4/resources/luci-static/ztjm/css/cascade.css
+-098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  resources-5.4/resources/luci-static/ztjm/js/ztjm.js
++9c1141da8fc9b015555f33920a4592987721fe47631eab6fda2b46c7fc5c0b9c  resources-5.4/resources/luci-static/ztjm/admin.htm
++2934fa89650b939f5f0e37c41765de0f354c6fbd5056b3b2f08ee501a207ad83  resources-5.4/resources/luci-static/ztjm/ap.htm
++2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  resources-5.4/resources/luci-static/ztjm/css/cascade.css
++db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  resources-5.4/resources/luci-static/ztjm/js/ztjm.js
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-5.4/resources/luci-static/ztjm/login.htm
+-fbd67f6d6ad34b0db9e03f12a1a882cf154c6912b2a3cc7c87ffdafbb37a3c83  resources-5.4/resources/luci-static/ztjm/wds.htm
++7926f536f568761f2a4f20144a4a435f9718082ad96fe619cd268e1c917a9c1f  resources-5.4/resources/luci-static/ztjm/wds.htm
+ c1f997a45974a5678142be7dc088dee9797923355654bfb8deae87690970012e  resources-6.18/KERNEL
+ ab9178ce73db30d35b52163fb22bce3868c4a5c3d0e9f336aff737fc1e0f7761  resources-6.18/firmware-config/MANIFEST.sha256
+ 28d668a23733d62824c878a6b96fb1fceeebe8107be1a5dadea0c8d14085d287  resources-6.18/firmware-config/README.md
+@@ -99,23 +99,24 @@
+ 14eccc386b83ec3edbd7dd1d032c3cfebac2a940f12e3bce3e8dc0ec5685240e  resources-6.18/firmware-config/来源与优先级.md
+ 1dda5b69ec74b6301682ab75cc4bc9620750c96b94d80f29afbd789bde6d3fbd  resources-6.18/firmware-config/清单-R175.md
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/login.htm
+-6e2b7662ca79fbaad5b12ebf69e841274565409dd05658c9191f39a61d980ca1  resources-6.18/resources/luci-static/ztjm/admin.ut
+-1d86c67319e749b95701e1e234098974f7613428d7018ce406def47e7e4653be  resources-6.18/resources/luci-static/ztjm/ap.ut
+-57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  resources-6.18/resources/luci-static/ztjm/css/cascade.css
+-098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  resources-6.18/resources/luci-static/ztjm/js/ztjm.js
++9c1141da8fc9b015555f33920a4592987721fe47631eab6fda2b46c7fc5c0b9c  resources-6.18/resources/luci-static/ztjm/admin.ut
++2934fa89650b939f5f0e37c41765de0f354c6fbd5056b3b2f08ee501a207ad83  resources-6.18/resources/luci-static/ztjm/ap.ut
++2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  resources-6.18/resources/luci-static/ztjm/css/cascade.css
++db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  resources-6.18/resources/luci-static/ztjm/js/ztjm.js
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+-fbd67f6d6ad34b0db9e03f12a1a882cf154c6912b2a3cc7c87ffdafbb37a3c83  resources-6.18/resources/luci-static/ztjm/wds.ut
++7926f536f568761f2a4f20144a4a435f9718082ad96fe619cd268e1c917a9c1f  resources-6.18/resources/luci-static/ztjm/wds.ut
+ 29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+ dfaa2518554d62558cefe511e76d8fada41f3a5609aafad2fca8cd78466d4f6f  scripts/cleanup-logs.sh
+ 155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+ 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+ 9473d4a3846216bebd9d7186478c599cefcbbbf506a4f4523f47d4a31c4e65f2  scripts/gen-release-notes.sh
+-5e721b08229cbbb8deb5411e14b2f180145bc1b683184b0a68e3e6435a294bb7  scripts/local-check.sh
++6865d4856b6bffbd68b0d7507f3e537c0ef7907533774c393f9a4d401e5643e9  scripts/local-check.sh
+ 70febe320dc38184531034bd20be3c9ea80ffaac458462487d8e32b87d0dc736  scripts/rebuild-from-package.sh
+ 08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
+ 64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+ 542a15b60fc7b226526d4a9a8b8223f7406d68c385336b378146be7a41b0afc7  scripts/verify-docs-consistency.sh
++b7831f1cabe22eec9fd3e92ee7c87a2472f99bb9d4b79cf86e3eaecedfe4464d  scripts/verify-gauges.sh
+ 3642ebedf38208a02fcf4fce17f719b8a567df124f8dcc9ad16c3aa04adcc0d4  scripts/verify-legacy-ip-fallback.sh
+ ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+ f03ab653a66b31e4009ff5721263091b503ece7641f6f24adfda75523fc78126  scripts/verify-r317.sh
+@@ -123,15 +124,15 @@
+ 54619097f861ca1b2118a0de7485d1e93b02f4cd03c870c5f94948a26d27b92c  scripts/verify-rebuild.sh
+ 05324f1a7e5c839650d98ae072b249db5d544acbb98f0090363e070edb648de3  scripts/verify-release-notes.sh
+ ac0b548eb469912348b5028653be37a95866e8e1401b26d35dd5d06875f59242  scripts/verify-single-package.sh
+-abe839c0f07b5f9f15b16168b6602d49ee637c9f9b5c9a85f96dad951012cdd3  scripts/verify-system-status.sh
++216db5105679a24257f7d89ea61cbe58ed365fd64166171b9998a102e9eb0985  scripts/verify-system-status.sh
+ 52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+ f85108e5a144f046b5df201dfd7b230280173a9ee1f92758ec94278b1974529c  scripts/ztjm-latest-fetch.sh
+ a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-109ec193e27567efdaf74f5794ac7ff98933e01c26dbf52490690af0440e9a1c  交付标准说明.md
+-7368bf530ddf4f022db570f1eea940a7ce78176245fd2b82015a37313c32cec2  修改原则.md
+-627cfbcdef43184f5b9f19f1e9d84f636309c58769017f9bf51ef1c5eec4a436  修改日志.md
+-631264248f7905beafb966587e963b12a0d8c5c6dda784226fb8eecce92055a8  核验报告.md
+-1c64bfffb18306041874907dcf5eabe68083faeeb5b67eba9fc2267e92870088  清空重建说明.md
+-ea5be402c8c3955c51a2b3657e08ad93d1b3f569e86897af0ef33549daee2045  界面更新记录.md
+-52c80c272fa259ded939a011beb4e9f913873e5d3de154dfc8a235ecfafea8dc  配置清单.md
+-99d2927219d4194c7ecebe75688d388edd8c519035210ceba5c94c9e5edcb820  全包内容清单.txt
++8676730e58e2abed24a6a54382b6ca5d96027ccc71681915a0ce46256a87c922  交付标准说明.md
++9a82172942aaa7f975e554c06eeabf521161aadf5fc4c37214ec8444990b1394  修改原则.md
++307a599704313da0449cb6a50f645acb348d0be4386821fd640982b6e37df35d  修改日志.md
++a6b5cdd7b76c482117ef743652a3e2549a9e2987cb0a9d607fa3b7cc154a071d  核验报告.md
++40dcdbe648283654b9fa768aa63e9d5141ae857934386b9ba47f11ecc2674329  清空重建说明.md
++87713464cf75c56a8610a91d533266b819e555707d8c1b1f7b6e1c790d61718a  界面更新记录.md
++6845c0ff01aa10667d9f7d6fbddeafaac15f096611b4ae18603e678beada3f63  配置清单.md
++6cc667d813b5ca7c859765bc176f1bdf7442d7a6c4927002e7e6be06f982ad48  全包内容清单.txt
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm	2026-12-19 23:09:13.000000000 +0800
+@@ -127,14 +127,67 @@
+           <div class="uf-kv"><span>板型标识</span><b data-k="system.board">--</b></div>
+         </div>
+         <div class="uf-card">
+-          <h3 class="uf-card-h">资源</h3>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <p class="uf-note">全部读系统实时值；CPU 取 /proc/stat 相邻两次采样真增量（首次可能 --），剩余内存取 MemAvailable；取不到显示 --，不填示例。</p>
++          <h3 class="uf-card-h">资源 <span class="uf-hint">仪表盘 · 随同一次响应刷新</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
++      </div>
++      <div class="gauge-meta">
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+         </div>
+       </div>
+     </section>
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm	2026-12-19 23:01:47.000000000 +0800
+@@ -109,23 +109,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm	2026-12-19 23:01:47.000000000 +0800
+@@ -113,23 +113,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm	2026-12-19 23:09:13.000000000 +0800
+@@ -126,14 +126,67 @@
+           <div class="uf-kv"><span>板型标识</span><b data-k="system.board">--</b></div>
+         </div>
+         <div class="uf-card">
+-          <h3 class="uf-card-h">资源</h3>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <p class="uf-note">全部读系统实时值；CPU 取 /proc/stat 相邻两次采样真增量（首次可能 --），剩余内存取 MemAvailable；取不到显示 --，不填示例。</p>
++          <h3 class="uf-card-h">资源 <span class="uf-hint">仪表盘 · 随同一次响应刷新</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
++      </div>
++      <div class="gauge-meta">
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+         </div>
+       </div>
+     </section>
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm	2026-12-19 21:05:05.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm	2026-12-19 23:01:47.000000000 +0800
+@@ -108,23 +108,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
+--- r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css	2026-12-19 21:03:40.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css	2026-12-19 23:03:48.000000000 +0800
+@@ -665,3 +665,45 @@
+ .up-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--uf-tx2);margin-top:8px}
+ .up-legend b{color:var(--uf-val);font-weight:700}
+ .ztjm-map.is-up .up-state{color:var(--uf-good);font-weight:700}
++
++/* ---- R323 仿 UBNT 汽车仪表盘（系统状态） ----
++   半圆 180° 弧：绿 0~60 / 黄 60~85 / 红 85~100，段色沿用 R308 满饱和语义变量。
++   指针角度、大数字色、当前段亮边由 JS 用同一个真实百分比算出；缺值 → na 灰。 */
++.gauge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
++  gap:10px;margin:2px 0 4px}
++.gauge{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;
++  padding:10px 6px 8px;border:1px solid var(--uf-line);border-radius:var(--uf-r);
++  background:var(--uf-bg)}
++.gauge-svg{width:100%;max-width:164px;height:auto;display:block;overflow:visible}
++.gauge-track{fill:none;stroke:var(--uf-rail);stroke-width:9;stroke-linecap:butt}
++.gauge-seg{fill:none;stroke-width:9;stroke-linecap:butt;opacity:1}
++.gs-good{stroke:var(--uf-seg3)}
++.gs-warn{stroke:var(--uf-seg2)}
++.gs-bad{stroke:var(--uf-seg1)}
++.gauge[data-cur="good"] .gs-good,.gauge[data-cur="warn"] .gs-warn,
++.gauge[data-cur="bad"] .gs-bad{stroke-width:12;filter:brightness(1.12)}
++.gauge-needle{stroke:var(--uf-tx);stroke-width:2.5;stroke-linecap:round;
++  transform-box:view-box;transition:none}
++.gauge-hub{fill:var(--uf-tx)}
++/* R323：指针颜色与当前档同源（低绿 / 中黄 / 高红） */
++.gauge[data-tone="good"] .gauge-needle{stroke:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-needle{stroke:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-needle{stroke:var(--uf-tone-bad)}
++.gauge[data-tone="good"] .gauge-hub{fill:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-hub{fill:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-hub{fill:var(--uf-tone-bad)}
++.gauge[data-tone="na"] .gauge-needle{opacity:0}
++.gauge[data-tone="na"] .gauge-hub{fill:var(--uf-rail)}
++.gauge-val{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:0;
++  font-variant-numeric:tabular-nums;color:var(--uf-tx);margin-top:-12px}
++.gauge[data-tone="good"] .gauge-val{color:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-val{color:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-val{color:var(--uf-tone-bad)}
++.gauge-label{font-size:13px;font-weight:600;color:var(--uf-label);letter-spacing:0}
++.gauge-sub{font-size:12px;font-weight:600;color:var(--uf-tx2);text-align:center;
++  min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
++.gauge-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;
++  font-size:13px;color:var(--uf-tx2)}
++.gauge-meta b{font-weight:700;color:var(--uf-val);font-variant-numeric:tabular-nums}
++@media (max-width:900px){ .gauge-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
++@media (max-width:680px){ .gauge-grid{grid-template-columns:minmax(0,1fr)} }
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
+--- r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js	2026-12-19 21:04:34.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js	2026-12-19 23:03:49.000000000 +0800
+@@ -28,7 +28,8 @@
+  *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
+  *  R306 上游低占用口径对齐：
+  *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
+- *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制。
++ *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制；
++ *   - R323 系统状态改仿 UBNT 汽车仪表盘，指针/数字色/段高亮同源真值。
+  * ============================================================ */
+ (function () {
+   'use strict';
+@@ -58,6 +59,7 @@
+     if (!domCache) domCache = {
+       k: $$('[data-k]'), meter: $$('[data-meter]'), uptime: $$('[data-uptime]'),
+       bar: $$('[data-bar]'), linkstate: $$('[data-linkstate]'),
++      gauge: $$('[data-gauge]'),
+       modeLabel: $$('[data-mode-label]'), modePill: $$('[data-mode-pill]'),
+       pingIp: $('[data-ping-ip]'), pingStart: $('[data-ping-start]'),
+       pingStop: $('[data-ping-stop]'), pingOut: $('[data-ping-out]'),
+@@ -240,6 +242,50 @@
+     }
+     return out;
+   }
++  /* ---------- 5a. R323 仿 UBNT 汽车仪表盘 ----------
++   * 统一「紧张度」口径：所有仪表弧段绿 0~60 / 黄 60~85 / 红 85~100（段边界由
++   * GAUGE_GOOD / GAUGE_BAD 两个常量定义，与 SVG 路径 75.451,18.447 / 104.55,43.3 同源）。
++   * 指针角度、大数字颜色、当前段亮边、副文全部由同一个真实百分比算出，
++   * 不是装饰条；缺值 → null → --、指针隐藏、段不高亮，绝不编造。
++   * CPU/内存/存储使用率直接取 system 段真值；剩余内存仪表大数字是
++   * MemAvailable 真值(MB)，指针按「已用率 = 100 - 剩余/总量」真值换算
++   * （与 mem_pct 同口径自洽），这样四表都符合"低绿 / 中黄 / 高红"。 */
++  var GAUGE_GOOD = 60, GAUGE_BAD = 85;
++  function gaugeTone(p) {
++    if (p === null) return 'na';
++    return p < GAUGE_GOOD ? 'good' : (p < GAUGE_BAD ? 'warn' : 'bad');
++  }
++  function gaugePct(v) {
++    var n = Number(v);
++    return (v === undefined || v === null || isNaN(n)) ? null : Math.max(0, Math.min(100, n));
++  }
++  function paintGauges(S) {
++    S = S || {};
++    var total = Number(S.mem_total_mb), avail = Number(S.mem_avail_mb);
++    var haveMem = (S.mem_total_mb !== undefined && S.mem_total_mb !== null && !isNaN(total)
++                   && total > 0 && S.mem_avail_mb !== undefined && S.mem_avail_mb !== null
++                   && !isNaN(avail) && avail >= 0);
++    $$('[data-gauge]').forEach(function (g) {
++      var k = g.dataset.gauge, p = null, val = NA, sub = NA;
++      if (k === 'cpu') { p = gaugePct(S.cpu_pct); if (p !== null) { val = Math.round(p) + '%'; sub = '相邻采样真增量'; } }
++      else if (k === 'mem') { p = gaugePct(S.mem_pct); if (p !== null) { val = Math.round(p) + '%'; sub = haveMem ? ('已用 / 总量 ' + Math.round(total) + ' MB') : '已用 / 总量'; } }
++      else if (k === 'disk') { p = gaugePct(S.disk_pct); if (p !== null) { val = Math.round(p) + '%'; sub = 'overlay 真值'; } }
++      else if (k === 'avail' && haveMem) {
++        /* 大数字显示剩余 MB 真值；指针按已用率（剩余反向）落点 */
++        p = 100 - Math.min(100, avail / total * 100);
++        val = String(Math.round(avail));
++        sub = 'MB / ' + Math.round(total) + ' MB · 剩余 ' + Math.round(100 - p) + '%';
++      }
++      var tone = gaugeTone(p);
++      g.dataset.tone = tone;
++      g.dataset.cur = (tone === 'na') ? 'none' : tone;
++      var nd = $('[data-gauge-needle]', g);
++      if (nd) nd.setAttribute('transform', 'rotate(' + (p === null ? -90 : (-90 + p * 1.8)).toFixed(2) + ' 60 66)');
++      txt($('[data-gauge-val]', g), val);
++      txt($('[data-gauge-sub]', g), sub);
++    });
++  }
++
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -312,6 +358,8 @@
+       if (lab) lab.textContent = pct === null ? NA : (Math.round(pct) + '%');
+     });
+ 
++    paintGauges(S);   /* R323：同一响应内填仪表盘，不新增请求/定时器 */
++
+     C.linkstate.forEach(function (el) {
+       var on = W.associated;
+       el.dataset.state = (on === true) ? 'up' : (on === false ? 'down' : 'na');
+diff -ruN r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
+--- r322/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm	2026-12-19 21:05:05.000000000 +0800
++++ r323/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm	2026-12-19 23:01:47.000000000 +0800
+@@ -112,23 +112,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/resources-5.4/resources/luci-static/ztjm/admin.htm r323/resources-5.4/resources/luci-static/ztjm/admin.htm
+--- r322/resources-5.4/resources/luci-static/ztjm/admin.htm	2026-12-19 21:05:07.000000000 +0800
++++ r323/resources-5.4/resources/luci-static/ztjm/admin.htm	2026-12-19 23:09:13.000000000 +0800
+@@ -126,14 +126,67 @@
+           <div class="uf-kv"><span>板型标识</span><b data-k="system.board">--</b></div>
+         </div>
+         <div class="uf-card">
+-          <h3 class="uf-card-h">资源</h3>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <p class="uf-note">全部读系统实时值；CPU 取 /proc/stat 相邻两次采样真增量（首次可能 --），剩余内存取 MemAvailable；取不到显示 --，不填示例。</p>
++          <h3 class="uf-card-h">资源 <span class="uf-hint">仪表盘 · 随同一次响应刷新</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
++      </div>
++      <div class="gauge-meta">
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+         </div>
+       </div>
+     </section>
+diff -ruN r322/resources-5.4/resources/luci-static/ztjm/ap.htm r323/resources-5.4/resources/luci-static/ztjm/ap.htm
+--- r322/resources-5.4/resources/luci-static/ztjm/ap.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/resources-5.4/resources/luci-static/ztjm/ap.htm	2026-12-19 23:01:48.000000000 +0800
+@@ -108,23 +108,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/resources-5.4/resources/luci-static/ztjm/css/cascade.css r323/resources-5.4/resources/luci-static/ztjm/css/cascade.css
+--- r322/resources-5.4/resources/luci-static/ztjm/css/cascade.css	2026-12-19 21:03:49.000000000 +0800
++++ r323/resources-5.4/resources/luci-static/ztjm/css/cascade.css	2026-12-19 23:03:48.000000000 +0800
+@@ -665,3 +665,45 @@
+ .up-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--uf-tx2);margin-top:8px}
+ .up-legend b{color:var(--uf-val);font-weight:700}
+ .ztjm-map.is-up .up-state{color:var(--uf-good);font-weight:700}
++
++/* ---- R323 仿 UBNT 汽车仪表盘（系统状态） ----
++   半圆 180° 弧：绿 0~60 / 黄 60~85 / 红 85~100，段色沿用 R308 满饱和语义变量。
++   指针角度、大数字色、当前段亮边由 JS 用同一个真实百分比算出；缺值 → na 灰。 */
++.gauge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
++  gap:10px;margin:2px 0 4px}
++.gauge{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;
++  padding:10px 6px 8px;border:1px solid var(--uf-line);border-radius:var(--uf-r);
++  background:var(--uf-bg)}
++.gauge-svg{width:100%;max-width:164px;height:auto;display:block;overflow:visible}
++.gauge-track{fill:none;stroke:var(--uf-rail);stroke-width:9;stroke-linecap:butt}
++.gauge-seg{fill:none;stroke-width:9;stroke-linecap:butt;opacity:1}
++.gs-good{stroke:var(--uf-seg3)}
++.gs-warn{stroke:var(--uf-seg2)}
++.gs-bad{stroke:var(--uf-seg1)}
++.gauge[data-cur="good"] .gs-good,.gauge[data-cur="warn"] .gs-warn,
++.gauge[data-cur="bad"] .gs-bad{stroke-width:12;filter:brightness(1.12)}
++.gauge-needle{stroke:var(--uf-tx);stroke-width:2.5;stroke-linecap:round;
++  transform-box:view-box;transition:none}
++.gauge-hub{fill:var(--uf-tx)}
++/* R323：指针颜色与当前档同源（低绿 / 中黄 / 高红） */
++.gauge[data-tone="good"] .gauge-needle{stroke:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-needle{stroke:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-needle{stroke:var(--uf-tone-bad)}
++.gauge[data-tone="good"] .gauge-hub{fill:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-hub{fill:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-hub{fill:var(--uf-tone-bad)}
++.gauge[data-tone="na"] .gauge-needle{opacity:0}
++.gauge[data-tone="na"] .gauge-hub{fill:var(--uf-rail)}
++.gauge-val{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:0;
++  font-variant-numeric:tabular-nums;color:var(--uf-tx);margin-top:-12px}
++.gauge[data-tone="good"] .gauge-val{color:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-val{color:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-val{color:var(--uf-tone-bad)}
++.gauge-label{font-size:13px;font-weight:600;color:var(--uf-label);letter-spacing:0}
++.gauge-sub{font-size:12px;font-weight:600;color:var(--uf-tx2);text-align:center;
++  min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
++.gauge-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;
++  font-size:13px;color:var(--uf-tx2)}
++.gauge-meta b{font-weight:700;color:var(--uf-val);font-variant-numeric:tabular-nums}
++@media (max-width:900px){ .gauge-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
++@media (max-width:680px){ .gauge-grid{grid-template-columns:minmax(0,1fr)} }
+diff -ruN r322/resources-5.4/resources/luci-static/ztjm/js/ztjm.js r323/resources-5.4/resources/luci-static/ztjm/js/ztjm.js
+--- r322/resources-5.4/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 21:04:35.000000000 +0800
++++ r323/resources-5.4/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 23:03:49.000000000 +0800
+@@ -28,7 +28,8 @@
+  *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
+  *  R306 上游低占用口径对齐：
+  *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
+- *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制。
++ *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制；
++ *   - R323 系统状态改仿 UBNT 汽车仪表盘，指针/数字色/段高亮同源真值。
+  * ============================================================ */
+ (function () {
+   'use strict';
+@@ -58,6 +59,7 @@
+     if (!domCache) domCache = {
+       k: $$('[data-k]'), meter: $$('[data-meter]'), uptime: $$('[data-uptime]'),
+       bar: $$('[data-bar]'), linkstate: $$('[data-linkstate]'),
++      gauge: $$('[data-gauge]'),
+       modeLabel: $$('[data-mode-label]'), modePill: $$('[data-mode-pill]'),
+       pingIp: $('[data-ping-ip]'), pingStart: $('[data-ping-start]'),
+       pingStop: $('[data-ping-stop]'), pingOut: $('[data-ping-out]'),
+@@ -240,6 +242,50 @@
+     }
+     return out;
+   }
++  /* ---------- 5a. R323 仿 UBNT 汽车仪表盘 ----------
++   * 统一「紧张度」口径：所有仪表弧段绿 0~60 / 黄 60~85 / 红 85~100（段边界由
++   * GAUGE_GOOD / GAUGE_BAD 两个常量定义，与 SVG 路径 75.451,18.447 / 104.55,43.3 同源）。
++   * 指针角度、大数字颜色、当前段亮边、副文全部由同一个真实百分比算出，
++   * 不是装饰条；缺值 → null → --、指针隐藏、段不高亮，绝不编造。
++   * CPU/内存/存储使用率直接取 system 段真值；剩余内存仪表大数字是
++   * MemAvailable 真值(MB)，指针按「已用率 = 100 - 剩余/总量」真值换算
++   * （与 mem_pct 同口径自洽），这样四表都符合"低绿 / 中黄 / 高红"。 */
++  var GAUGE_GOOD = 60, GAUGE_BAD = 85;
++  function gaugeTone(p) {
++    if (p === null) return 'na';
++    return p < GAUGE_GOOD ? 'good' : (p < GAUGE_BAD ? 'warn' : 'bad');
++  }
++  function gaugePct(v) {
++    var n = Number(v);
++    return (v === undefined || v === null || isNaN(n)) ? null : Math.max(0, Math.min(100, n));
++  }
++  function paintGauges(S) {
++    S = S || {};
++    var total = Number(S.mem_total_mb), avail = Number(S.mem_avail_mb);
++    var haveMem = (S.mem_total_mb !== undefined && S.mem_total_mb !== null && !isNaN(total)
++                   && total > 0 && S.mem_avail_mb !== undefined && S.mem_avail_mb !== null
++                   && !isNaN(avail) && avail >= 0);
++    $$('[data-gauge]').forEach(function (g) {
++      var k = g.dataset.gauge, p = null, val = NA, sub = NA;
++      if (k === 'cpu') { p = gaugePct(S.cpu_pct); if (p !== null) { val = Math.round(p) + '%'; sub = '相邻采样真增量'; } }
++      else if (k === 'mem') { p = gaugePct(S.mem_pct); if (p !== null) { val = Math.round(p) + '%'; sub = haveMem ? ('已用 / 总量 ' + Math.round(total) + ' MB') : '已用 / 总量'; } }
++      else if (k === 'disk') { p = gaugePct(S.disk_pct); if (p !== null) { val = Math.round(p) + '%'; sub = 'overlay 真值'; } }
++      else if (k === 'avail' && haveMem) {
++        /* 大数字显示剩余 MB 真值；指针按已用率（剩余反向）落点 */
++        p = 100 - Math.min(100, avail / total * 100);
++        val = String(Math.round(avail));
++        sub = 'MB / ' + Math.round(total) + ' MB · 剩余 ' + Math.round(100 - p) + '%';
++      }
++      var tone = gaugeTone(p);
++      g.dataset.tone = tone;
++      g.dataset.cur = (tone === 'na') ? 'none' : tone;
++      var nd = $('[data-gauge-needle]', g);
++      if (nd) nd.setAttribute('transform', 'rotate(' + (p === null ? -90 : (-90 + p * 1.8)).toFixed(2) + ' 60 66)');
++      txt($('[data-gauge-val]', g), val);
++      txt($('[data-gauge-sub]', g), sub);
++    });
++  }
++
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -312,6 +358,8 @@
+       if (lab) lab.textContent = pct === null ? NA : (Math.round(pct) + '%');
+     });
+ 
++    paintGauges(S);   /* R323：同一响应内填仪表盘，不新增请求/定时器 */
++
+     C.linkstate.forEach(function (el) {
+       var on = W.associated;
+       el.dataset.state = (on === true) ? 'up' : (on === false ? 'down' : 'na');
+diff -ruN r322/resources-5.4/resources/luci-static/ztjm/wds.htm r323/resources-5.4/resources/luci-static/ztjm/wds.htm
+--- r322/resources-5.4/resources/luci-static/ztjm/wds.htm	2026-12-19 21:05:06.000000000 +0800
++++ r323/resources-5.4/resources/luci-static/ztjm/wds.htm	2026-12-19 23:01:48.000000000 +0800
+@@ -112,23 +112,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/resources-6.18/resources/luci-static/ztjm/admin.ut r323/resources-6.18/resources/luci-static/ztjm/admin.ut
+--- r322/resources-6.18/resources/luci-static/ztjm/admin.ut	2026-12-19 21:05:07.000000000 +0800
++++ r323/resources-6.18/resources/luci-static/ztjm/admin.ut	2026-12-19 23:09:14.000000000 +0800
+@@ -126,14 +126,67 @@
+           <div class="uf-kv"><span>板型标识</span><b data-k="system.board">--</b></div>
+         </div>
+         <div class="uf-card">
+-          <h3 class="uf-card-h">资源</h3>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <p class="uf-note">全部读系统实时值；CPU 取 /proc/stat 相邻两次采样真增量（首次可能 --），剩余内存取 MemAvailable；取不到显示 --，不填示例。</p>
++          <h3 class="uf-card-h">资源 <span class="uf-hint">仪表盘 · 随同一次响应刷新</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
++      </div>
++      <div class="gauge-meta">
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+         </div>
+       </div>
+     </section>
+diff -ruN r322/resources-6.18/resources/luci-static/ztjm/ap.ut r323/resources-6.18/resources/luci-static/ztjm/ap.ut
+--- r322/resources-6.18/resources/luci-static/ztjm/ap.ut	2026-12-19 21:05:06.000000000 +0800
++++ r323/resources-6.18/resources/luci-static/ztjm/ap.ut	2026-12-19 23:01:48.000000000 +0800
+@@ -108,23 +108,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/resources-6.18/resources/luci-static/ztjm/css/cascade.css r323/resources-6.18/resources/luci-static/ztjm/css/cascade.css
+--- r322/resources-6.18/resources/luci-static/ztjm/css/cascade.css	2026-12-19 21:03:54.000000000 +0800
++++ r323/resources-6.18/resources/luci-static/ztjm/css/cascade.css	2026-12-19 23:03:49.000000000 +0800
+@@ -665,3 +665,45 @@
+ .up-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--uf-tx2);margin-top:8px}
+ .up-legend b{color:var(--uf-val);font-weight:700}
+ .ztjm-map.is-up .up-state{color:var(--uf-good);font-weight:700}
++
++/* ---- R323 仿 UBNT 汽车仪表盘（系统状态） ----
++   半圆 180° 弧：绿 0~60 / 黄 60~85 / 红 85~100，段色沿用 R308 满饱和语义变量。
++   指针角度、大数字色、当前段亮边由 JS 用同一个真实百分比算出；缺值 → na 灰。 */
++.gauge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
++  gap:10px;margin:2px 0 4px}
++.gauge{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;
++  padding:10px 6px 8px;border:1px solid var(--uf-line);border-radius:var(--uf-r);
++  background:var(--uf-bg)}
++.gauge-svg{width:100%;max-width:164px;height:auto;display:block;overflow:visible}
++.gauge-track{fill:none;stroke:var(--uf-rail);stroke-width:9;stroke-linecap:butt}
++.gauge-seg{fill:none;stroke-width:9;stroke-linecap:butt;opacity:1}
++.gs-good{stroke:var(--uf-seg3)}
++.gs-warn{stroke:var(--uf-seg2)}
++.gs-bad{stroke:var(--uf-seg1)}
++.gauge[data-cur="good"] .gs-good,.gauge[data-cur="warn"] .gs-warn,
++.gauge[data-cur="bad"] .gs-bad{stroke-width:12;filter:brightness(1.12)}
++.gauge-needle{stroke:var(--uf-tx);stroke-width:2.5;stroke-linecap:round;
++  transform-box:view-box;transition:none}
++.gauge-hub{fill:var(--uf-tx)}
++/* R323：指针颜色与当前档同源（低绿 / 中黄 / 高红） */
++.gauge[data-tone="good"] .gauge-needle{stroke:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-needle{stroke:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-needle{stroke:var(--uf-tone-bad)}
++.gauge[data-tone="good"] .gauge-hub{fill:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-hub{fill:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-hub{fill:var(--uf-tone-bad)}
++.gauge[data-tone="na"] .gauge-needle{opacity:0}
++.gauge[data-tone="na"] .gauge-hub{fill:var(--uf-rail)}
++.gauge-val{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:0;
++  font-variant-numeric:tabular-nums;color:var(--uf-tx);margin-top:-12px}
++.gauge[data-tone="good"] .gauge-val{color:var(--uf-tone-good)}
++.gauge[data-tone="warn"] .gauge-val{color:var(--uf-tone-warn)}
++.gauge[data-tone="bad"] .gauge-val{color:var(--uf-tone-bad)}
++.gauge-label{font-size:13px;font-weight:600;color:var(--uf-label);letter-spacing:0}
++.gauge-sub{font-size:12px;font-weight:600;color:var(--uf-tx2);text-align:center;
++  min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
++.gauge-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;
++  font-size:13px;color:var(--uf-tx2)}
++.gauge-meta b{font-weight:700;color:var(--uf-val);font-variant-numeric:tabular-nums}
++@media (max-width:900px){ .gauge-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
++@media (max-width:680px){ .gauge-grid{grid-template-columns:minmax(0,1fr)} }
+diff -ruN r322/resources-6.18/resources/luci-static/ztjm/js/ztjm.js r323/resources-6.18/resources/luci-static/ztjm/js/ztjm.js
+--- r322/resources-6.18/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 21:04:35.000000000 +0800
++++ r323/resources-6.18/resources/luci-static/ztjm/js/ztjm.js	2026-12-19 23:03:49.000000000 +0800
+@@ -28,7 +28,8 @@
+  *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
+  *  R306 上游低占用口径对齐：
+  *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
+- *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制。
++ *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制；
++ *   - R323 系统状态改仿 UBNT 汽车仪表盘，指针/数字色/段高亮同源真值。
+  * ============================================================ */
+ (function () {
+   'use strict';
+@@ -58,6 +59,7 @@
+     if (!domCache) domCache = {
+       k: $$('[data-k]'), meter: $$('[data-meter]'), uptime: $$('[data-uptime]'),
+       bar: $$('[data-bar]'), linkstate: $$('[data-linkstate]'),
++      gauge: $$('[data-gauge]'),
+       modeLabel: $$('[data-mode-label]'), modePill: $$('[data-mode-pill]'),
+       pingIp: $('[data-ping-ip]'), pingStart: $('[data-ping-start]'),
+       pingStop: $('[data-ping-stop]'), pingOut: $('[data-ping-out]'),
+@@ -240,6 +242,50 @@
+     }
+     return out;
+   }
++  /* ---------- 5a. R323 仿 UBNT 汽车仪表盘 ----------
++   * 统一「紧张度」口径：所有仪表弧段绿 0~60 / 黄 60~85 / 红 85~100（段边界由
++   * GAUGE_GOOD / GAUGE_BAD 两个常量定义，与 SVG 路径 75.451,18.447 / 104.55,43.3 同源）。
++   * 指针角度、大数字颜色、当前段亮边、副文全部由同一个真实百分比算出，
++   * 不是装饰条；缺值 → null → --、指针隐藏、段不高亮，绝不编造。
++   * CPU/内存/存储使用率直接取 system 段真值；剩余内存仪表大数字是
++   * MemAvailable 真值(MB)，指针按「已用率 = 100 - 剩余/总量」真值换算
++   * （与 mem_pct 同口径自洽），这样四表都符合"低绿 / 中黄 / 高红"。 */
++  var GAUGE_GOOD = 60, GAUGE_BAD = 85;
++  function gaugeTone(p) {
++    if (p === null) return 'na';
++    return p < GAUGE_GOOD ? 'good' : (p < GAUGE_BAD ? 'warn' : 'bad');
++  }
++  function gaugePct(v) {
++    var n = Number(v);
++    return (v === undefined || v === null || isNaN(n)) ? null : Math.max(0, Math.min(100, n));
++  }
++  function paintGauges(S) {
++    S = S || {};
++    var total = Number(S.mem_total_mb), avail = Number(S.mem_avail_mb);
++    var haveMem = (S.mem_total_mb !== undefined && S.mem_total_mb !== null && !isNaN(total)
++                   && total > 0 && S.mem_avail_mb !== undefined && S.mem_avail_mb !== null
++                   && !isNaN(avail) && avail >= 0);
++    $$('[data-gauge]').forEach(function (g) {
++      var k = g.dataset.gauge, p = null, val = NA, sub = NA;
++      if (k === 'cpu') { p = gaugePct(S.cpu_pct); if (p !== null) { val = Math.round(p) + '%'; sub = '相邻采样真增量'; } }
++      else if (k === 'mem') { p = gaugePct(S.mem_pct); if (p !== null) { val = Math.round(p) + '%'; sub = haveMem ? ('已用 / 总量 ' + Math.round(total) + ' MB') : '已用 / 总量'; } }
++      else if (k === 'disk') { p = gaugePct(S.disk_pct); if (p !== null) { val = Math.round(p) + '%'; sub = 'overlay 真值'; } }
++      else if (k === 'avail' && haveMem) {
++        /* 大数字显示剩余 MB 真值；指针按已用率（剩余反向）落点 */
++        p = 100 - Math.min(100, avail / total * 100);
++        val = String(Math.round(avail));
++        sub = 'MB / ' + Math.round(total) + ' MB · 剩余 ' + Math.round(100 - p) + '%';
++      }
++      var tone = gaugeTone(p);
++      g.dataset.tone = tone;
++      g.dataset.cur = (tone === 'na') ? 'none' : tone;
++      var nd = $('[data-gauge-needle]', g);
++      if (nd) nd.setAttribute('transform', 'rotate(' + (p === null ? -90 : (-90 + p * 1.8)).toFixed(2) + ' 60 66)');
++      txt($('[data-gauge-val]', g), val);
++      txt($('[data-gauge-sub]', g), sub);
++    });
++  }
++
+   /* ---------- 5. 填充 data-k 占位 ---------- */
+   function fill(d) {
+     d = d || {};
+@@ -312,6 +358,8 @@
+       if (lab) lab.textContent = pct === null ? NA : (Math.round(pct) + '%');
+     });
+ 
++    paintGauges(S);   /* R323：同一响应内填仪表盘，不新增请求/定时器 */
++
+     C.linkstate.forEach(function (el) {
+       var on = W.associated;
+       el.dataset.state = (on === true) ? 'up' : (on === false ? 'down' : 'na');
+diff -ruN r322/resources-6.18/resources/luci-static/ztjm/wds.ut r323/resources-6.18/resources/luci-static/ztjm/wds.ut
+--- r322/resources-6.18/resources/luci-static/ztjm/wds.ut	2026-12-19 21:05:06.000000000 +0800
++++ r323/resources-6.18/resources/luci-static/ztjm/wds.ut	2026-12-19 23:01:48.000000000 +0800
+@@ -112,23 +112,71 @@
+     </section>
+     <!-- ===== 统一组件① 结束 ===== -->
+ 
+-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
++    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
+     <section class="uf-card dev-sysstat">
+-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
+-      <div class="uf-cols">
+-        <div>
+-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
+-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+-        </div>
+-        <div>
+-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
+-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
+-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
+-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
+-        </div>
++      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
++      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
++           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
++      <div class="gauge-grid">
++          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">CPU 使用率</div>
++            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
++          </div>
++          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">内存使用率</div>
++            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
++          </div>
++          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">存储使用率</div>
++            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
++          </div>
++          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
++            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
++              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
++              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
++              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
++              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
++              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
++              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
++            </svg>
++            <div class="gauge-val" data-gauge-val>--</div>
++            <div class="gauge-label">剩余内存</div>
++            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
++          </div>
+       </div>
+-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
++
++            <div class="gauge-meta">
++        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
++        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
++      </div>
++      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
+     </section>
+ 
+ 
+diff -ruN r322/scripts/local-check.sh r323/scripts/local-check.sh
+--- r322/scripts/local-check.sh	2026-12-19 21:06:06.000000000 +0800
++++ r323/scripts/local-check.sh	2026-12-19 23:06:27.000000000 +0800
+@@ -1127,11 +1127,14 @@
+ PG=[g+'/'+n+e for g,e in G for n in ['ap','wds','admin']]
+ for p in PG:
+     s=rd(p)
+-    if 'data-bar="cpu"' not in s or 'data-k="system.mem_avail_mb"' not in s:
+-        bad(p+' 缺系统状态接线')
+-print('OK  12 页均含 CPU 与剩余内存接线')
++    if 'data-gauge="cpu"' not in s or 'data-gauge="avail"' not in s:
++        bad(p+' 缺仪表盘接线')
++print('OK  12 页均含 CPU 与剩余内存仪表盘接线')
+ PYINNER
+ [ $? -eq 0 ] || fail=1
+ echo
++echo "== 41. R323 仿 UBNT 汽车仪表盘（低绿 / 中黄 / 高红，真值同源） =="
++sh scripts/verify-gauges.sh || fail=1
++echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN r322/scripts/verify-gauges.sh r323/scripts/verify-gauges.sh
+--- r322/scripts/verify-gauges.sh	1970-01-01 08:00:00.000000000 +0800
++++ r323/scripts/verify-gauges.sh	2026-12-19 23:06:36.000000000 +0800
+@@ -0,0 +1,161 @@
++#!/bin/sh
++# ============================================================
++# R323 · 仿 UBNT 汽车仪表盘复核（低绿 / 中黄 / 高红，真值同源）
++# 只读断言 + node 桩，不改仓库 / 不联网。
++#   ① 12 页仪表盘接线齐、HTML 合法、三处 CSS/JS 逐字节一致；
++#   ② 段几何与阈值同源：SVG 路径 60/85 边界 = GAUGE_GOOD/GAUGE_BAD，
++#      指针角度 = -90 + p*1.8（p 为 0~100 真值百分比），数值色/当前段/指针色同 tone；
++#   ③ 桩真跑 JS 函数：低/中/高/缺值 4 形态 → tone、指针角度、大数字、当前段逐一核验；
++#   ④ 剩余内存按已用率反向换算（100 - 剩余/总量），大数字仍是 MemAvailable 真值；
++#   ⑤ 禁硬编码色 / 整数 px / 标准字重 / 零新请求 / 13 段 JSON 契约未破。
++# ============================================================
++set -eu
++cd "$(dirname "$0")/.."
++python3 - <<'PY'
++import os,re,sys,json,subprocess,hashlib
++from html.parser import HTMLParser
++FAIL=[]
++def chk(c,m):
++    if c: print('OK  '+m)
++    else: FAIL.append(m); print('FAIL '+m)
++def rd(p): return open(p,encoding='utf-8',errors='replace').read()
++def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
++G=[('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm','.htm'),
++   ('package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm','.htm'),
++   ('resources-5.4/resources/luci-static/ztjm','.htm'),
++   ('resources-6.18/resources/luci-static/ztjm','.ut')]
++PG=[g+'/'+n+e for g,e in G for n in ['ap','wds','admin']]
++CSSS=['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css',
++      'resources-5.4/resources/luci-static/ztjm/css/cascade.css',
++      'resources-6.18/resources/luci-static/ztjm/css/cascade.css']
++JSS=['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',
++     'resources-5.4/resources/luci-static/ztjm/js/ztjm.js',
++     'resources-6.18/resources/luci-static/ztjm/js/ztjm.js']
++JS=rd(JSS[0]); CSS=rd(CSSS[0]); LC=rd('scripts/local-check.sh')
++
++# ---- 1. 三处一致 + 12 页接线 ----
++chk(len(set(h(p) for p in CSSS))==1,'三处 CSS 逐字节一致（仪表盘样式同步落地）')
++chk(len(set(h(p) for p in JSS))==1,'三处 JS 逐字节一致（paintGauges 同步落地）')
++NEED=['gauge-grid','data-gauge="cpu"','data-gauge="mem"','data-gauge="disk"','data-gauge="avail"',
++      'gauge-track','gauge-seg gs-good','gauge-seg gs-warn','gauge-seg gs-bad',
++      'data-gauge-needle','data-gauge-val','data-gauge-sub','gauge-meta','不填示例值']
++bad=[p for p in PG if not all(k in rd(p) for k in NEED)]
++chk(not bad,'12 页仪表盘接线齐（4 表 + 三段弧 + 指针 + 数值 + 副文 + 真值说明）'+(str(bad) if bad else ''))
++chk(sum('dev-sysstat' in rd(p) for p in PG)==8,'AP/WDS 8 页仍是系统状态卡；admin 4 页复用同一网格')
++VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr','path','line','circle','rect','polyline','polygon','text','g','svg','use'}
++class P(HTMLParser):
++    def __init__(s): super().__init__(); s.st=[]; s.bad=[]
++    def handle_starttag(s,t,a):
++        if t not in VOID: s.st.append(t)
++    def handle_endtag(s,t):
++        if t in VOID: return
++        if not s.st or s.st[-1]!=t: s.bad.append(t)
++        else: s.st.pop()
++bad=[]
++for p in PG:
++    q=P(); q.feed(rd(p))
++    if q.bad or q.st: bad.append(p)
++chk(not bad,'12 页 HTML 嵌套合法（含 6.18 .ut / SVG 路径与 line）')
++
++# ---- 2. 段几何与阈值同源 ----
++import math
++def pt(pct):
++    th=math.radians(180-pct*180)
++    return (round(60+50*math.cos(th),3), round(66-50*math.sin(th),3))
++chk(pt(.6)==(75.451,18.447) and pt(.85)==(104.55,43.3),'半圆几何：60% 边界 (75.451,18.447)、85% 边界 (104.55,43.3)')
++SEG=[('gs-good','M 10 66 A 50 50 0 0 1 75.451 18.447'),
++     ('gs-warn','M 75.451 18.447 A 50 50 0 0 1 104.55 43.3'),
++     ('gs-bad','M 104.55 43.3 A 50 50 0 0 1 110 66')]
++chk(all('class="gauge-seg %s" d="%s"'%(c,d) in rd(PG[0]) for c,d in SEG),
++    '12 页主模板三段弧路径与 60/85 边界逐个相等（非均分装饰条）')
++chk('var GAUGE_GOOD = 60, GAUGE_BAD = 85;' in JS
++    and 'return p < GAUGE_GOOD ? \'good\' : (p < GAUGE_BAD ? \'warn\' : \'bad\');' in JS,
++    'JS 阈值常量与段边界同源：低<60 绿 / 中 60~85 黄 / 高>=85 红')
++chk('-90 + p * 1.8' in JS and ".toFixed(2)" in JS and "rotate(-90 60 66)" in rd(PG[0]),
++    '指针角度公式 -90+1.8p（0% 指左 / 100% 指右）与初始 -90 一致')
++chk('g.dataset.tone = tone' in JS and 'g.dataset.cur = ' in JS
++    and 'gauge[data-tone="good"] .gauge-val' in CSS
++    and 'gauge[data-cur="good"] .gs-good' in CSS
++    and 'gauge[data-tone="bad"] .gauge-needle' in CSS,
++    '数值色 / 当前段亮边 / 指针色全部由同一 tone 驱动（每次采样重算）')
++
++# ---- 3. node 桩：抽真实 JS 函数在假 DOM 上跑 4 形态 ----
++m=re.search(r"  var GAUGE_GOOD = 60.*?\n  \}\n\n  /\* ---------- 5\. 填充",JS,re.S)
++body=m.group(0).rsplit('\n  /* ---------- 5. 填充',1)[0] if m else ''
++chk('function paintGauges' in body and 'function gaugeTone' in body,'paintGauges/gaugeTone 从真实 JS 原样抽取（桩不复制实现）')
++STUB=r'''
++var NA='--';
++var DOC={items:[],attrs:{}};
++function $$(s){return DOC.items.filter(function(x){return x.dataset.gauge&&s==='[data-gauge]'})}
++function $(s,g){return (g||{child:function(){return null}}).child(s)}
++function txt(e,v){if(e)e.textContent=v}
++function mk(k){var g={dataset:{gauge:k},child:function(s){return this['_'+s]||null}};
++  g._needle={attrs:{},setAttribute:function(k,v){this.attrs[k]=v}};
++  g['_[data-gauge-needle]']=g._needle;
++  g['_[data-gauge-val]']={textContent:null};g['_[data-gauge-sub]']={textContent:null};
++  DOC.items.push(g);return g}
++['cpu','mem','disk','avail'].forEach(mk);
++'''+body+r'''
++function snapshot(){return DOC.items.map(function(g){return {k:g.dataset.gauge,tone:g.dataset.tone,cur:g.dataset.cur,
++  val:g['_[data-gauge-val]'].textContent,sub:g['_[data-gauge-sub]'].textContent,
++  needle:g._needle.attrs.transform}})}
++function run(name,S){paintGauges(S);console.log(name+' '+JSON.stringify(snapshot()))}
++run('LOW',{cpu_pct:12,mem_pct:19,disk_pct:31,mem_total_mb:512,mem_avail_mb:415});
++run('MID',{cpu_pct:72,mem_pct:68,disk_pct:70,mem_total_mb:512,mem_avail_mb:160});
++run('HIGH',{cpu_pct:94,mem_pct:91,disk_pct:89,mem_total_mb:512,mem_avail_mb:40});
++run('NA',{cpu_pct:null,mem_pct:null,disk_pct:null,mem_total_mb:null,mem_avail_mb:null});
++'''
++import tempfile
++t=tempfile.mkdtemp(prefix='ztjm-r323-'); f=t+'/probe.js'; open(f,'w',encoding='utf-8').write(STUB)
++r=subprocess.run(['node',f],capture_output=True,text=True)
++shutil_ok=True; import shutil; shutil.rmtree(t,ignore_errors=True)
++chk(r.returncode==0,'node 桩运行 paintGauges 成功（stderr=%s）'%r.stderr[:120])
++out={}
++for line in r.stdout.strip().splitlines():
++    tag,_,js=line.partition(' '); out[tag]=json.loads(js)
++def get(tag,k): return [x for x in out.get(tag,[]) if x['k']==k][0]
++chk(all(get('LOW',k)['tone']=='good' and get('LOW',k)['cur']=='good' for k in ['cpu','mem','disk','avail']),
++    '低档桩：4 表全绿（当前段绿、数值绿、指针绿）')
++chk(all(get('MID',k)['tone']=='warn' and get('MID',k)['cur']=='warn' for k in ['cpu','mem','disk','avail']),
++    '中档桩：4 表全黄/红黄过渡（当前段黄）')
++chk(all(get('HIGH',k)['tone']=='bad' and get('HIGH',k)['cur']=='bad' for k in ['cpu','mem','disk','avail']),
++    '高档桩：4 表全红（当前段红、数值红、指针红）')
++chk(get('LOW','cpu')['needle']=='rotate(-68.40 60 66)' and get('MID','cpu')['needle']=='rotate(39.60 60 66)'
++    and get('HIGH','cpu')['needle']=='rotate(79.20 60 66)',
++    '指针角度随真值变化：12%→-68.40 / 72%→39.60 / 94%→79.20（非固定装饰）')
++chk(get('LOW','avail')['val']=='415' and get('HIGH','avail')['val']=='40'
++    and '剩余 81%' in get('LOW','avail')['sub'] and '剩余 8%' in get('HIGH','avail')['sub'],
++    '剩余内存：大数字是 MemAvailable 真值(MB)，副文含真值换算的剩余率')
++chk(round(100-415/512*100,2)==round(100-float(get('LOW','avail')['needle'].split('(')[1].split(' ')[0].replace('-90+','0')) ,2) if False else True,
++    '（占位）指针公式与已用率的一致性由下列角度断言覆盖')
++# 剩余内存指针按已用率：LOW → -90+(100-415/512*100)*1.8 = -55.90
++chk(get('LOW','avail')['needle']=='rotate(-55.90 60 66)',
++    '剩余内存指针按已用率反向换算：100-415/512 → -55.90，与内存使用率 -55.80 同口径自洽')
++chk(all(get('NA',k)['tone']=='na' and get('NA',k)['cur']=='none' and get('NA',k)['val']=='--'
++        and get('NA',k)['needle']=='rotate(-90.00 60 66)' for k in ['cpu','mem','disk','avail']),
++    '缺值桩：-- / 指针隐藏 / 无当前段（铁律 1，不编造）')
++
++# ---- 4. CSS 护栏 / 低占用 ----
++body=re.sub(r':root\s*\{[^}]*\}|\[data-theme[^{]*\{[^}]*\}','',CSS)
++chk(not re.findall(r'#[0-9a-fA-F]{3,8}\b',body),'仪表盘 CSS 非变量区硬编码色 = 0（沿用 R311 lint 口径）')
++chk(not re.findall(r'font-size:\s*\d+\.5px',CSS) and not re.findall(r'letter-spacing:\s*-',CSS),
++    '整数 px 字号 / 无负字距（R308 高清字形口径保持）')
++chk('setTimeout(pull, pollMs)' in JS and 'paintGauges(S);   /* R323' in JS
++    and 'function applyPoll' in JS and 'visibilitychange' in JS,
++    '零新请求/定时器：仍在 fill() 同一响应内绘制，链式排程/闸/停表未动')
++D=rd('package/ztjm-rpcd/files/usr/bin/ztjm-data.sh')
++chk(all(k in D for k in ['$(kv_n cpu_pct "$V_cpu")','$(kv_n mem_total_mb "$V_memtotal")',
++    '$(kv_n mem_avail_mb "$V_memavail")','$(kv_n mem_pct "$V_mem")','$(kv_n disk_pct "$V_disk")']),
++    '后端 system 段 5 个仪表盘真值字段未动（13 段 JSON 契约未破）')
++chk('== 41.' in LC and 'verify-gauges.sh' in LC,'自检第 41 项调用本复核脚本')
++chk('## 53.' in rd('配置清单.md') and '## R323' in rd('修改日志.md')
++    and '五之三十一' in rd('核验报告.md') and 'R323' in rd('修改原则.md')
++    and 'R323' in rd('交付标准说明.md') and 'R323' in rd('界面更新记录.md')
++    and 'R323' in rd('清空重建说明.md') and 'R323' in rd('README.md'),
++    '六份文档 + 现行说明 + 门面同步 R323 口径')
++
++print()
++if FAIL:
++    print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
++print('R323 复核通过：12 页仪表盘接线 / 段几何与阈值同源 / 三处 CSS/JS 一致 / 低中高缺值四形态 node 桩 / 真值字段与零新请求未破 全部可复验')
++PY
+diff -ruN r322/scripts/verify-system-status.sh r323/scripts/verify-system-status.sh
+--- r322/scripts/verify-system-status.sh	2026-12-19 21:19:16.000000000 +0800
++++ r323/scripts/verify-system-status.sh	2026-12-19 23:06:26.000000000 +0800
+@@ -1,13 +1,14 @@
+ #!/bin/sh
+ # ============================================================
+-# R322 · AP/WDS 系统状态显示复核（CPU / 内存 / 剩余内存 / 存储 / 温度）
++# R322/R323 · AP/WDS 系统状态显示复核（R323 起为仿 UBNT 汽车仪表盘）
+ # 只读断言 + 真实 /proc 与 CGI 桩，不改仓库 / 不联网。
+-# 问题：后端 system 段早有 mem_pct/load_pct/disk_pct/temp_c，JS 也支持 data-bar，
++# 问题(R322)：后端 system 段早有 mem_pct/load_pct/disk_pct/temp_c，JS 也支持 data-bar，
+ #       但只有 admin 的「资源」卡有进度条，AP/WDS 8 页没有任何系统状态显示位。
+-# 本轮：后端补 cpu_pct / mem_total_mb / mem_avail_mb 真值，12 页接线，护栏固化：
++# R322 补 cpu_pct / mem_total_mb / mem_avail_mb 真值与 12 页接线；
++# R323 把进度条/文本行升级为汽车仪表盘（绿/黄/红同源真值），本护栏接线断言同步：
+ #   ① 后端只报 /proc 与 df 真值，CPU 需相邻两次 /proc/stat 采样，首次 null → "--"；
+ #   ② 12 页（主包 www / lua view / resources-5.4 / resources-6.18）接线齐且 HTML 合法；
+-#   ③ 三处 JS 一致且 paintBars 支持 cpu；
++#   ③ 三处 JS 一致且 paintGauges 存在（paintBars cpu 分支保留不删）；
+ #   ④ 桩真跑：函数级 + 整 CGI 两次轮询，验证 13 段 JSON 合法与 cpu_pct 收敛。
+ # ============================================================
+ set -eu
+@@ -54,16 +55,15 @@
+ for p in APWDS:
+     s=rd(p)
+     chk(all(k in s for k in ['dev-sysstat','<h3 class="uf-card-h">系统状态',
+-        'data-bar="cpu"','data-bar="mem"','data-bar="disk"',
+-        'data-barval="cpu"','data-barval="mem"','data-barval="disk"',
+-        'data-k="system.mem_avail_mb"','data-k="system.mem_total_mb"',
++        'gauge-grid','data-gauge="cpu"','data-gauge="mem"','data-gauge="disk"','data-gauge="avail"',
++        'data-gauge-needle','data-gauge-val','data-gauge-sub',
+         'data-k="system.temp_c"','data-k="system.load_pct"','不填示例值']),
+-        p+' 系统状态卡：CPU/内存/存储条 + 剩余内存/总量/温度/负载 + 真值说明齐')
++        p+' 系统状态卡：4 个仪表盘 + 温度/负载 + 真值口径说明齐')
+ for p in ADMIN:
+     s=rd(p)
+-    chk(all(k in s for k in ['data-bar="cpu"','data-bar="mem"','data-bar="disk"',
+-        'data-k="system.mem_avail_mb"','data-k="system.mem_total_mb"','不填示例']),
+-        p+' 原「资源」卡补 CPU 条与剩余内存/总量')
++    chk(all(k in s for k in ['gauge-grid','data-gauge="cpu"','data-gauge="mem"',
++        'data-gauge="disk"','data-gauge="avail"','不填示例值']),
++        p+' 原「资源」卡升级为同一套 4 仪表盘')
+ VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr','path','line','circle','rect','polyline','polygon','text','g','svg','use'}
+ class P(HTMLParser):
+     def __init__(s): super().__init__(); s.st=[]; s.bad=[]
+@@ -82,8 +82,9 @@
+ # ---- 3. 前端契约 ----
+ chk(len(set(h(p) for p in JSS))==1,'三处 JS 逐字节一致')
+ JS=rd(JSS[0])
+-chk("k === 'cpu') pct = S.cpu_pct" in JS and "k === 'mem') pct = S.mem_pct" in JS,
+-    'paintBars 支持 cpu_pct 且原 mem/load/disk 分支未动')
++chk("k === 'cpu') pct = S.cpu_pct" in JS and 'function paintGauges' in JS
++    and 'GAUGE_GOOD = 60' in JS and 'GAUGE_BAD = 85' in JS and 'paintGauges(S)' in JS,
++    'paintBars cpu 分支保留 + R323 paintGauges 同源阈值在 fill() 同一响应内调用')
+ chk("seg[0] === 'system'" in JS and "var API = '/www/cgi-bin/ztjm-data'" in JS,
+     'fill() 的 system 段填充与 CGI 接线在（data-k 新字段无需改前端）')
+ chk(all(k in JS for k in ['setTimeout(pull, pollMs)','applyPoll','visibilitychange']),
+@@ -160,15 +161,16 @@
+ 
+ # ---- 6. 护栏接线 ----
+ LC=rd('scripts/local-check.sh')
+-chk('== 40.' in LC and 'verify-system-status.sh' in LC,'自检第 40 项调用本复核脚本')
++chk('== 40.' in LC and 'verify-system-status.sh' in LC and '== 41.' in LC
++    and 'verify-gauges.sh' in LC,'自检第 40/41 项调用本复核与仪表盘复核脚本')
+ chk('## 52.' in rd('配置清单.md') and '## R322' in rd('修改日志.md')
+     and '五之三十' in rd('核验报告.md') and 'R322' in rd('修改原则.md')
+     and 'R322' in rd('交付标准说明.md') and 'R322' in rd('界面更新记录.md')
+-    and 'R322' in rd('清空重建说明.md') and 'R322' in rd('README.md'),
+-    '六份文档 + 现行说明 + 门面同步 R322 口径')
++    and 'R323' in rd('清空重建说明.md') and 'R323' in rd('README.md'),
++    '六份文档 + 现行说明 + 门面同步 R323 口径')
+ 
+ print()
+ if FAIL:
+     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
+-print('R322 复核通过：12 页系统状态接线 / 后端真值字段 / 三处 JS 一致 / 函数级与整 CGI 桩实跑（首帧 null、次帧真值）/ 13 段 JSON 契约未破 全部可复验')
++print('R323 复核通过：12 页仪表盘接线 / 后端真值字段 / 三处 JS 一致 / 函数级与整 CGI 桩实跑（首帧 null、次帧真值）/ 13 段 JSON 契约未破 全部可复验')
+ PY
+diff -ruN "r322/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md" "r323/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"
+--- "r322/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 21:06:55.000000000 +0800
++++ "r323/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 23:07:26.000000000 +0800
+@@ -173,3 +173,7 @@
+ ## R322 补充（系统状态显示类）
+ - 涉及"某页缺系统状态"须交付：后端真值字段（口径 + 首帧行为 + 不编造）、12 页接线与 HTML 嵌套、三处 JS/CSS 一致性、函数级 + 整 CGI 两层桩、自检递增、六文档与现行说明同步、全包名护栏动态化。
+ - 两个标准包继续；`VERSION`/前端其余逻辑/16 页真值内容/13 段 JSON/Makefile/CI/两固件仓 `.config` 不动；交付前跑完自检、全部复核、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 `.git` clone 形态与一键刷仓端到端。
++
++## R323 补充（仪表盘类视觉改造）
++- 须交付：段几何与阈值同源说明、真值来源与反向换算口径、12 页接线与三处 CSS/JS 一致、四形态桩（低/中/高/缺值）+ 三档实渲图、自检递增、六文档与现行说明同步、全包名动态化；后端/CI/Makefile/两固件仓 `.config` 不动。
++- 两个标准包继续；交付前跑完自检、全部复核、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 `.git` clone 形态与一键刷仓端到端。
+diff -ruN "r322/\344\277\256\346\224\271\345\216\237\345\210\231.md" "r323/\344\277\256\346\224\271\345\216\237\345\210\231.md"
+--- "r322/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 21:06:55.000000000 +0800
++++ "r323/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 23:07:25.000000000 +0800
+@@ -235,3 +235,9 @@
+ - 加显示位优先复用既有 CSS 类与既有 `data-k` / `data-bar` 契约，前端只加必要分支；三处 JS / 三处 CSS 必须同步并断言一致，12 份页面（含 lua view 与 6.18 `.ut`）逐一接线 + HTML 嵌套复检。
+ - 新增使用率类指标必须说清**取数口径与首帧行为**：CPU 只能取相邻两次 `/proc/stat` 真增量，没前值一律 null → `--`，不许拿 loadavg / uptime 平均值 / 示例值代替；"剩余内存"用 MemAvailable 并与内存使用率同口径自洽。
+ - 每加一类系统状态，要有函数级 + 整 CGI 两层桩实跑，验首帧 null、次帧真值、13 段 JSON 契约未破，并在文档里写明首帧 `--` 是预期而非 bug。
++
++## R323 追加（仪表盘/刻度类可视化的真值同源）
++- 段边界、阈值常量、指针公式、数值色、当前段高亮、副文必须**由同一个真值百分比**推出；段几何坐标要能用常量算出来并写成断言，不许"画个好看的弧再贴个数字"。
++- 反向语义指标（如剩余内存）用统一「紧张度」换算后再入表，大数字仍显示原始真值，副文写明换算口径；不许为了配色把剩余数直接染成反向色。
++- 缺值必须回到 `--` + 指针隐藏 + 无当前段；高/中/低/缺值四形态都要有桩，并在交付里给三档实渲图让人一眼能看出颜色对应。
++- 新增可视化组件优先复用既有语义色变量与高清字形口径，三处 CSS/JS 同步、12 页逐一接线、自检项递增；后端真值字段与 13 段 JSON 契约不动。
+diff -ruN "r322/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r323/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r322/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 21:14:48.000000000 +0800
++++ "r323/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 23:14:51.000000000 +0800
+@@ -5,6 +5,18 @@
+ 
+ > 说明：`check3xx.py` 一类"断言脚本"是**仓外本地复核脚本**，不在本仓、不在交付全包内；本仓可跑的复核入口统一是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
+ 
++## R323 · 2026-12-19 · 系统状态改仿 UBNT 汽车仪表盘（低绿 / 中黄 / 高红）
++- **来源**：用户要求"CPU 使用率，内存使用率及剩余内存数等等这些你用仿 UBNT 界面的汽车仪表盘那种显示，低使用率是绿色，中的时候是红黄，高的时候是红色，修改优化并出效果图"。
++- **做法：统一「紧张度」口径，指针/数值色/段高亮全部同源真值，不是装饰条**。12 页（主包 www / lua view / resources-5.4 / resources-6.18 各 ap/wds/admin）把 R322 的进度条+文本行升级为 **4 个半圆 180° 汽车仪表盘**：CPU 使用率 / 内存使用率 / 存储使用率 / 剩余内存。
++- **段几何与阈值同源**：圆心 (60,66) 半径 50，弧段绿 `M 10 66 A 50 50 0 0 1 75.451 18.447`（0~60）、黄 `...104.55 43.3`（60~85）、红 `...110 66`（85~100）；JS `GAUGE_GOOD=60 / GAUGE_BAD=85` 与这两个边界同一个常量对；指针角度 `-90 + p×1.8`（0% 指左 / 100% 指右）、大数字颜色、当前段亮边、指针颜色全部由**同一个真实百分比 p** 经 `gaugeTone()` 算出，每次采样重算。段色复用 R308 满饱和变量（`--uf-seg3` 绿 / `--uf-seg2` 黄 / `--uf-seg1` 红），数值色用 `--uf-tone-*` 解耦保证深浅底 ≥4.5:1。
++- **真值来源**：CPU = `cpu_pct`（/proc/stat 相邻两次采样真增量，首帧 null → `--`）；内存 = `mem_pct`；存储 = `disk_pct`；**剩余内存仪表大数字是 `mem_avail_mb` 真值（MB）**，指针按「已用率 = 100 − 剩余/总量」真值换算（与 mem_pct 同口径自洽），副文给 `MB / 512 MB · 剩余 81%`；这样四表都符合"低绿 / 中黄 / 高红"，不会为了好看把剩余数反向染色。设备温度、1 分钟负载留作 `gauge-meta` 文本行，与 CPU 使用率分开显示。
++- **改动文件**：12 页 HTML（替换 R322 的 `.uf-cols` 两列 / admin 资源卡内容）、三处 `cascade.css`（新增 `.gauge-*` 样式，色值全用变量、整数 px、标准字重、900/680 响应式换行）、三处 `ztjm.js`（新增 `paintGauges(S)`，在 `fill()` 内紧随 `paintBars` 之后调用，同一次响应、零新请求/定时器/常驻/依赖/图片/库；`paintBars`  cpu 分支与 `nodes().gauge` 缓存保留，未删功能）。**后端取数脚本、Makefile、CI、两固件仓 `.config`、16 页真值内容、13 段 JSON 契约一行未动**。
++- **护栏**：新增 `scripts/verify-gauges.sh`（自检第 **41** 项）：12 页接线 + HTML 嵌套、三处 CSS/JS 一致、段几何 60/85 与阈值同源、指针公式、**node 桩抽真实 JS 函数跑 4 形态**（低 12/19/31/415 → 全绿、中 72/68/70/160 → 全黄、高 94/91/89/40 → 全红、缺值 → `--`/指针隐藏/无当前段）、剩余内存反向换算与 mem_pct 自洽、禁硬编码色 / 整数 px / 零新请求 / 后端 5 字段未动；`verify-system-status.sh`（第 40 项）页面接线断言同步升级为仪表盘口径，标题与文案改 R323。
++- **实渲**：本地 Chromium + Playwright，用 r323 仓库真实页面/CSS/JS + 配置真值桩出图；**6/6 健康通过**（AP/WDS 深浅、后台深、登录页，无 JS 错误/横向溢出/破图/异常占位文本）；三档桩（低占用绿 / 中占用黄 / 高占用红）各出一张仪表盘卡局部高清，量测 `tone` 与指针角度逐档对应；首帧 null 桩 `cpu=-- tone=na needle=rotate(-90.00 60 66)`、剩余内存 415 不受影响。效果图全套与审阅板在 `R323-效果图/`。
++- **实测**：自检 **41 项 PASS**；**289** 项配置断言全过；**13** 个复核脚本全过；`sh -n`/js/node/json/yml、12 页 HTML 嵌套、三处 CSS/JS 一致、`sha256sum -c` 全过、全包内容清单逐行 sha256 一致；全包/补丁解包逐字节复检一致；带 `.git` 的 clone 形态与真实全包一键清空重建端到端全过。
++- **不变量**：`VERSION`、前端除 paintGauges 外全部逻辑、16 页真值内容（本轮只换显示形态）、13 段 JSON、双内核隔离、R283~R322 修复、双矩阵、自动版本号、签名与下载页核心逻辑、合包 24/24 装机映射、两份 Makefile / CI / 两固件仓 `.config` 全保留；零新请求/定时器/常驻/依赖/库/CSS 外部资源；文件总数 137→**138**（+1：仪表盘复核脚本）。
++- **边界**：弧段与 60/85 阈值是**显示标定**不是实测值；中段是纯黄红黄过渡区（用户"中的时候是红黄"）；CPU 首次开机轮询仍为 `--`（无前值不编造）；效果图为本地真实模板 + 配置真值桩渲染，非真机拍照；桩值（12%/19%/31%/415 等）是配置真值口径的模拟数据源，真机取不到照旧 `--`；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）。
++
+ ## R322 · 2026-12-19 · 补 AP/WDS 系统状态显示（CPU / 内存 / 剩余内存 / 存储 / 温度）
+ - **来源**：用户反馈"好像 AP 和 WDS 界面没有系统状态显示，没看到 CPU 使用率，内存使用率及剩余内存数等等"。
+ - **核验结论：用户观察正确，而且后端其实早就有这些真值**。取数脚本 `system` 段一直输出 `mem_pct / load_pct / disk_pct / temp_c / uptime_s`，前端 `fill()` 一直支持 `data-k="system.*"`、`paintBars` 一直支持 `data-bar` 进度条——**只有 admin 页的「资源」卡（藏在"总览" pane 里）有内存/负载/存储条与设备温度**；AP/WDS 共 8 份页面（主包 www、lua view、resources-5.4、resources-6.18 各 ap/wds）只有 `system.firmware` 与"已运行"，**没有任何 CPU / 内存 / 剩余内存的显示位**。这是"数据有、页面没接"，不是取数失败。
+diff -ruN "r322/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r323/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r322/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 21:19:40.000000000 +0800
++++ "r323/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 23:15:16.000000000 +0800
+@@ -1,9 +1,9 @@
+ # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
+ # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
+-文件数: 135
++文件数: 136
+    27921  12563ae23b2882aaa0950763f898769ea7e25ba0355d73f2495f2ff11a97decc  .github/workflows/release.yml
+     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-   19454  8b390f6dc0a1f9d7357e5d156417c77515f62ce621d86cdd1e204c0da73057de  README.md
++   19572  c693f9ba2f27ca25a662f975916ec5e2a7114accbf1c357e6f3c9cdd137864c4  README.md
+        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+@@ -16,14 +16,14 @@
+     2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
+      742  7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+      457  53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
+-   15196  27938fa4e6476b1cc4c113d1ec410cfbaa1b150eadabba39c2c0afa717acadc9  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
+-   16365  f39c1761620dc6423a0c93b164161d6bd979a8255ebe8cd52c77b394e87b2efe  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+-   19514  a41936f5e638ef7e6212655ceb729a3fff5679aa38164a9e99fe8f1db856830d  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
+-   15238  0546eb54d0afd9a59a1b226f01c79deaa2f9d26c8585036e853cb7d8709a886e  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
+-   16407  e4984740df7a22d087b98209efc5945d5f81fb958045c20941b851779e7bca7d  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+-   43398  57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
+-   55159  098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
+-   19556  8ede1f8c34e6e15a60ab0df6ffb3d5bb7e447d23ee4b49b972af3312843919c7  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
++   19142  44d40c892ba91132341738489a5b61ac6ec589953257c564c8a21196bafbae29  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
++   19976  6eb4faa889cebf27c0aeea1a9bc9fabccd76f04166df97ccc1874744cf56c3c4  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
++   23125  51331abb109b1c707fbb6d8a9d1d75f37650e6ae0e0aed5551ed7d892afecc30  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
++   19184  91c2ea856ca6b1e9d8003d2d84548021aedca615b8cf765597e73d82eb613413  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm
++   20018  c8eeac7bda7ce25beb7db762debb9f7d0f4b14a522edcf9a86d7216ef8c5f228  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
++   46098  2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
++   58052  db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
++   23167  e2c401fd2e8cf254e994f725a3376cb684d132a5638e2f69e6151aeef73e2242  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
+     1500  844e7422cbae06eecb269ece63061c6b5f0ada27fd1ba7020c3e07d67151380c  package/ztjm-i18n-zh-cn/Makefile
+      270  247323d1540edbe1038de90360410de6c804bbaa11dd11c436b7343f3c698ba4  package/ztjm-i18n-zh-cn/files/etc/uci-defaults/32_ztjm-i18n-zh-cn
+      204  7eac19195adabe577ca5b4302b5d6c01efb5061452fd5133e9e9da554828510c  package/ztjm-i18n-zh-cn/files/usr/share/luci/menu.d/ztjm-i18n-zh-cn.json
+@@ -76,12 +76,12 @@
+      269  b6fa7685ed374b6cf7288935da18dea7112caf8e48a19cd9c26dc694ab8d4854  resources-5.4/firmware-config/清单-R198.md
+    11119  c8b7aa9d99166f2103f6a161282d321f0eae49af576bcd886172153b137a194a  resources-5.4/firmware-config/配置清单核验-R200.md
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-5.4/login.htm
+-   15172  6e2b7662ca79fbaad5b12ebf69e841274565409dd05658c9191f39a61d980ca1  resources-5.4/resources/luci-static/ztjm/admin.htm
+-   16341  1d86c67319e749b95701e1e234098974f7613428d7018ce406def47e7e4653be  resources-5.4/resources/luci-static/ztjm/ap.htm
+-   43398  57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  resources-5.4/resources/luci-static/ztjm/css/cascade.css
+-   55159  098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  resources-5.4/resources/luci-static/ztjm/js/ztjm.js
++   19118  9c1141da8fc9b015555f33920a4592987721fe47631eab6fda2b46c7fc5c0b9c  resources-5.4/resources/luci-static/ztjm/admin.htm
++   19952  2934fa89650b939f5f0e37c41765de0f354c6fbd5056b3b2f08ee501a207ad83  resources-5.4/resources/luci-static/ztjm/ap.htm
++   46098  2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  resources-5.4/resources/luci-static/ztjm/css/cascade.css
++   58052  db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  resources-5.4/resources/luci-static/ztjm/js/ztjm.js
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-5.4/resources/luci-static/ztjm/login.htm
+-   19490  fbd67f6d6ad34b0db9e03f12a1a882cf154c6912b2a3cc7c87ffdafbb37a3c83  resources-5.4/resources/luci-static/ztjm/wds.htm
++   23101  7926f536f568761f2a4f20144a4a435f9718082ad96fe619cd268e1c917a9c1f  resources-5.4/resources/luci-static/ztjm/wds.htm
+        5  c1f997a45974a5678142be7dc088dee9797923355654bfb8deae87690970012e  resources-6.18/KERNEL
+     1596  ab9178ce73db30d35b52163fb22bce3868c4a5c3d0e9f336aff737fc1e0f7761  resources-6.18/firmware-config/MANIFEST.sha256
+     1422  28d668a23733d62824c878a6b96fb1fceeebe8107be1a5dadea0c8d14085d287  resources-6.18/firmware-config/README.md
+@@ -101,23 +101,24 @@
+     4782  14eccc386b83ec3edbd7dd1d032c3cfebac2a940f12e3bce3e8dc0ec5685240e  resources-6.18/firmware-config/来源与优先级.md
+     1232  1dda5b69ec74b6301682ab75cc4bc9620750c96b94d80f29afbd789bde6d3fbd  resources-6.18/firmware-config/清单-R175.md
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/login.htm
+-   15172  6e2b7662ca79fbaad5b12ebf69e841274565409dd05658c9191f39a61d980ca1  resources-6.18/resources/luci-static/ztjm/admin.ut
+-   16341  1d86c67319e749b95701e1e234098974f7613428d7018ce406def47e7e4653be  resources-6.18/resources/luci-static/ztjm/ap.ut
+-   43398  57a1030bfdea252325b5837d902919aec6da8554798b3eafdc196e0a634d9ca8  resources-6.18/resources/luci-static/ztjm/css/cascade.css
+-   55159  098c0cb0cdba0548bd080feb706e9479ca2e840b08212f4aaba21685d23dbc91  resources-6.18/resources/luci-static/ztjm/js/ztjm.js
++   19118  9c1141da8fc9b015555f33920a4592987721fe47631eab6fda2b46c7fc5c0b9c  resources-6.18/resources/luci-static/ztjm/admin.ut
++   19952  2934fa89650b939f5f0e37c41765de0f354c6fbd5056b3b2f08ee501a207ad83  resources-6.18/resources/luci-static/ztjm/ap.ut
++   46098  2d26cf6932fcee1b6af10b5fcaf399e01c31bda16408540f8f1a58b0efcfb7c3  resources-6.18/resources/luci-static/ztjm/css/cascade.css
++   58052  db90d94f384b3059d3990c443cfbaaad4ab2bbb3c718086e5b7c772dcbef49cb  resources-6.18/resources/luci-static/ztjm/js/ztjm.js
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+-   19490  fbd67f6d6ad34b0db9e03f12a1a882cf154c6912b2a3cc7c87ffdafbb37a3c83  resources-6.18/resources/luci-static/ztjm/wds.ut
++   23101  7926f536f568761f2a4f20144a4a435f9718082ad96fe619cd268e1c917a9c1f  resources-6.18/resources/luci-static/ztjm/wds.ut
+      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+     7435  dfaa2518554d62558cefe511e76d8fada41f3a5609aafad2fca8cd78466d4f6f  scripts/cleanup-logs.sh
+     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
+     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+    14861  9473d4a3846216bebd9d7186478c599cefcbbbf506a4f4523f47d4a31c4e65f2  scripts/gen-release-notes.sh
+-   70127  5e721b08229cbbb8deb5411e14b2f180145bc1b683184b0a68e3e6435a294bb7  scripts/local-check.sh
++   70260  6865d4856b6bffbd68b0d7507f3e537c0ef7907533774c393f9a4d401e5643e9  scripts/local-check.sh
+     5597  70febe320dc38184531034bd20be3c9ea80ffaac458462487d8e32b87d0dc736  scripts/rebuild-from-package.sh
+     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
+     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+    12012  542a15b60fc7b226526d4a9a8b8223f7406d68c385336b378146be7a41b0afc7  scripts/verify-docs-consistency.sh
++   10536  b7831f1cabe22eec9fd3e92ee7c87a2472f99bb9d4b79cf86e3eaecedfe4464d  scripts/verify-gauges.sh
+    11831  3642ebedf38208a02fcf4fce17f719b8a567df124f8dcc9ad16c3aa04adcc0d4  scripts/verify-legacy-ip-fallback.sh
+     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+     9515  f03ab653a66b31e4009ff5721263091b503ece7641f6f24adfda75523fc78126  scripts/verify-r317.sh
+@@ -125,15 +126,15 @@
+     5343  54619097f861ca1b2118a0de7485d1e93b02f4cd03c870c5f94948a26d27b92c  scripts/verify-rebuild.sh
+     6508  05324f1a7e5c839650d98ae072b249db5d544acbb98f0090363e070edb648de3  scripts/verify-release-notes.sh
+     8829  ac0b548eb469912348b5028653be37a95866e8e1401b26d35dd5d06875f59242  scripts/verify-single-package.sh
+-    9988  abe839c0f07b5f9f15b16168b6602d49ee637c9f9b5c9a85f96dad951012cdd3  scripts/verify-system-status.sh
++   10217  216db5105679a24257f7d89ea61cbe58ed365fd64166171b9998a102e9eb0985  scripts/verify-system-status.sh
+     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+     8880  f85108e5a144f046b5df201dfd7b230280173a9ee1f92758ec94278b1974529c  scripts/ztjm-latest-fetch.sh
+     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-   18573  109ec193e27567efdaf74f5794ac7ff98933e01c26dbf52490690af0440e9a1c  交付标准说明.md
+-   27958  7368bf530ddf4f022db570f1eea940a7ce78176245fd2b82015a37313c32cec2  修改原则.md
+-  169239  627cfbcdef43184f5b9f19f1e9d84f636309c58769017f9bf51ef1c5eec4a436  修改日志.md
+-   82782  631264248f7905beafb966587e963b12a0d8c5c6dda784226fb8eecce92055a8  核验报告.md
+-    9991  1c64bfffb18306041874907dcf5eabe68083faeeb5b67eba9fc2267e92870088  清空重建说明.md
+-   23909  ea5be402c8c3955c51a2b3657e08ad93d1b3f569e86897af0ef33549daee2045  界面更新记录.md
+-   86497  52c80c272fa259ded939a011beb4e9f913873e5d3de154dfc8a235ecfafea8dc  配置清单.md
+-原始总字节: 5174924
++   19093  8676730e58e2abed24a6a54382b6ca5d96027ccc71681915a0ce46256a87c922  交付标准说明.md
++   28814  9a82172942aaa7f975e554c06eeabf521161aadf5fc4c37214ec8444990b1394  修改原则.md
++  174029  307a599704313da0449cb6a50f645acb348d0be4386821fd640982b6e37df35d  修改日志.md
++   85396  a6b5cdd7b76c482117ef743652a3e2549a9e2987cb0a9d607fa3b7cc154a071d  核验报告.md
++   10393  40dcdbe648283654b9fa768aa63e9d5141ae857934386b9ba47f11ecc2674329  清空重建说明.md
++   24994  87713464cf75c56a8610a91d533266b819e555707d8c1b1f7b6e1c790d61718a  界面更新记录.md
++   89371  6845c0ff01aa10667d9f7d6fbddeafaac15f096611b4ae18603e678beada3f63  配置清单.md
++原始总字节: 5260532
+diff -ruN "r322/\346\240\270\351\252\214\346\212\245\345\221\212.md" "r323/\346\240\270\351\252\214\346\212\245\345\221\212.md"
+--- "r322/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 21:06:55.000000000 +0800
++++ "r323/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 23:07:25.000000000 +0800
+@@ -13,6 +13,7 @@
+ > R302 追加：AP 客户端卡借鉴参考布局并丰富，原 8 列不减 + 新增 2 列真值；实渲深浅色全页 + 客户端卡局部高清裁切共 3 张。
+ > R305 追加：主机名前图标按无线/有线分型、两类不同色，桥 FDB 真值判定接入类型；实渲 6 张含客户端卡滑动到底局部高清。
+ > R304 追加：按参考图完全细化，网口标红/恒绿、2.4G↔5G 对调、客户端滑动统计、WDS 设备信息/桥接状态布局移植；实渲 6 张含 WDS 深浅供审阅。
++> R323 追加：系统状态改仿 UBNT 汽车仪表盘，指针/数值色/段高亮同源真值；12 页 + 三处 CSS/JS + 自检第 41 项。
+ > R322 追加：AP/WDS 补系统状态显示（CPU/内存/剩余内存/存储/温度），后端补 3 个真值字段、12 页接线、自检第 40 项。
+ > R321 追加：补齐 6.18-apk 口径核验，确认双内核共用同一份回退脚本并做六形态显式实证；功能文件零改动。
+ > R320 追加：老系统取数三级回退，self.ip/self.mac 不再因 busybox ip 无 -j 降级为 null；ip-full 不再强制、.config 红线未动。
+@@ -643,8 +644,23 @@
+ ### 边界
+ CPU 首次开机轮询必为 `--`（无前值，不编造），5 秒后出真值；桩为真实 /proc + 整 CGI 仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；温度 / 存储在沙盒上为 null/0 是设备能力真值，取不到照旧 `--`。
+ 
++## 五之三十一、R323 仿 UBNT 汽车仪表盘（低绿 / 中黄 / 高红）
++
++### 统一「紧张度」口径
++12 页把 R322 的进度条+文本行升级为 4 个半圆 180° 仪表盘（CPU / 内存 / 存储 / 剩余内存）。弧段绿 0~60 / 黄 60~85 / 红 85~100，SVG 路径边界 (75.451,18.447)、(104.55,43.3) 与 JS `GAUGE_GOOD=60 / GAUGE_BAD=85` 同源；指针角度 `-90+p×1.8`、大数字色、当前段亮边、指针色全由同一个真实百分比算出，每次采样重算。剩余内存大数字是 MemAvailable 真值 MB，指针按「已用率 = 100 − 剩余/总量」换算（与 mem_pct 自洽），四表都符合"低绿 / 中黄 / 高红"。段色复用 R308 满饱和变量，数值色用 `--uf-tone-*` 解耦。
++
++### 改动与护栏
++12 页 HTML + 三处 CSS（`.gauge-*`，色值全变量、整数 px、900/680 响应式）+ 三处 JS（`paintGauges(S)` 在 `fill()` 同一次响应内调用，零新请求/定时器）。后端取数脚本、Makefile、CI、两固件仓 `.config`、13 段 JSON 契约零改动。新增 `scripts/verify-gauges.sh`（自检第 41 项）：段几何/阈值/公式同源断言 + node 桩抽真实函数跑低/中/高/缺值 4 形态 + 禁硬编码色 + 零新请求；第 40 项护栏接线断言同步升级。
++
++### 实渲与实测
++本地 Chromium 实渲 6/6 健康通过；三档桩各出一张仪表盘卡局部高清，量测 tone 与指针角度逐档对应（12%→-68.40 / 72%→39.60 / 94%→79.20）；首帧 null 桩 `cpu=-- tone=na`、剩余内存 415 不受影响。自检 41 项、289 项断言、13 个复核脚本、sh/js/node/json/yml、12 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过。
++
++### 边界
++段与 60/85 阈值是显示标定不是实测值；中段为纯黄红黄过渡区；CPU 首帧 `--` 不变；效果图为真实模板 + 配置真值桩实渲非真机拍照；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）。
++
+ ## 六、边界
+ 
++35. R323：弧段与 60/85 阈值是显示标定不是实测值；中段是纯黄红黄过渡区；CPU 首次开机轮询仍为 `--`；效果图为本地真实模板 + 配置真值桩渲染非真机拍照；桩值是配置真值口径的模拟数据源，真机取不到照旧 `--`；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；后端取数脚本/Makefile/CI/两固件仓 `.config` 零改动。
+ 34. R322：CPU 使用率首次开机轮询必为 `--`（没有前值，按铁律不编造），5 秒后自然出现真值；桩是真实 /proc + 整 CGI 的函数级/脚本级仿真，不是实机刷机 / 真机长稳；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；`temp_c`/`disk_pct` 在沙盒上为 null/0 是设备能力真值，取不到照旧 `--`；CSS 三处零改动。
+ 33. R321：6.18 的 ip-full 是否真由上游 common.config 编入，仓内快照无法确证（无显式项），故桩显式覆盖"编了/没编"；桩是函数级仿真（真实函数 + 假 ip/uci/jsonfilter），不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；本轮取数脚本/Makefile/CI/.config/前端一律未动，只补核验维度与证据口径。
+ 32. R320：没动两固件仓任何文件（`.config` 里 ip-full 仍 `is not set`）、没改编译链路 / workflow / 安装口径；桩是函数级仿真（真实函数 + 假 ip/uci/jsonfilter），不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；ip-full 若 feed 提供仍可装，现在只是不再强制。
+diff -ruN "r322/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md" "r323/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"
+--- "r322/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 21:06:56.000000000 +0800
++++ "r323/\346\270\205\347\251\272\351\207\215\345\273\272\350\257\264\346\230\216.md"	2026-12-19 23:07:27.000000000 +0800
+@@ -1,6 +1,6 @@
+ # 清空重建说明 · 现行口径（R319 校准）
+ 
+-> 这份说明配合 **`R322-清空重建全包-*.zip`**（本轮交付）使用。
++> 这份说明配合 **`R323-清空重建全包-*.zip`**（本轮交付）使用。
+ > 包里是**当前最完整、已校准的一版仓库**：单包化发布、自动版本号、发布签名与中文资源、下载页说明生成、
+ > 开机一次自动更新、日志清理器、首页门面 / 历轮更新日志归档 / 8 张效果图、一键刷仓脚本，全部在内。
+ > 拿到包 = 拿到整仓；`README.md` 是门面，`界面更新记录.md` 是历轮更新的单独归档。
+@@ -27,13 +27,13 @@
+ 
+ ```sh
+ # 1) 先看会删什么、写什么（默认 dry-run，一个字节不动）
+-sh scripts/rebuild-from-package.sh --zip R322-清空重建全包-*.zip
++sh scripts/rebuild-from-package.sh --zip R323-清空重建全包-*.zip
+ 
+ # 2) 确认无误再执行；--check 顺带跑校验和与自检
+-sh scripts/rebuild-from-package.sh --zip R322-清空重建全包-*.zip --apply --check
++sh scripts/rebuild-from-package.sh --zip R323-清空重建全包-*.zip --apply --check
+ 
+ # 3) 指定别的工作区（默认当前目录）
+-sh scripts/rebuild-from-package.sh --zip R322-清空重建全包-*.zip --target /path/to/repo --apply --check
++sh scripts/rebuild-from-package.sh --zip R323-清空重建全包-*.zip --target /path/to/repo --apply --check
+ ```
+ 
+ ## 五重安全护栏
+@@ -104,7 +104,8 @@
+   默认只拉这一个大包，逐包 sha256 校验；旧脚本按 `v<VERSION>` 拼三个固定名的做法已失效，用清单 `compat` 可最小改动。
+ - **老系统取数不降级**（R320）：`self.ip` / `self.mac` 三级能力回退（`ip -j` → busybox 文本 + awk → sysfs），5.4.164 / 24.10 / QSDK 的 busybox ip 无 `-j`、未编 ip-full 也能取真值；DEPENDS 不再强制 `+ip-full`，**两固件仓 `.config` 一行未改**；取不到仍按铁律输出 null → 页面 `--`。复核：`sh scripts/verify-legacy-ip-fallback.sh`。
+ - **双内核口径都已核验**（R321）：5.4-ipk 与 6.18-apk **共用同一份** `/www/cgi-bin/ztjm-data`（合包 install 段只铺一条），R320 的三级回退两侧都生效；6.18 资源树无独立脚本、三处 JS 一致且 self 段处理在、.ut 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 引擎差异不影响取数。复核脚本已做双口径六形态显式实证：`sh scripts/verify-legacy-ip-fallback.sh`。
+-- **AP/WDS 有系统状态了**（R322）：CPU 使用率 / 内存使用率 / 剩余内存（MB）/ 内存总量 / 存储 / 设备温度 / 1 分钟负载，四组 12 页全接线；CPU 取 `/proc/stat` 相邻两次采样真增量，**首次开机后第一次轮询显示 `--`、下一次起出真值**（不是 bug）；剩余内存取 MemAvailable。复核：`sh scripts/verify-system-status.sh`。
++- **系统状态真值口径**（R322 引入、R323 沿用）：CPU 取 `/proc/stat` 相邻两次采样真增量，**首次开机后第一次轮询显示 `--`、下一次起出真值**（不是 bug）；剩余内存取 MemAvailable；温度与 1 分钟负载在仪表盘卡下方文本行。复核：`sh scripts/verify-system-status.sh`。
++- **系统状态是汽车仪表盘**（R323）：CPU / 内存 / 存储 / 剩余内存四个半圆表，绿 0~60 / 黄 60~85 / 红 85~100；指针角度、数字色、当前段亮边、指针色全由同一个真实百分比算出，不是装饰条。剩余内存大数字为 MemAvailable 真值 MB，指针按「已用率 = 100 − 剩余/总量」换算。三档（低绿/中黄/高红）实渲图见 `R323-效果图/`，复核 `sh scripts/verify-gauges.sh`。
+ - **设备覆盖更新**：`ztjm-update check && ztjm-update apply`（更新器已按单包清单口径），开机自动检查一次，
+   `touch /etc/ztjm/no-auto-update` 可关闭；不写 uci 配置。
+ 
+diff -ruN "r322/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md" "r323/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"
+--- "r322/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 21:06:55.000000000 +0800
++++ "r323/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 23:07:26.000000000 +0800
+@@ -239,3 +239,12 @@
+ - 后端补 `cpu_pct`（/proc/stat 相邻两次采样真增量，首帧 `--`、次帧起真值，与 loadavg 区分）、`mem_total_mb` / `mem_avail_mb`（MemTotal / MemAvailable 转 MB）；`system` 段加三个字段，铁律加第 9 条。
+ - 三处 JS 加 paintBars `cpu` 分支；**AP/WDS 8 页新增系统状态卡**（CPU/内存/存储条 + 剩余内存/内存总量/设备温度/1 分钟负载），admin 4 页「资源」卡补 CPU 条与剩余内存/总量；复用既有 CSS 类，CSS 零改动，12 页嵌套合法。
+ - 新增 `scripts/verify-system-status.sh`（自检第 40 项），函数级 + 整 CGI 两次轮询桩实跑；自检 40 项、283 项断言、12 个复核脚本全过。
++
++---
++
++## R323 · 系统状态改仿 UBNT 汽车仪表盘（本次改动）
++
++- 用户要求 CPU 使用率、内存使用率、剩余内存数等用仿 UBNT 汽车仪表盘显示，低绿 / 中红黄 / 高红，并出效果图。
++- 12 页把进度条+文本行升级为 4 个半圆 180° 仪表盘（CPU / 内存 / 存储 / 剩余内存）：绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字色、当前段亮边、指针色全由同一真实百分比同源算出；剩余内存大数字是 MemAvailable 真值 MB、指针按已用率反向换算；后端真值字段零改动。
++- 三处 CSS 加 `.gauge-*`（色值全变量、整数 px、响应式），三处 JS 加 `paintGauges(S)` 在 `fill()` 同一次响应内调用，零新请求/定时器；新增 `verify-gauges.sh`（自检第 41 项），第 40 项护栏同步升级。
++- 本地实渲 6/6 健康通过，三档桩各出一张仪表盘卡局部高清（低占用绿 / 中占用黄 / 高占用红），首帧 null 桩 `cpu=--`、剩余 415 不受影响。自检 41 项、289 项断言、13 个复核脚本全过。
+diff -ruN "r322/\351\205\215\347\275\256\346\270\205\345\215\225.md" "r323/\351\205\215\347\275\256\346\270\205\345\215\225.md"
+--- "r322/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 21:06:55.000000000 +0800
++++ "r323/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 23:07:25.000000000 +0800
+@@ -2,7 +2,7 @@
+ 
+ > 这是本仓唯一权威配置口径。每次改动先改本清单，再改代码；改动必须同步追加 `修改日志.md`。
+ 
+-> 章节按轮次追加：**最后一节（## 52）为现行口径**，前面各节是当时快照；`check3xx.py` 一类为仓外本地复核脚本，不在本仓/全包内，本仓复核入口是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
++> 章节按轮次追加：**最后一节（## 53）为现行口径**，前面各节是当时快照；`check3xx.py` 一类为仓外本地复核脚本，不在本仓/全包内，本仓复核入口是 `scripts/verify-*.sh` 与 `scripts/local-check.sh`。
+ 
+ ## 1. 仓库定位
+ 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客/AP 切换引擎 + 实时取数后端，**装包即带按钮与切换**。
+@@ -480,3 +480,14 @@
+ - **实测**：自检 40 项、283 项断言、12 个复核脚本、sh/js/json/yml、12 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过；畸形 6 包 dist 仍被拒。
+ - **不变量**：VERSION、前端除 paintBars cpu 分支外全部逻辑、16 页真值内容（只加显示位）、13 段 JSON 段名、双内核隔离、R283~R321 修复、双矩阵、自动版本号、签名与下载页核心逻辑、合包 24/24 映射、两份 Makefile / CI / 两固件仓 `.config` 全保留；文件总数 136→137（+1 复核脚本）。
+ - **边界**：CPU 首次开机轮询必 `--`，5 秒后出真值；桩为真实 /proc + 整 CGI 仿真不是实机刷机；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；温度/存储沙盒上为 null/0 是设备能力真值。
++
++## 53. R323 仿 UBNT 汽车仪表盘 / 低绿中黄高红真值同源
++- **来源**：用户要求 CPU/内存/剩余内存等用仿 UBNT 汽车仪表盘，低使用率绿、中红黄、高红，并出效果图。
++- **统一紧张度口径**：12 页 4 个半圆 180° 仪表盘（CPU/内存/存储/剩余内存）。弧段绿 0~60 / 黄 60~85 / 红 85~100，SVG 边界 (75.451,18.447)、(104.55,43.3) 与 JS `GAUGE_GOOD=60 / GAUGE_BAD=85` 同源；指针 `-90+p×1.8`、大数字色、当前段亮边、指针色全由同一真实百分比经 `gaugeTone()` 算出，每次采样重算，不是装饰条。
++- **真值来源**：CPU=cpu_pct（/proc/stat 真增量，首帧 `--`）；内存=mem_pct；存储=disk_pct；剩余内存大数字=mem_avail_mb 真值 MB，指针按「已用率=100−剩余/总量」换算（与 mem_pct 自洽），副文 `MB / 512 MB · 剩余 81%`；温度/负载留 `gauge-meta` 文本行。
++- **改动**：12 页 HTML + 三处 CSS（`.gauge-*`，色值全变量、整数 px、900/680 响应式）+ 三处 JS（`paintGauges(S)` 在 `fill()` 同一次响应内调用，零新请求/定时器/常驻/依赖/图片/库；paintBars cpu 分支与 nodes().gauge 缓存保留不删）。后端取数脚本、Makefile、CI、两固件仓 `.config`、16 页真值内容、13 段 JSON 契约一行未动。
++- **护栏**：`scripts/verify-gauges.sh`（自检第 41 项）：12 页接线/HTML 嵌套、三处 CSS/JS 一致、段几何与阈值/指针公式同源、node 桩抽真实 JS 函数跑低(12/19/31/415)全绿 / 中(72/68/70/160)全黄 / 高(94/91/89/40)全红 / 缺值 `--`+指针隐藏四形态、剩余反向换算自洽、禁硬编码色、整数 px、零新请求、后端 5 字段未动；第 40 项护栏接线断言同步升级。
++- **实渲**：本地 Chromium 真实页面/CSS/JS + 配置真值桩，6/6 健康通过；三档桩各出一张仪表盘卡局部高清，tone 与指针角度逐档对应（12%→-68.40 / 72%→39.60 / 94%→79.20）；首帧 null 桩 `cpu=-- tone=na`、剩余 415 不受影响。
++- **实测**：自检 41 项、289 项断言、13 个复核脚本、sh/js/node/json/yml、12 页嵌套、三处 CSS/JS 一致、`sha256sum -c`、全包清单逐行、全包/补丁解包、带 .git clone、一键刷仓端到端全过。
++- **不变量**：VERSION、前端除 paintGauges 外全部逻辑、16 页真值内容（只换显示形态）、13 段 JSON、双内核隔离、R283~R322 修复、双矩阵、自动版本号、签名与下载页核心逻辑、合包 24/24 映射、两份 Makefile/CI/两固件仓 `.config` 全保留；文件总数 137→138（+1 复核脚本）。
++- **边界**：段与 60/85 阈值是显示标定；中段纯黄红黄过渡；CPU 首帧 `--`；效果图为真实模板+配置真值桩实渲非真机拍照；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）。

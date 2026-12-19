@@ -28,7 +28,8 @@
  *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
  *  R306 上游低占用口径对齐：
  *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
- *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制。
+ *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制；
+ *   - R323 系统状态改仿 UBNT 汽车仪表盘，指针/数字色/段高亮同源真值。
  * ============================================================ */
 (function () {
   'use strict';
@@ -58,6 +59,7 @@
     if (!domCache) domCache = {
       k: $$('[data-k]'), meter: $$('[data-meter]'), uptime: $$('[data-uptime]'),
       bar: $$('[data-bar]'), linkstate: $$('[data-linkstate]'),
+      gauge: $$('[data-gauge]'),
       modeLabel: $$('[data-mode-label]'), modePill: $$('[data-mode-pill]'),
       pingIp: $('[data-ping-ip]'), pingStart: $('[data-ping-start]'),
       pingStop: $('[data-ping-stop]'), pingOut: $('[data-ping-out]'),
@@ -240,6 +242,50 @@
     }
     return out;
   }
+  /* ---------- 5a. R323 仿 UBNT 汽车仪表盘 ----------
+   * 统一「紧张度」口径：所有仪表弧段绿 0~60 / 黄 60~85 / 红 85~100（段边界由
+   * GAUGE_GOOD / GAUGE_BAD 两个常量定义，与 SVG 路径 75.451,18.447 / 104.55,43.3 同源）。
+   * 指针角度、大数字颜色、当前段亮边、副文全部由同一个真实百分比算出，
+   * 不是装饰条；缺值 → null → --、指针隐藏、段不高亮，绝不编造。
+   * CPU/内存/存储使用率直接取 system 段真值；剩余内存仪表大数字是
+   * MemAvailable 真值(MB)，指针按「已用率 = 100 - 剩余/总量」真值换算
+   * （与 mem_pct 同口径自洽），这样四表都符合"低绿 / 中黄 / 高红"。 */
+  var GAUGE_GOOD = 60, GAUGE_BAD = 85;
+  function gaugeTone(p) {
+    if (p === null) return 'na';
+    return p < GAUGE_GOOD ? 'good' : (p < GAUGE_BAD ? 'warn' : 'bad');
+  }
+  function gaugePct(v) {
+    var n = Number(v);
+    return (v === undefined || v === null || isNaN(n)) ? null : Math.max(0, Math.min(100, n));
+  }
+  function paintGauges(S) {
+    S = S || {};
+    var total = Number(S.mem_total_mb), avail = Number(S.mem_avail_mb);
+    var haveMem = (S.mem_total_mb !== undefined && S.mem_total_mb !== null && !isNaN(total)
+                   && total > 0 && S.mem_avail_mb !== undefined && S.mem_avail_mb !== null
+                   && !isNaN(avail) && avail >= 0);
+    $$('[data-gauge]').forEach(function (g) {
+      var k = g.dataset.gauge, p = null, val = NA, sub = NA;
+      if (k === 'cpu') { p = gaugePct(S.cpu_pct); if (p !== null) { val = Math.round(p) + '%'; sub = '相邻采样真增量'; } }
+      else if (k === 'mem') { p = gaugePct(S.mem_pct); if (p !== null) { val = Math.round(p) + '%'; sub = haveMem ? ('已用 / 总量 ' + Math.round(total) + ' MB') : '已用 / 总量'; } }
+      else if (k === 'disk') { p = gaugePct(S.disk_pct); if (p !== null) { val = Math.round(p) + '%'; sub = 'overlay 真值'; } }
+      else if (k === 'avail' && haveMem) {
+        /* 大数字显示剩余 MB 真值；指针按已用率（剩余反向）落点 */
+        p = 100 - Math.min(100, avail / total * 100);
+        val = String(Math.round(avail));
+        sub = 'MB / ' + Math.round(total) + ' MB · 剩余 ' + Math.round(100 - p) + '%';
+      }
+      var tone = gaugeTone(p);
+      g.dataset.tone = tone;
+      g.dataset.cur = (tone === 'na') ? 'none' : tone;
+      var nd = $('[data-gauge-needle]', g);
+      if (nd) nd.setAttribute('transform', 'rotate(' + (p === null ? -90 : (-90 + p * 1.8)).toFixed(2) + ' 60 66)');
+      txt($('[data-gauge-val]', g), val);
+      txt($('[data-gauge-sub]', g), sub);
+    });
+  }
+
   /* ---------- 5. 填充 data-k 占位 ---------- */
   function fill(d) {
     d = d || {};
@@ -311,6 +357,8 @@
       var lab = $('[data-barval="' + k + '"]');
       if (lab) lab.textContent = pct === null ? NA : (Math.round(pct) + '%');
     });
+
+    paintGauges(S);   /* R323：同一响应内填仪表盘，不新增请求/定时器 */
 
     C.linkstate.forEach(function (el) {
       var on = W.associated;

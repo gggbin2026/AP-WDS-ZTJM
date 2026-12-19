@@ -665,3 +665,45 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
 .up-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--uf-tx2);margin-top:8px}
 .up-legend b{color:var(--uf-val);font-weight:700}
 .ztjm-map.is-up .up-state{color:var(--uf-good);font-weight:700}
+
+/* ---- R323 仿 UBNT 汽车仪表盘（系统状态） ----
+   半圆 180° 弧：绿 0~60 / 黄 60~85 / 红 85~100，段色沿用 R308 满饱和语义变量。
+   指针角度、大数字色、当前段亮边由 JS 用同一个真实百分比算出；缺值 → na 灰。 */
+.gauge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:10px;margin:2px 0 4px}
+.gauge{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;
+  padding:10px 6px 8px;border:1px solid var(--uf-line);border-radius:var(--uf-r);
+  background:var(--uf-bg)}
+.gauge-svg{width:100%;max-width:164px;height:auto;display:block;overflow:visible}
+.gauge-track{fill:none;stroke:var(--uf-rail);stroke-width:9;stroke-linecap:butt}
+.gauge-seg{fill:none;stroke-width:9;stroke-linecap:butt;opacity:1}
+.gs-good{stroke:var(--uf-seg3)}
+.gs-warn{stroke:var(--uf-seg2)}
+.gs-bad{stroke:var(--uf-seg1)}
+.gauge[data-cur="good"] .gs-good,.gauge[data-cur="warn"] .gs-warn,
+.gauge[data-cur="bad"] .gs-bad{stroke-width:12;filter:brightness(1.12)}
+.gauge-needle{stroke:var(--uf-tx);stroke-width:2.5;stroke-linecap:round;
+  transform-box:view-box;transition:none}
+.gauge-hub{fill:var(--uf-tx)}
+/* R323：指针颜色与当前档同源（低绿 / 中黄 / 高红） */
+.gauge[data-tone="good"] .gauge-needle{stroke:var(--uf-tone-good)}
+.gauge[data-tone="warn"] .gauge-needle{stroke:var(--uf-tone-warn)}
+.gauge[data-tone="bad"] .gauge-needle{stroke:var(--uf-tone-bad)}
+.gauge[data-tone="good"] .gauge-hub{fill:var(--uf-tone-good)}
+.gauge[data-tone="warn"] .gauge-hub{fill:var(--uf-tone-warn)}
+.gauge[data-tone="bad"] .gauge-hub{fill:var(--uf-tone-bad)}
+.gauge[data-tone="na"] .gauge-needle{opacity:0}
+.gauge[data-tone="na"] .gauge-hub{fill:var(--uf-rail)}
+.gauge-val{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:0;
+  font-variant-numeric:tabular-nums;color:var(--uf-tx);margin-top:-12px}
+.gauge[data-tone="good"] .gauge-val{color:var(--uf-tone-good)}
+.gauge[data-tone="warn"] .gauge-val{color:var(--uf-tone-warn)}
+.gauge[data-tone="bad"] .gauge-val{color:var(--uf-tone-bad)}
+.gauge-label{font-size:13px;font-weight:600;color:var(--uf-label);letter-spacing:0}
+.gauge-sub{font-size:12px;font-weight:600;color:var(--uf-tx2);text-align:center;
+  min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.gauge-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;
+  font-size:13px;color:var(--uf-tx2)}
+.gauge-meta b{font-weight:700;color:var(--uf-val);font-variant-numeric:tabular-nums}
+@media (max-width:900px){ .gauge-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:680px){ .gauge-grid{grid-template-columns:minmax(0,1fr)} }

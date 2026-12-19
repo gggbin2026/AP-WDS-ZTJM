@@ -112,23 +112,71 @@
     </section>
     <!-- ===== 统一组件① 结束 ===== -->
 
-    <!-- R322 系统状态：CPU / 内存 / 剩余内存 / 存储 / 温度，全部 system 段真值 -->
+    <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
     <section class="uf-card dev-sysstat">
-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新 · 取不到显示 --</span></h3>
-      <div class="uf-cols">
-        <div>
-          <div class="uf-bar-row"><span>CPU</span><div class="bar"><i data-bar="cpu"></i></div><b data-barval="cpu">--</b></div>
-          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
-          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
-        </div>
-        <div>
-          <div class="uf-kv"><span>剩余内存 / MB</span><b data-k="system.mem_avail_mb">--</b></div>
-          <div class="uf-kv"><span>内存总量 / MB</span><b data-k="system.mem_total_mb">--</b></div>
-          <div class="uf-kv"><span>设备温度 / ℃</span><b data-k="system.temp_c">--</b></div>
-          <div class="uf-kv"><span>1 分钟负载 / %</span><b data-k="system.load_pct">--</b></div>
-        </div>
+      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
+      <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
+           三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
+      <div class="gauge-grid">
+          <div class="gauge" data-gauge="cpu" data-tone="na" data-cur="none">
+            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="CPU 使用率仪表盘">
+              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
+              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
+              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
+              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
+              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
+              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
+            </svg>
+            <div class="gauge-val" data-gauge-val>--</div>
+            <div class="gauge-label">CPU 使用率</div>
+            <div class="gauge-sub" data-gauge-sub>相邻采样真增量</div>
+          </div>
+          <div class="gauge" data-gauge="mem" data-tone="na" data-cur="none">
+            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="内存使用率仪表盘">
+              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
+              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
+              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
+              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
+              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
+              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
+            </svg>
+            <div class="gauge-val" data-gauge-val>--</div>
+            <div class="gauge-label">内存使用率</div>
+            <div class="gauge-sub" data-gauge-sub>已用 / 总量</div>
+          </div>
+          <div class="gauge" data-gauge="disk" data-tone="na" data-cur="none">
+            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="存储使用率仪表盘">
+              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
+              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
+              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
+              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
+              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
+              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
+            </svg>
+            <div class="gauge-val" data-gauge-val>--</div>
+            <div class="gauge-label">存储使用率</div>
+            <div class="gauge-sub" data-gauge-sub>overlay 真值</div>
+          </div>
+          <div class="gauge" data-gauge="avail" data-tone="na" data-cur="none">
+            <svg class="gauge-svg" viewBox="0 0 120 76" role="img" aria-label="剩余内存仪表盘">
+              <path class="gauge-track" d="M 10 66 A 50 50 0 0 1 110 66"/>
+              <path class="gauge-seg gs-good" d="M 10 66 A 50 50 0 0 1 75.451 18.447"/>
+              <path class="gauge-seg gs-warn" d="M 75.451 18.447 A 50 50 0 0 1 104.55 43.3"/>
+              <path class="gauge-seg gs-bad" d="M 104.55 43.3 A 50 50 0 0 1 110 66"/>
+              <line class="gauge-needle" x1="60" y1="66" x2="60" y2="20" data-gauge-needle transform="rotate(-90 60 66)"/>
+              <circle class="gauge-hub" cx="60" cy="66" r="4"/>
+            </svg>
+            <div class="gauge-val" data-gauge-val>--</div>
+            <div class="gauge-label">剩余内存</div>
+            <div class="gauge-sub" data-gauge-sub>MB · / 总量 MB</div>
+          </div>
       </div>
-      <p class="uf-note">CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率与剩余内存取 MemTotal / MemAvailable，剩余内存单位为 MB；存储取 df 的 overlay 真值；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；全部取不到显示 --，不填示例值。</p>
+
+            <div class="gauge-meta">
+        <span>设备温度 <b data-k="system.temp_c">--</b> ℃</span>
+        <span>1 分钟负载 <b data-k="system.load_pct">--</b></span>
+      </div>
+      <p class="uf-note">仪表盘为「紧张度」统一口径：CPU 取 /proc/stat 相邻两次采样的真实增量（首次开机后第一次轮询可能显示 --，下一次起出真值）；内存使用率取 MemTotal/MemAvailable；存储取 df 的 overlay；剩余内存仪表的大数字是 MemAvailable 真值（MB），指针位置按「已用率 = 100 − 剩余/总量」换算，与内存使用率同口径自洽。弧段绿 0~60 / 黄 60~85 / 红 85~100，指针角度、大数字颜色、当前段亮边全由同一个真实百分比算出，不是装饰条；1 分钟负载为 /proc/loadavg ×100，与 CPU 使用率分开显示；取不到一律 --，不填示例值。</p>
     </section>
 
 
