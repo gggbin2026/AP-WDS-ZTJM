@@ -16,7 +16,7 @@
 #
 # 铁律：
 #  ① 默认 dry-run，没有 --apply 一个字节都不删；
-#  ② 白名单路径/现行九份文档/三包源码/两内核资源快照/CI/scripts 在用脚本，永不删；
+#  ② 白名单路径/现行十份文档+docs 效果图/三包源码/两内核资源快照/CI/scripts 在用脚本，永不删；
 #  ③ 删除前做【引用保护】：仓库内任一其它文件文本提到该文件名 → 跳过；
 #  ④ --keep N 保留最近 N 轮（按文件名内 R<数字> 或 -R<数字> 提取轮次）；
 #  ⑤ --apply 后清理由此变空的目录（保护目录除外），重复执行幂等（0 可删）；
@@ -48,17 +48,17 @@ report(){ printf '%-10s %10s  %-70s %s\n' "$1" "$2" "$3" "$4" | tee -a "$OUT"; }
 protected(){
   p="$1"
   case "$p" in
-    .git/*|.github/*|package/*|resources-5.4/*|resources-6.18/*|scripts/*) return 0 ;;
+    .git/*|.github/*|package/*|resources-5.4/*|resources-6.18/*|scripts/*|docs/*) return 0 ;;
   esac
   case "$p" in
-    VERSION|Makefile|README.md|SHA256SUMS.txt|全包内容清单.txt|修改日志.md|核验报告.md|\
+    VERSION|Makefile|README.md|界面更新记录.md|SHA256SUMS.txt|全包内容清单.txt|修改日志.md|核验报告.md|\
     配置清单.md|修改原则.md|交付标准说明.md|上游主题版本适配核验-R311.md) return 0 ;;
   esac
   return 1
 }
 # 保护目录（清空目录时不删）
 protected_dir(){
-  case "$1" in .|.git|.github|package|resources-5.4|resources-6.18|scripts) return 0 ;; esac
+  case "$1" in .|.git|.github|package|resources-5.4|resources-6.18|scripts|docs|docs/screenshots) return 0 ;; esac
   return 1
 }
 

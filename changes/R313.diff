@@ -1,0 +1,959 @@
+diff -ruN r312/README.md r313/README.md
+--- r312/README.md	2026-12-19 12:35:33.000000000 +0800
++++ r313/README.md	2026-12-19 13:45:49.000000000 +0800
+@@ -1,207 +1,247 @@
+ # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
+ 
+-> 一套仿 UBNT 风格的 OpenWrt LuCI 界面，含 **AP 接入点 / WDS 网桥 / 系统后台** 三套界面，
+-> 装包即带三个切换按钮、IP 固化与实时取数。界面上所有数值取设备实测值，
+-> **取不到就显示 `--`，不写死、不拿信号强度估距离**。
+-
+-**权威口径看这三份**：`配置清单.md`（默认值 / uci 路径 / 按钮互进 / 编译与显示约束）、
+-`修改日志.md`（唯一日志，只追加）、`核验报告.md`（唯一核验报告，每次覆盖）。
+-交付与自检标准见 `交付标准说明.md`、`修改原则.md`。
++> 一套仿 UBNT 风格的 OpenWrt LuCI 界面，含 **系统后台 / AP 接入点 / WDS 网桥** 三套页面与
++> 三个角色切换按钮。装包即用：IP 固化、主客切换、实时取数、深浅主题、覆盖更新全带。
++> 界面上**所有数值取设备实测值，取不到显示 `--`** —— 不写死、不拿信号强度估距离。
+ 
+-## 三个包（都 noarch，一份源码出两种格式）
++| 关键信息 | 口径 |
++|---|---|
++| 支持内核 | `5.4.164` QSDK（Lua LuCI）与 `6.18.64` NSS 主线（ucode LuCI） |
++| 对应固件 | 24.10.x → `.ipk`/`opkg`；25.12.x → `.apk`/`apk add --allow-untrusted` |
++| 产物 | 3 个 noarch 包 × 2 种格式，CI 双矩阵一次出 6 个文件，每包带 `.sha256`/`.md5` |
++| 资源开销 | 纯 CSS + 原生 JS + shell CGI，无内核模块、无常驻服务、无外部库/CDN |
++| 数值来源 | ubus / `iw` / `ip` / `/proc` 真值，13 段 JSON 一次批量取数，隐藏页停表 |
++
++---
++
++## 这仓库是干嘛的
++
++给 **H3C RAX3000Q / VS010 系列（IPQ50xx）** 的两个固件仓做统一的 Web 界面与角色引擎：
++
++- [gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010](https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010)（5.4 QSDK）
++- [gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010)（6.18 主线）
++
++主题仓只出 **三个 noarch 包** 与 **Release 安装包**；驱动、NSS offload、无线速率与长期稳定性由两个固件仓决定。
++别人编译固件时可以直接拉本仓最新 Release 的三包装进固件（见[编译期接入](#编译期接入直接拉最新)）。
++
++## 能干什么
++
++- **三套界面**：系统后台（角色切换 + 工具）、AP 接入点页（双射频/客户端/网口）、WDS 网桥页（本端/对端/链路拓扑/客户端）
++- **一键切角色**：WDS 主 / WDS 客户端 / AP 三按钮 + 进 WDS / 进 AP；AP 与 WDS 互不出现对方入口，都能回后台
++- **透明网桥 WDS**：mac80211 4-address 纯二层桥，不跑 relayd/NAT；切角色即收敛关 DHCP 服务端、防火墙、IPv6，开 br-lan STP
++- **真值仪表盘**：速率、RSSI、SNR、CCQ、链路质量、网口速率、客户端列表、实时上下行折线、Ping、测速（需固件有 iperf3）
++- **无线 DHCP Snooping**：AP 拦无线侧私开 DHCP，WDS 自动放行 5G trusted 上行；`ebtables`/`nft` 能力检测，缺则降级不下规则
++- **双内核 / 双版本**：按内核分资源目录、按 SDK 出对应格式包、运行期探测引擎与包格式并清旧缓存
++- **深浅主题 + 高清**：整数 px 字形、灰度抗锯齿、纯 CSS 矢量图标，尊重系统"减少动效"
++- **覆盖更新**：`ztjm-update` 校验清单 + sha256 后覆盖三包，开机自动检查一次，不写 uci 配置
++
++---
++
++## 效果图
++
++### AP 接入点页（深色 / 浅色）
++
++| 深色 | 浅色 |
++| --- | --- |
++| ![AP 页深色](docs/screenshots/AP界面-深色.png) | ![AP 页浅色](docs/screenshots/AP界面-浅色.png) |
++
++### WDS 网桥页（深色 / 浅色）
++
++| 深色 | 浅色 |
++| --- | --- |
++| ![WDS 页深色](docs/screenshots/WDS界面-深色.png) | ![WDS 页浅色](docs/screenshots/WDS界面-浅色.png) |
++
++### 系统后台与登录页
++
++| 系统后台 | 登录页 |
++| --- | --- |
++| ![系统后台](docs/screenshots/系统后台-深色.png) | ![登录页](docs/screenshots/登录页.png) |
++
++### 局部高清
++
++| 信号三色条（红/黄/绿实色 + 真实 RSSI 游标） | 上联拓扑卡 |
++| --- | --- |
++| ![信号三色条](docs/screenshots/信号三色条-局部高清.png) | ![上联拓扑卡](docs/screenshots/上联拓扑卡-局部高清.png) |
++
++> 效果图为本地真实模板 + 真实取数桩渲染，不是示意图；仓库内原图在 `docs/screenshots/`。
++
++---
++
++## 三个包
+ 
+ | 包 | 职责 |
+ |---|---|
+-| `luci-theme-ap-wds-ztjm` | 主题 + 后台/AP/WDS 三界面（CSS/JS/htm/Lua 视图） |
++| `luci-theme-ap-wds-ztjm` | 主题 + 后台/AP/WDS 三界面（CSS / JS / htm / ut / Lua 视图） |
+ | `ztjm-rpcd` | 只读取数 CGI `/www/cgi-bin/ztjm-data`（速率/RSSI/终端，输出 JSON） |
+ | `ztjm-role` | 切换引擎：IP 固化、主客/AP 切换、NTP、回滚、菜单/ACL/CGI、覆盖更新 |
+ 
+-| 内核口径 | SDK 系列 | 产物 | 安装 |
+-|---|---|---|---|
+-| 5.4.164 QSDK（Lua LuCI） | 24.10.x | `.ipk` | `opkg install` |
+-| 6.18.64 NSS 主线（ucode LuCI） | 25.12.x | `.apk` | `apk add --allow-untrusted` |
+-
+-CI 双矩阵并行：一次出 6 个文件（3 包 × ipk/apk），Release 只留最近 5 条，每包带 `.sha256`/`.md5`。
+-包不带内核模块、无常驻服务；**主题装完不白屏**（CGI 服务端直出三按钮页 + 清 LuCI 缓存 + 防御式 JS）。
++三包都是 `PKGARCH:=all`，不带内核模块、不常驻进程。5.4 侧资源只有 `.htm`，6.18 侧只有 `.ut`，互不串模板。
+ 
+-## 装包与界面
++## 安装
+ 
+ ```sh
+-# 5.4 / opkg
++# 5.4 / 24.10 / opkg
+ opkg install luci-theme-ap-wds-ztjm_*.ipk ztjm-rpcd_*.ipk ztjm-role_*.ipk
+-# 6.18 / apk
++# 6.18 / 25.12 / apk
+ apk add --allow-untrusted luci-theme-ap-wds-ztjm-*.apk ztjm-rpcd-*.apk ztjm-role-*.apk
+ 
+ ztjm-role show                  # 看当前角色
+ curl -s http://IP/www/cgi-bin/ztjm-data | jsonfilter -e '@.wireless.rate_mbps'  # 速率真值
+ ```
+ 
+-- **系统后台**：WDS 主 / WDS 客户端 / AP 三个切换按钮 + 进 WDS / 进 AP
+-- **WDS 界面**：只有主 / 客两个按钮 + 进后台；**AP 界面**：无切换、只进后台
+-- AP 与 WDS 互不出现对方入口；两者都能进系统后台
+-- 主 `172.10.10.241` / 客 `172.10.10.242` / 掩码 `/22`，切客户端前弹网段提示 + 30 秒确认回滚
+-- 所有默认值（SSID、无线密码、IP、附加 IP、NTP）都在 `/etc/config/ztjm`，`uci set` 可改、改后不被回滚；
+-- **R311 跨版本适配**（参考 cleanx/uniwrt/untangled/netui/mt7996 上游，逐字见 `上游主题版本适配核验-R311.md`）：32 脚本按内核/发行版/包格式/LuCI 引擎运行期探测并清旧缓存（不写 mediaurlbase、不碰固件仓业务服务），16 页资产带 `?v=1.0.1` 版本戳，`/lib/upgrade/keep.d/ztjm` 保 `sysupgrade -c` 主题不丢；`scripts/verify-version-adapt.sh` 把高清/丝滑/长稳/真值逐条变成可复验断言；跨版本健康扫描 4/4 通过。
+-- **R310 快照与优先级**：两固件仓 2026-12-19 核验过的配置已**原样固化**在 `resources-<内核>/firmware-config/`（带 `MANIFEST.sha256` 与 `来源与优先级.md`），固件仓删文件也不影响本仓；快照只进仓库层、不进设备包。权威清单在 `/usr/lib/ztjm/policy/plugin-policy-<内核>.conf`（**主题包优先**），`/etc/ztjm/` 同名文件为辅助层只记录不决策；复核脚本 `scripts/verify-config-snapshot.sh` 从快照重算逐条比对。
+-- **R309 唯一设置源**：两个固件仓只负责出固件包 + 拉本仓 Release 三包；"要哪些插件 / 其它一律关闭"的清单按内核随 `ztjm-role` 包装入 `/etc/ztjm/plugin-policy-<内核>.conf`，由 `31_ztjm-plugin-policy` 按 `uname -r` 统一 `stop`+`disable`（不卸载包、不碰 `vs010-*`/`nwrt-*` 业务服务、尊重 uci 覆盖）；清单逐条核验自两仓真实配置，出处写在文件头；运行报告见 `/etc/ztjm/plugin-policy-applied`。
+-  登录密码走系统 `passwd`，首次登录提示改默认 `root/admin`
++装完清 LuCI 缓存、直出三按钮页，不写 `mediaurlbase`（由固件侧设置），不白屏。
++登录密码走系统 `passwd`；首次登录提示修改默认 `root/admin`。
+ 
+-## 覆盖更新（装完长期可用）
++---
++
++## 详细配置介绍
++
++**全部默认值都在 `/etc/config/ztjm`，`uci set` 可改，改后不被回滚**（conffile 保护，覆盖更新不动它）。
+ 
+ ```sh
+-ztjm-update check     # 查最新 Release tag
+-ztjm-update apply     # 下载三包对应格式资产，校验 sha256 后覆盖安装，清 LuCI 缓存
+-ztjm-update auto      # 有新版本才 apply；想自动自己加 crontab，默认不开
++uci set ztjm.global.ip_client=172.10.10.243 && uci commit ztjm
+ ```
+-也可以直接下载最新 ipk/apk 手动覆盖装。**更新不碰 uci 配置、网络、wireless、IP、登录密码**；
+-`/etc/config/ztjm` 是 conffile，用户改过的值不会被默认值覆盖。
+ 
+-## 本地自检（不用 SDK）
++### IP 固化与角色
++
++| 配置项 | 默认值 | 说明 |
++|---|---|---|
++| `ip_master` | `172.10.10.241` | WDS 主端 IP |
++| `ip_client` | `172.10.10.242` | WDS 客户端 IP |
++| `ip_ap` | `172.10.10.241` | AP 模式 IP |
++| `mask` | `255.255.252.0` | 掩码 `/22` |
++| `gw` | `172.10.10.241` | 网关 |
++| `extra_ip` | `172.10.10.254` | 附加管理 IP（别名，不抢主 IP；留空不挂） |
++
++切 WDS 客户端前弹网段提示 + 30 秒未确认自动回滚；主机名带 MAC 后缀防重名。
++
++### 无线 SSID / 密码
++
++| 配置项 | 默认值 | 说明 |
++|---|---|---|
++| `ssid_5g` | `WDS-Z` | 5G WDS 组 |
++| `ssid_ap` / `ssid_24` | `AP-WIFI` | AP 双频合一（同 SSID 同密） |
++| `key_5g` / `key_ap` / `key_24` | 空 | **留空 = 沿用固件已烧录，不覆盖** |
++| `ifname_5g` / `ifname_24` | 空 | 留空自动探测无线 iface 段名，探测不对才手填 |
++
++WDS 关 2.4G 只走 5G 桥接；扫描加入支持锁定主端 BSSID / 信道 / 频点，SSID 按 802.11 的 32 字节上限。
++
++### NTP、刷新与回滚
++
++| 配置项 | 默认值 | 说明 |
++|---|---|---|
++| `ntp` / `ntp_client` | `172.10.10.241` | 客户端指内网主路由，不查公网 |
++| `poll_interval` | `5` | 真值刷新秒数（3~60，非法值回默认 5），随同一次批量响应下发 |
++| `rollback_sec` | `30` | 失联回滚秒数，`0` = 关闭 |
++
++### 开关（0 = 关）
++
++| 配置项 | 默认值 | 说明 |
++|---|---|---|
++| `firewall` | `0` | 防火墙 |
++| `dhcpd` | `0` | 本机 DHCP 服务端（含 DHCPv6/RA/NDP） |
++| `ipv6` | `0` | IPv6 |
++| `stp` | `1` | br-lan STP |
++| `dhcp_snooping` | `1` | 无线 DHCP Snooping；`uci set ztjm.global.dhcp_snooping=0` 关闭 |
++| `reload_network` | `1` | 切角色时重载网络 |
++
++Snooping 另可用 `snooping_engine`（`auto|ebtables|nft|off`）、`trusted_ports`（空格分隔，空=自动）覆盖。
++
++### 两端坐标（`config location`）
++
++| 配置项 | 默认值 | 说明 |
++|---|---|---|
++| `latitude` / `longitude` / `altitude` | 空 | 本端坐标 |
++| `peer_latitude` / `peer_longitude` / `peer_altitude` | 空 | 对端坐标 |
++
++**留空 = 距离显示 `--`，严禁由 RSSI / 速率反推距离**；两端都填了才按 haversine 大圆距离算真值。
++
++### 取数链路
++
++`ztjm.js` 链式 `setTimeout` + inflight 闸 + 隐藏页停表，`/www/cgi-bin/ztjm-data` 一次返回
++`wireless / self / peer / system / network / time / links / interfaces / routes / leases / traffic / w24 / log`
++共 13 段 JSON；缺字段输出 `null` → 前端 `--`。三色条段边界、游标与 tone 由真实 RSSI 同源标定。
++
++---
++
++## 覆盖更新与自动更新
+ 
+ ```sh
+-sh scripts/local-check.sh     # 10 项：语法/YAML/按钮口径/双格式/数据链路/R190/稳定性/更新/日志合并
+-sh scripts/build-packages.sh  # 自检 + 出包引导
+-sha256sum -c SHA256SUMS.txt   # 逐文件校验
++ztjm-update check     # 查最新 Release tag（清单校验：三包 sha256 + size 齐才动）
++ztjm-update apply     # 下载对应格式三包，校验后覆盖安装，清 LuCI 缓存
++ztjm-update auto      # 有新版本才 apply
++ztjm-update boot      # 开机一次轻量检查（init.d/ztjm-role 后台触发）
+ ```
+ 
+-## 固件仓编译期接入：直接拉最新安装包/文件（R312）
++失败冷却 1 分钟、成功缓存 5 分钟；**不常驻、不建 cron、不写 uci 配置**。
++彻底关闭自动更新：`touch /etc/ztjm/no-auto-update`。
++更新不碰 `/etc/config/ztjm`、网络、wireless、IP、登录密码；也可直接下载最新 ipk/apk 手动覆盖装。
++
++## 编译期接入：直接拉最新
+ 
+-主题仓每次发布都会生成一个**固定名字**的清单资产，永远指向最新 Release：
++主题仓每次发布上传固定名清单，永远指向最新 Release：
+ 
+ ```
+ https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
+ ```
+ 
+-里面有 `tag`、三包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与可直接下载的
+-`latest_url`。别人编译固件不必拼 tag、不必猜带哈希的资产名，跑一条脚本即可：
++内含 `tag`、三包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与 `latest_url`。固件仓 CI 一条命令：
+ 
+ ```sh
+ curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
+   -o /tmp/ztjm-latest-fetch.sh
+ ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
+ # 6.18/25.12 用 ZTJM_FMT=apk；只列 URL 不下载用 ZTJM_LIST=1
+-# 之后按你们已有的解包逻辑铺进 openwrt/files/（脚本只拉+校验，不安装不解压）
+ ```
+ 
+-三路免疫：① 固定清单 → ② GitHub API `/releases/latest` → ③ `main/VERSION` 拼旧命名规则；
+-逐包 sha256 校验不过即失败（`ZTJM_STRICT=1` 可停编）。已有 5.4 侧 `install-ztjm-pkgs.sh`
+-的 `ZTJM_TAG`、6.18 侧 `ztjm-fetch-apk.sh` 的 API 取最新口径继续兼容，不需要改。
+-
+-## 主题自动更新（R312）
++三路免疫（固定清单 → GitHub API → `main/VERSION`），逐包 sha256 校验，只拉不安装不解压；
++已有 5.4 侧 `install-ztjm-pkgs.sh` 与 6.18 侧 `ztjm-fetch-apk.sh` 口径继续兼容。
+ 
+-`ztjm-update` 增加 `boot` 入口，`init.d/ztjm-role` **开机后台触发一次** `auto`：
+-查最新 Release → 清单校验 → 下载+校验 → 覆盖安装三包 → 清 LuCI 缓存。
+-失败冷却 1 分钟、成功缓存 5 分钟，**不常驻、不建 cron（R310 已按内核清单停用该服务）、
+-不写任何 uci 配置**。想彻底关闭：`touch /etc/ztjm/no-auto-update`。
+-
+-## 仓库日志清理（R312）
++## 本地自检
+ 
+ ```sh
+-sh scripts/cleanup-logs.sh                 # 默认 dry-run，只列不删
+-sh scripts/cleanup-logs.sh --apply         # 真正删除历轮冗余
+-sh scripts/cleanup-logs.sh --keep 3        # 按 R<轮次> 保留最近 3 轮（默认 2）
+-sh scripts/cleanup-logs.sh --report /tmp/cleanup.txt --apply
++sh scripts/local-check.sh       # 语法 / YAML / 按钮口径 / 双格式 / 数据链路 / 各轮复核
++sh scripts/build-packages.sh    # 自检 + 出包引导
++sh scripts/cleanup-logs.sh      # 清理历轮日志（默认 dry-run，--apply 才删）
++sha256sum -c SHA256SUMS.txt     # 逐文件校验
+ ```
+ 
+-类别：历轮差异(diff/changes)、历轮打包/效果图/仓副本/诊断脚本、历轮单轮文档、日志临时文件。
+-白名单（现行九份文档、三包源码、两内核资源快照、CI、scripts 在用脚本）永不删；
+-删除前做引用保护；`--keep` 保留最近轮次；apply 后清理由此变空的目录；重复执行幂等。
++---
++
++## 文档导航
++
++| 想看什么 | 看哪份 |
++|---|---|
++| **本仓是干嘛的 / 能干什么 / 配置 / 效果图** | 本页 `README.md` |
++| **哪些版本更新了什么（历轮记录）** | **`界面更新记录.md`** ← 更新日志已单独放这里 |
++| 唯一总日志（逐轮交付全记录，只追加） | `修改日志.md` |
++| 每次核验结论 | `核验报告.md` |
++| 默认值 / uci 路径 / 按钮互进 / 编译与显示约束 | `配置清单.md` |
++| 交付与自检标准 | `交付标准说明.md`、`修改原则.md` |
++| 上游主题版本适配核验 | `上游主题版本适配核验-R311.md` |
++| 逐文件清单与校验 | `全包内容清单.txt`、`SHA256SUMS.txt` |
+ 
+ ## 目录
+ 
+ ```
+-.github/workflows/release.yml   # 双 SDK 矩阵编译发布
+-package/luci-theme-ap-wds-ztjm/ package/ztjm-rpcd/ package/ztjm-role/   # 三包源码
+-resources-5.4/ resources-6.18/ # 固件仓按内核拉取（R190 隔离：5.4 只有 .htm、6.18 只有 .ut）
+-package/ztjm-role/files/etc/ztjm/ # R309 两内核插件管控清单（进 ztjm-role 包）
+-resources-5.4/firmware-config/ resources-6.18/firmware-config/ # R310 两仓配置快照（仅仓库层，不进包）
+-package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt # R311 跨版本运行期探测（进 ztjm-role 包）
+-scripts/                       # local-check.sh / build-packages.sh
+-配置清单.md 修改日志.md 核验报告.md 修改原则.md 交付标准说明.md
+-全包内容清单.txt SHA256SUMS.txt Makefile VERSION
+-```
+-
+-## R305 界面要点（接入类型图标与分色）
+-- **主机名前图标按接入类型**：无线用户=无线标识（蓝），有线用户=电脑标识（琥珀），两类不同色
+-- 有线/无线由桥 FDB 端口真值 + station dump 判定，查不到端口只算离线不编造
+-- 有线行「所属射频」显示「有线」，无源字段 `--` 且退出禁用
+-- 底部统计加「有线 x 台」；在线数含无线+有线，离线徽标不含已判有线的租约
+-- 10 列客户端卡、滑动查看、信号彩条、频段统计、迷你真实波形全保留
+-
+-## R304 界面要点（参考布局细化）
+-- **网口卡**：只显示实际网口速率与已连接，低于 1G 标红、已连接恒绿，不再显示 MAC
+-- **AP 射频**：「射频状态」大卡，2.4G 在左 / 5G 在右，各 9 行真值
+-- **客户端**：上下滑动查看未显示行，底部频段统计，信号按 RSSI 真值分档彩条
+-- **设备信息四宫格**按参考图口径；实时上下行改由「实时流量」卡头两个大数字 + 双色折线承载
+-- **WDS 参考移植**：本端/对端设备信息双卡、桥接状态 7 格、方位角、顶栏胶囊、侧栏固件、底部版权、Ping 对话框
+-- 原功能不删，只增加与改细节；去重不破（data-k 零重复、工具与模式切换各一套）
+-
+-## R303 界面要点（合并需求）
+-- **三页统一组件**：设备型号大标题 + 本机 IP/主机名/MAC + 绿状态条 + 6 格指标 + 下载橙/上传青实时流量折线；工具一套；连接用户卡 10 列
+-- **实时上下行**取网桥/WAN 网口累计字节按 5 秒采样增量换算，零额外请求、不编造历史
+-- **去重**：相同数据项与按钮各只一处，模式切换只在后台侧栏，data-k 零重复
+-- **AP 双射频**：5G / 2.4G 双卡同序 9 行（含带宽、SNR），原「本机信息」整体换成 2.4G 无线信息
+-- **参考细节**：网口卡片网格、Ping 5 列、顶栏主题切换、按本机实际显示标注、侧栏版权；原功能全保留
+-- **登录页**：居中卡片、环形图标、密码显示/隐藏、浏览器建议，原字段与提交逻辑不删
+-
+-## R302 界面要点
+-- **AP 连接用户卡**借鉴参考截图的客户端布局：在线/离线胶囊徽标、设备图标 + 名称/IP 双行、接入方式小图标、下载橙 / 上传青双色迷你趋势线、"展开全部在线客户端"按钮
+-- **显示的不能少**：原 8 列全保留，另增「信号」（RSSI）与「累计流量」（rx+tx 字节）两列真值，共 10 列；「退出」踢除与频段配色不变
+-- 波形由历次真实轮询的字节增量绘制（零额外请求、不编造历史）；在线/离线按租约与关联站点真值比对；纯 CSS 图标 + 内联 SVG，无图片无库
+-
+-## R301 界面要点
+-- **深色彻底返修**：底层抗锯齿/字距改系统默认、分隔线提亮到 2.36:1 并改实线、高 DPI 保持 1px、全局不再有 <12px 文本、SVG 拓扑字放大；另附深色局部高清裁切图便于手机查看
+-- **CCQ / 链路容量取设备真实值**：由 `iw station dump` 的 tx packets/retries/failed 与 expected throughput 真实计数换算，不是空值也不是编造；垂直/水平为 UBNT 专有仍显示 `--`
+-- **搜索加入即锁定主端**：扫描结果带真实频点，选中后自动填入 SSID 并记住 BSSID/信道/频点；加入时固化，客户端 `option bssid` + `radio.channel` 锁定主端频率后 `wifi reload` 建链通信
+-
+-## R300 界面要点
+-- **桥接后能测速**：工具行「测速」走能力检测，固件有 iperf3 且对端跑 `iperf3 -s` 时，单次 3 秒单流测本端↔对端无线链路吞吐（Mbps 真值）；缺条件会明确提示，不编造数值，本包不含测速二进制
+-- 双卡文字提亮加大、高对比配色；信号三色条改不透明红/黄/绿实色 + 未达到部分压暗 + 清晰游标，数值按信号档位着色
+-- 深浅色都做过 WCAG 对比度审计，正文类文本全部 ≥4.5:1
+-
+-## R299 界面要点
+-- WDS「本端信息」与「对端信息」双卡严格同序同结构 7 行，逐行同基线；状态项（噪声底、垂直/水平、CCQ、链路质量/容量彩条）在「网桥链路拓扑」卡内，不撑歪双卡、不单独出窗
+-
+-## R298 界面要点
+-- **不单独出状态窗**：SNR、TX/RX 速率在桥接状态条；噪声底、CCQ、链路质量/容量彩条在「本端信息」卡；7 项工具在「网桥链路拓扑」卡
+-- **连接用户 8 列**：无线用户名 / MAC / 连接频率 / 速率 / 连接时长 / 上传 / 下载 / 操作；上传下载为内核累计字节（用户视角），5G 蓝、2.4G 琥珀、6G 紫
+-- **约 10 行可视**：连接用户表与 Ping 结果都可上下滑动查看更多，表头固定；Ping 贴底才自动跟随
+-- **WDS 搜索四要素**：SSID / MAC 地址 / 设备型号 / 信号值；扫描完成自动填入最像 WDS 组的 SSID，中文能识别也能加入
+-- 设备型号只在上游广播了明文信息时才显示真值，否则 `--`；SSID 按 802.11 的 32 字节上限
+-
+-## R297 界面要点
+-- **系统后台**：菜单、模式选择三按钮、工具全在左侧；只有后台可以切 WDS 主 / WDS 客户端 / AP
+-- **AP / WDS 两页**都有运行时长与 Ping 窗口（IP 输入、开始/停止、平均/抖动/丢包）；WDS 页自动取对端 IP
+-- **连接用户**：无线用户名 / MAC / 连接频率 / 速率 / 连接时长 / 退出按钮，数据来自 station dump + 租约反查
+-- **扫描加入保存前要输入系统登录密码**（`data-ztjm-syspass`），密码只走 ubus stdin 或 CGI POST body
+-- **WDS 无线链路状态**：中文 airOS 风格（信号强度、噪声底、SNR、CCQ、TX/RX 速率、链路质量彩条、7 项工具）
+-- AP 与 WDS 界面互不出现对方入口，也不显示对方状态
+-
+-## 搜索上游 WDS 组（R295）
+-- WDS 界面点「搜索无线 / WDS 组」→ 列出附近 SSID（标「疑似 WDS 组」）→ 点结果选中 → 填上游新密码（只改过 SSID 就留空）→ 点「填入密码并切换为 WDS 客户端」
+-- 新 SSID/密码写入 `/etc/config/ztjm`，强制重灌 WDS 客户端模板并 wifi reload，30 秒未确认自动回滚
+-- 只在点击时扫描一次、零轮询、不新增依赖；ubus 不通自动走 CGI 兜底
+-
+-## 运行原则（R294 合并口径）
+-- **透明网桥 = WDS 无线桥接**：mac80211 4-address WDS 纯二层桥，不跑 relayd/NAT
+-- **点开 AP / WDS 主 / WDS 客即收敛**：关本机 DHCP 服务端（含 DHCPv6/RA/NDP）、关防火墙、关 IPv6、开 br-lan STP、停没用的常驻服务；只停服务不卸载包
+-- **WDS 关 2.4G 只 5G 桥接；AP 双频合一**（同 SSID 同密）
+-- **无线 DHCP Snooping**：AP 拦无线侧私开 DHCP，WDS 自动放行 5G trusted 上行，客户端下用户正常拿上游 IP；`ebtables`/`nft` 能力检测，工具缺失则降级不下规则
+-- 可用 `uci set ztjm.global.dhcp_snooping=0` 关闭；`snooping_engine`、`trusted_ports` 可覆盖
+-
+-## 上游对齐（R292）
+-
+-- 更新器按上游清单契约：tag/published_at/三包 sha256+size 齐才动，成功缓存 5 分钟、失败冷却 1 分钟、装后核对、资产 `?v` 缓存标识
+-- 版本适配按能力检测（`matchMedia`/`localStorage`），不嗅探 UA/版本/内核；亮暗在 CSS 之前定色
+-- 稳定 SDK、不引入 `+ucode` 依赖（避开上游 #715 装不上陷阱）；不写 `mediaurlbase`（R190 约定）
+-- 纯 CSS 矢量界面，零二进制壁纸图，天然高清、不占闪存
++.github/workflows/release.yml    # 双 SDK 矩阵编译发布 + 固定名清单资产
++docs/screenshots/               # 效果图（本页直接引用）
++package/luci-theme-ap-wds-ztjm/  # 主题与三界面源码
++package/ztjm-rpcd/               # 只读取数 CGI
++package/ztjm-role/               # 切换引擎、配置、更新器、运行期适配、keep.d
++resources-5.4/ resources-6.18/  # 按内核隔离的资源与两固件仓配置快照
++scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理
++配置清单.md 界面更新记录.md 修改日志.md 核验报告.md 修改原则.md 交付标准说明.md
++```
++
++---
+ 
+ ## 口径与边界
+ 
+ - 界面数值全部实测，取不到 `--`；距离只按两端坐标算，禁用 RSSI 估距；速率只取协商速率
+ - 5.4 与 6.18 口径隔离：5.4 QSDK 11axa/HE80，6.18 主线 HE160；本包不写死无线速率口径
+-- **无线/有线满速、WDS 桥接稳定、内核内存与长期不死机由两个固件仓的驱动/NSS/QSDK/内核决定**；
++- **无线/有线满速、WDS 桥接稳定、内核内存与长期不死机由两个固件仓的驱动 / NSS / QSDK / 内核决定**；
+   本仓三包 noarch 不带内核模块，只优化自身前端渲染与 CGI 开销，不对硬件吞吐做保证
+-- `wifi reload` 断链 1~2 分钟属 WDS 4addr 固有；CI 未在真实 runner 跑过，二进制 ipk/apk 由 CI 出
++- `wifi reload` 断链 1~2 分钟属 WDS 4addr 固有；二进制 ipk/apk 由 CI 出
+ - 仅做 UBNT 界面**风格参考**，不使用其商标 / 图标 / 配色；UBNT / UniFi 是 Ubiquiti Inc. 商标，
+   本仓库与其无任何关联或授权。仅供研究与个人学习、自己编译固件使用，**不得用于商业活动**
+diff -ruN r312/SHA256SUMS.txt r313/SHA256SUMS.txt
+--- r312/SHA256SUMS.txt	2026-12-19 12:40:10.000000000 +0800
++++ r313/SHA256SUMS.txt	2026-12-19 13:48:50.000000000 +0800
+@@ -1,8 +1,16 @@
+ # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
+ a390058f7ba4cc9ade7f2f98d4ed65c6bb2b0adcfdcb3878fb77b583616b6c40  .github/workflows/release.yml
+ 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-31d46f79017361b183592805932be54be3388e9ec623643037d627760df2b95b  README.md
++17b0b45c7368f5fa1e40c275770915b050c6ac806eb83e1e08a3eacd6c9e9140  README.md
+ 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
++42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
++ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
++4d95463e05a2bd1692ec51c247af1f3abcfe2989191f9ecd7e977058619828ba  docs/screenshots/WDS界面-浅色.png
++d2f8fba97c6722d9013d138deb24d53e3829a2bcf505edcbf4bc65b51db542ec  docs/screenshots/WDS界面-深色.png
++8d6906de3742f4fcd15b934ec282e5e97cb184bce186c56ba0a2729b8884916d  docs/screenshots/上联拓扑卡-局部高清.png
++8d266b27f968582ad39bfea28c93da0f6001a6d88b8e1bbc0a90801cd974cc66  docs/screenshots/信号三色条-局部高清.png
++0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
++9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
+ 4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
+ 7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+ 53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
+@@ -91,17 +99,19 @@
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+ 0d70fcda415714817b5560318eb3d0e62f3bd70b0398e6e140241b33383fee04  resources-6.18/resources/luci-static/ztjm/wds.ut
+ 29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+-b2ba6c883aa64026580ab9e8d0ac571104a50587f5ec48f02f87dd72e9a0fdea  scripts/cleanup-logs.sh
++b3398bca0a79bff14f2ceb4cfd3204f44c0c03eee4f6d06f058f799b3925e415  scripts/cleanup-logs.sh
+ 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+-c138dbd56f90c97f5ba4c92980bf2d5d841041c3feb4e069efe6c4f005808020  scripts/local-check.sh
++2111c8e3cb1fa25868b6e5ac9872d6323d22e77c67e955e1e6dfebdacdcea730  scripts/local-check.sh
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+ ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
++31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+ 52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+ af42cf37cee4af542ba0b4320219177de08c540eeba12997ab74e1af486d08ff  scripts/ztjm-latest-fetch.sh
+ a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-4ed3094d7a03427cddc0bab35f5807093d9e0265ec29de9625d4d5653141ea74  交付标准说明.md
+-05444075129d0588aac2c5abad97cb0ebcb641a166b7f50506c591ae8d1eb9bc  修改原则.md
+-c81a53e02560e17d423b77b804527026f28cc777ca44fdb17d696629e15262b7  修改日志.md
+-73733e9f399c98f4c4c44a2dc8c5d8f37df0b1802df8d7eaeab16904ab905fbf  核验报告.md
+-67796b389db8c117bde5348369e4d754b9dc7bdf1ed62f602290a9576b5c0bca  配置清单.md
+-27f8bc72974a44ca28e87cf42bc7b90cc6c479965c335d8d19647f7d3053d4c6  全包内容清单.txt
++87b1ed4d9cc346389c4b2244e5f0339ddd4b3979ddaa85f65a2999202c5841b5  交付标准说明.md
++52dba13448d53057fcae6fd10b435a75c792ea7484b4c3f5895dc94d533d48b0  修改原则.md
++3adf4a2869cbd380de0f900b1df165f5c6f01f8c0df21e5eadd38570a1f7ea98  修改日志.md
++8719cf97e2019daf87730d869c230b8b78924e955ddabced94c81d4c96dca0c0  核验报告.md
++d4a44ceedb5880abad174d4d1756c22055dabcfd856c06c045a8dba49f082c11  界面更新记录.md
++cf6d50e4e286a0ab55fa6d878b12732b0acc19394b6f187d94a4cd4354ae0855  配置清单.md
++04a437547e68538bceb70a22864fc535656f6f09a476dd8c71b50f61e0505fee  全包内容清单.txt
+Binary files r312/docs/screenshots/AP界面-浅色.png and r313/docs/screenshots/AP界面-浅色.png differ
+Binary files r312/docs/screenshots/AP界面-深色.png and r313/docs/screenshots/AP界面-深色.png differ
+Binary files r312/docs/screenshots/WDS界面-浅色.png and r313/docs/screenshots/WDS界面-浅色.png differ
+Binary files r312/docs/screenshots/WDS界面-深色.png and r313/docs/screenshots/WDS界面-深色.png differ
+Binary files r312/docs/screenshots/上联拓扑卡-局部高清.png and r313/docs/screenshots/上联拓扑卡-局部高清.png differ
+Binary files r312/docs/screenshots/信号三色条-局部高清.png and r313/docs/screenshots/信号三色条-局部高清.png differ
+Binary files r312/docs/screenshots/登录页.png and r313/docs/screenshots/登录页.png differ
+Binary files r312/docs/screenshots/系统后台-深色.png and r313/docs/screenshots/系统后台-深色.png differ
+diff -ruN r312/scripts/cleanup-logs.sh r313/scripts/cleanup-logs.sh
+--- r312/scripts/cleanup-logs.sh	2026-12-19 12:29:15.000000000 +0800
++++ r313/scripts/cleanup-logs.sh	2026-12-19 13:46:06.000000000 +0800
+@@ -16,7 +16,7 @@
+ #
+ # 铁律：
+ #  ① 默认 dry-run，没有 --apply 一个字节都不删；
+-#  ② 白名单路径/现行九份文档/三包源码/两内核资源快照/CI/scripts 在用脚本，永不删；
++#  ② 白名单路径/现行十份文档+docs 效果图/三包源码/两内核资源快照/CI/scripts 在用脚本，永不删；
+ #  ③ 删除前做【引用保护】：仓库内任一其它文件文本提到该文件名 → 跳过；
+ #  ④ --keep N 保留最近 N 轮（按文件名内 R<数字> 或 -R<数字> 提取轮次）；
+ #  ⑤ --apply 后清理由此变空的目录（保护目录除外），重复执行幂等（0 可删）；
+@@ -48,17 +48,17 @@
+ protected(){
+   p="$1"
+   case "$p" in
+-    .git/*|.github/*|package/*|resources-5.4/*|resources-6.18/*|scripts/*) return 0 ;;
++    .git/*|.github/*|package/*|resources-5.4/*|resources-6.18/*|scripts/*|docs/*) return 0 ;;
+   esac
+   case "$p" in
+-    VERSION|Makefile|README.md|SHA256SUMS.txt|全包内容清单.txt|修改日志.md|核验报告.md|\
++    VERSION|Makefile|README.md|界面更新记录.md|SHA256SUMS.txt|全包内容清单.txt|修改日志.md|核验报告.md|\
+     配置清单.md|修改原则.md|交付标准说明.md|上游主题版本适配核验-R311.md) return 0 ;;
+   esac
+   return 1
+ }
+ # 保护目录（清空目录时不删）
+ protected_dir(){
+-  case "$1" in .|.git|.github|package|resources-5.4|resources-6.18|scripts) return 0 ;; esac
++  case "$1" in .|.git|.github|package|resources-5.4|resources-6.18|scripts|docs|docs/screenshots) return 0 ;; esac
+   return 1
+ }
+ 
+diff -ruN r312/scripts/local-check.sh r313/scripts/local-check.sh
+--- r312/scripts/local-check.sh	2026-12-19 12:36:14.000000000 +0800
++++ r313/scripts/local-check.sh	2026-12-19 13:46:43.000000000 +0800
+@@ -865,7 +865,7 @@
+ [ $? -eq 0 ] || fail=1
+ sh -n package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy || fail=1
+ grep -q '## 39.' 配置清单.md && grep -q '## R309' 修改日志.md && grep -q '五之十七' 核验报告.md \
+-  && grep -q 'R309' README.md && echo "OK  文档固化 R309 单一设置源口径" || { echo "FAIL 文档未同步"; fail=1; }
++  && grep -q 'R309' 界面更新记录.md && echo "OK  文档固化 R309 单一设置源口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
+ echo "== 29. R310 配置快照固化 / 优先级仲裁 / 两仓不打架 =="
+ sh scripts/verify-config-snapshot.sh || fail=1
+@@ -892,7 +892,7 @@
+ PYINNER
+ [ $? -eq 0 ] || fail=1
+ grep -q '## 40.' 配置清单.md && grep -q '## R310' 修改日志.md && grep -q '五之十八' 核验报告.md \
+-  && grep -q 'R310' README.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
++  && grep -q 'R310' 界面更新记录.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
+ echo "== 30. R311 跨版本适配 / 高清丝滑长稳 / 真值逐项复核 =="
+ sh scripts/verify-version-adapt.sh || fail=1
+@@ -919,7 +919,7 @@
+ PYINNER
+ [ $? -eq 0 ] || fail=1
+ grep -q '## 41.' 配置清单.md && grep -q '## R311' 修改日志.md && grep -q '五之十九' 核验报告.md \
+-  && grep -q 'R311' README.md && grep -q '上游主题版本适配核验-R311.md' 修改日志.md \
++  && grep -q 'R311' 界面更新记录.md && grep -q '上游主题版本适配核验-R311.md' 修改日志.md \
+   && echo "OK  文档固化 R311 上游核验与落地口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
+ echo "== 31. R312 最新包契约 / 开机自动更新 / 日志清理器 =="
+@@ -946,8 +946,30 @@
+ PYINNER
+ [ $? -eq 0 ] || fail=1
+ grep -q '## 42.' 配置清单.md && grep -q '## R312' 修改日志.md && grep -q '五之二十' 核验报告.md \
+-  && grep -q 'R312' 修改原则.md && grep -q 'R312' 交付标准说明.md && grep -q 'R312' README.md \
++  && grep -q 'R312' 修改原则.md && grep -q 'R312' 交付标准说明.md && grep -q 'R312' 界面更新记录.md \
+   && echo "OK  文档固化 R312 口径" || { echo "FAIL 文档未同步"; fail=1; }
+ echo
++echo "== 32. R313 README 门面（干嘛/能干什么/配置/效果图）+ 更新日志单独归档 =="
++sh scripts/verify-readme-front.sh || fail=1
++python3 - <<'PYINNER'
++import sys,re,pathlib
++def bad(m): print('FAIL '+m); sys.exit(1)
++def rd(p): return open(p,encoding='utf-8').read()
++RM=rd('README.md'); AR=rd('界面更新记录.md'); CL=rd('scripts/cleanup-logs.sh')
++for h in ['## 这仓库是干嘛的','## 能干什么','## 效果图','## 详细配置介绍','## 文档导航']:
++    if h not in RM: bad('README 缺门面章节 '+h)
++if re.findall(r'^## R\d+',RM,re.M): bad('README 仍混有历轮更新要点')
++imgs=re.findall(r'\]\((docs/screenshots/[^)]+)\)',RM)
++if len(imgs)<8 or not all(pathlib.Path(p).is_file() for p in imgs): bad('效果图引用失效')
++for k in ['ip_master','ssid_5g','poll_interval','dhcp_snooping','peer_latitude']:
++    if k not in RM: bad('配置介绍缺 '+k)
++if '界面更新记录.md' not in CL: bad('清理器白名单未保护更新记录文档')
++print('OK  README 门面骨架 / 效果图 / 配置表 / 归档与白名单齐')
++PYINNER
++[ $? -eq 0 ] || fail=1
++grep -q '## 43.' 配置清单.md && grep -q '## R313' 修改日志.md && grep -q '五之二十一' 核验报告.md \
++  && grep -q 'R313' 修改原则.md && grep -q 'R313' 交付标准说明.md && grep -q 'R313' 界面更新记录.md \
++  && echo "OK  文档固化 R313 门面与归档口径" || { echo "FAIL 文档未同步"; fail=1; }
++echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN r312/scripts/verify-readme-front.sh r313/scripts/verify-readme-front.sh
+--- r312/scripts/verify-readme-front.sh	1970-01-01 08:00:00.000000000 +0800
++++ r313/scripts/verify-readme-front.sh	2026-12-19 13:46:22.000000000 +0800
+@@ -0,0 +1,84 @@
++#!/bin/sh
++# ============================================================
++# R313 · 仓库首页（README）门面结构 + 更新记录归档 逐项复核
++# 目标：README 只展示"这仓库干嘛的 / 能干什么 / 详细配置介绍 / 效果图"，
++#       "哪些版本更新了什么"全部单独放 界面更新记录.md，别人一眼看懂仓库。
++# 只读，不写文件、不联网、不改配置。
++# ============================================================
++set -eu
++cd "$(dirname "$0")/.."
++python3 - <<'PY'
++import os,re,sys,pathlib,struct
++FAIL=[]
++def chk(c,m):
++    if c: print('OK  '+m)
++    else: FAIL.append(m); print('FAIL '+m)
++def rd(p): return pathlib.Path(p).read_text(encoding='utf-8',errors='replace')
++RM=rd('README.md'); AR=rd('界面更新记录.md')
++
++# ---- 1. 门面四要素 ----
++for h in ['## 这仓库是干嘛的','## 能干什么','## 效果图','## 详细配置介绍','## 文档导航']:
++    chk(h in RM, 'README 含门面章节：'+h)
++chk('AP-WDS-ZTJM' in RM and 'OpenWrt' in RM and 'LuCI' in RM,
++    '首页开头即说明仓库是什么')
++chk(('不写死' in RM and '取不到' in RM) or '真值' in RM, '首页一眼可见"数值全真值"口径')
++
++# ---- 2. 效果图：相对路径 + 文件真实存在 + 是有效 PNG ----
++imgs=re.findall(r'!\[[^\]]*\]\((docs/screenshots/[^)]+)\)',RM)
++chk(len(imgs)>=8, f'README 引用 {len(imgs)} 张效果图（>=8）')
++bad=[]; dims=[]
++for p in imgs:
++    q=pathlib.Path(p)
++    if not q.is_file(): bad.append(p+' 不存在'); continue
++    b=q.read_bytes()[:24]
++    if not b.startswith(b'\x89PNG\r\n\x1a\n'): bad.append(p+' 非 PNG'); continue
++    w,h=struct.unpack('>II',b[16:24]); dims.append((w,h))
++    if w<1000 or h<200: bad.append(p+' 尺寸过小')
++chk(not bad, '每张效果图存在且为有效 PNG、尺寸合理：'+('; '.join(bad) if bad else '全过'))
++chk(len(set(imgs))==len(imgs), '效果图引用无重复')
++chk(all(os.path.getsize(p)<1024*1024 for p in imgs), '单张效果图 <1MB（首页加载不卡）')
++shots=sorted(x.name for x in pathlib.Path('docs/screenshots').glob('*.png'))
++chk(len(shots)==len(imgs) and set('docs/screenshots/'+x for x in shots)==set(imgs),
++    'docs/screenshots/ 与 README 引用一一对应（无孤儿图/无失效引用）')
++
++# ---- 3. 详细配置介绍与真实默认配置一致 ----
++CFG=rd('package/ztjm-role/files/etc/config/ztjm')
++keys=['ip_master','ip_client','ip_ap','mask','gw','extra_ip','ssid_5g','ssid_ap','ssid_24',
++      'key_5g','ntp','poll_interval','rollback_sec','firewall','dhcpd','ipv6','stp',
++      'dhcp_snooping','reload_network','latitude','peer_latitude']
++missing=[k for k in keys if k not in RM]
++chk(not missing, f'README 配置介绍覆盖 {len(keys)} 个关键配置项'+('；缺 '+','.join(missing) if missing else ''))
++for k,v in [('ip_master','172.10.10.241'),('ip_client','172.10.10.242'),('mask','255.255.252.0'),
++            ('ssid_5g','WDS-Z'),('poll_interval','5'),('rollback_sec','30'),('dhcp_snooping','1')]:
++    chk(("option %s '%s'"%(k,v)) in CFG and ('`%s`'%k in RM) and (v in RM),
++        '配置表默认值与 /etc/config/ztjm 真值一致：%s=%s'%(k,v))
++chk('uci set ztjm.global' in RM and 'uci commit ztjm' in RM, '给出可 copy 的 uci 改配置示例')
++chk('13 段' in RM or '13段' in RM, '取数链路说明保留')
++chk('no-auto-update' in RM and 'ztjm-update' in RM, '覆盖更新/自动更新说明保留')
++chk('releases/latest/download/latest-release.json' in RM and 'ztjm-latest-fetch.sh' in RM,
++    '编译期拉最新说明保留')
++
++# ---- 4. 更新日志单独放：README 无历轮要点，归档文件全齐 ----
++hist=re.findall(r'^## R\d+[^\n]*',RM,re.M)
++chk(not hist, 'README 不含任何 "## R<轮次>" 历轮要点标题'+('：'+str(hist) if hist else ''))
++chk('## R305 界面要点' not in RM and '## 上游对齐' not in RM and '## 运行原则' not in RM,
++    '历轮要点/上游对齐/运行原则等日志式段落已从首页移除')
++for r in ['R292','R294','R295','R297','R298','R299','R300','R301','R302','R303','R304','R305',
++          'R309','R310','R311','R312']:
++    chk(r in AR, '界面更新记录.md 归档含 '+r)
++chk('只追加' in AR and '修改日志.md' in AR, '归档文件写明只追加与总日志入口')
++chk('界面更新记录.md' in RM and '更新日志已单独放这里' in RM,
++    'README 文档导航明确指向"更新日志单独放这里"')
++for p in ['修改日志.md','核验报告.md','配置清单.md','修改原则.md','交付标准说明.md',
++          '上游主题版本适配核验-R311.md','全包内容清单.txt','SHA256SUMS.txt']:
++    chk(p in RM and pathlib.Path(p).is_file(), '导航目标存在：'+p)
++
++# ---- 5. 现行边界与许可仍留在首页（重要信息不丢）----
++for k in ['口径与边界','禁用 RSSI 估距','不对硬件吞吐做保证','不得用于商业活动','Ubiquiti']:
++    chk(k in RM, '首页保留重要边界：'+k)
++
++print()
++if FAIL:
++    print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
++print('R313 复核通过：README 门面四要素 / 效果图有效 / 配置真值一致 / 更新日志单独归档 全部可复验')
++PY
+diff -ruN "r312/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md" "r313/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"
+--- "r312/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 12:36:14.000000000 +0800
++++ "r313/\344\272\244\344\273\230\346\240\207\345\207\206\350\257\264\346\230\216.md"	2026-12-19 13:47:20.000000000 +0800
+@@ -132,3 +132,7 @@
+ - 涉及"保证别人编译直接拉最新 + 自动更新"须给出：固定名清单契约 URL、拉取脚本用法与三路回退、CI 生成段模拟桩、既有脚本兼容说明、开机自动更新开关与"不常驻"口径、桩实测。
+ - 涉及"清理多余日志文件"须交付可直接跑的脚本：默认 dry-run、白名单/引用/轮次/空目录/幂等五重保护、模拟堆积仓库的 dry-run→apply→幂等实测、报告格式与用法。
+ - 自检项递增并调用复核脚本；六份文档同步；两个标准包不变；CI 若改动只允许追加且其余逐字节不动。
++
++## R313 补充（首页门面 / 更新日志归档）
++- 涉及"仓库界面只显示重要的、更新日志单独放"须交付：门面四要素 README（干嘛/能干什么/详细配置介绍/效果图）、独立归档文件、真实效果图入仓、文档导航明确入口、护栏脚本（门面结构+图片有效+配置真值一致+归档齐全+首页无历轮标题）、清理器白名单同步。
++- 历轮要点整段原样搬入归档，只追加不删不改；首页 grep 类历史断言改指归档文件；六份文档同步；两个标准包与前端/后端/Makefile/release.yml 不动。
+diff -ruN "r312/\344\277\256\346\224\271\345\216\237\345\210\231.md" "r313/\344\277\256\346\224\271\345\216\237\345\210\231.md"
+--- "r312/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 12:36:14.000000000 +0800
++++ "r313/\344\277\256\346\224\271\345\216\237\345\210\231.md"	2026-12-19 13:47:19.000000000 +0800
+@@ -175,3 +175,9 @@
+ - 别人编译固件必须能"直接拉最新"：提供**固定名清单资产** + 统一拉取脚本，不许要求对方拼 tag/猜资产名；三路免疫 + sha256 校验 + 只拉不装；既有拉取脚本保持兼容。
+ - 自动更新走"开机一次轻量检查"（boot→auto），不常驻、不建 cron/定时器/守护进程、不写 uci，必须留关闭开关；失败冷却与成功缓存沿用更新器。
+ - 仓库日志/历轮产物要有可复验的收敛脚本：默认 dry-run、白名单保护、引用保护、按轮次保留、空目录清理、报告与幂等；现行文档与源码/快照不许被误删。
++
++## R313 追加（仓库首页门面）
++- 仓库首页 `README.md` **只展示四类信息**：这仓库是干嘛的、可以干什么、详细配置介绍、效果图；加文档导航、目录、口径与边界。历轮"哪些版本更新了什么"一律不进首页。
++- 更新日志单独放：`界面更新记录.md` 归档历轮要点（只追加、原文不删不改），README 导航明确指向它；唯一总日志仍是 `修改日志.md`。
++- 效果图必须是真实模板/真实取数桩的实渲图，放 `docs/screenshots/` 并用相对路径在首页渲染；文件名不带轮次前缀，避免被清理器当历轮产物；单张 <1MB。
++- 详细配置介绍必须按 `/etc/config/ztjm` 真实默认值逐项列，不许写示例假值；护栏要断言配置表与真值一致、图片有效、归档齐全、首页无历轮标题。
+diff -ruN "r312/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r313/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r312/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 12:39:46.000000000 +0800
++++ "r313/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-19 13:47:19.000000000 +0800
+@@ -3,6 +3,25 @@
+ > 规则：每次改动在最上面加一条 R 记录（日期 / 改了什么 / 为什么 / 影响文件 / 没做的部分）；
+ > 作废只标「已作废」保留原文；同步更新 `配置清单.md`。复核方法：R 号对照 git log 的 commit hash。
+ 
++## R313 · 2026-12-19 · README 门面化 + 更新日志单独归档 + 效果图入仓
++- **本轮需求**：仓库首页那个界面只显示重要的东西——**这仓库是干嘛的、可以干什么、详细配置介绍及效果图**；"哪些更新了什么的日志"单独放，让别人能直观看到仓库。
++- **README 重写为门面**（`README.md` 整篇替换）：
++  - 开头一句话定位 + 关键信息表（双内核/双版本/产物/资源开销/数值来源）；
++  - `## 这仓库是干嘛的`（指向两固件仓）、`## 能干什么`（三套界面/一键切角色/透明网桥/真值仪表盘/Snooping/双内核/深浅主题/覆盖更新 8 条）；
++  - **`## 效果图`**：AP 深浅、WDS 深浅、系统后台与登录页、信号三色条与上联拓扑卡局部高清，共 8 张图，用 `docs/screenshots/` 相对路径，GitHub 首页直接渲染；
++  - **`## 详细配置介绍`**：按 `/etc/config/ztjm` 真实默认值列 6 组表（IP 固化 6 项 / 无线 SSID 与密码 / NTP 刷新回滚 / 开关 6 项 / 两端坐标 / 13 段取数链路），附 `uci set` 示例、安装与自检命令、编译期拉最新、覆盖更新与自动更新、文档导航、目录、口径与边界；
++  - 首页**不含任何 `## R<轮次>` 历轮要点**，也不再堆 R309/R310/R311/R312 的"更新了什么"段落。
++- **更新日志单独放**：新增 **`界面更新记录.md`**，把原 README 的 R292~R305 界面要点、R294 运行原则、R295 搜索上游 WDS 组、R309/R310/R311 工程口径、R312 三块接入说明**整段原样搬入**（只追加、不删历史），末尾补 R313 门面化说明；文件头写明"只追加、现行口径以 README + 配置清单.md 为准、总日志见 修改日志.md"。README 文档导航明确写"**哪些版本更新了什么 → `界面更新记录.md` ← 更新日志已单独放这里**"。
++- **效果图入仓**：`docs/screenshots/` 8 张（1440px 宽 LANCZOS 重采样 + PNG 优化，单张 <1MB，合计 3.15MB）；来自本仓真实模板 + 真实取数桩的实渲图，不是示意图。文件名不含 `效果图R<轮次>` 前缀，天然不会被清理器当历轮产物。
++- **护栏同步**：
++  - 新增 `scripts/verify-readme-front.sh`（自检第 32 项调用），把"门面四要素 / 8 张图存在且为有效 PNG、尺寸合理、一一对应无孤儿 / 配置表覆盖 21 个关键项且默认值与 `/etc/config/ztjm` 逐项一致 / README 无 `## R<轮次>` 标题 / 归档含 R292~R312+本轮 / 导航目标文件全存在 / 边界与许可保留"变成可复验断言；
++  - `scripts/cleanup-logs.sh` 白名单加入 `界面更新记录.md` 与 `docs/*`（含 `docs/screenshots` 保护目录），注释同步为"现行十份文档+docs 效果图"；
++  - `scripts/local-check.sh` 原 4 处"文档固化 R309/R310/R311/R312"grep 从 `README.md` 改指 `界面更新记录.md`；自检增至 **32 项**；
++  - `check313.py` 将历史"Rxxx 在 README"断言改指归档文件，并新增 R313 门面/归档/图片/配置表断言组。
++- **实测**：`verify-readme-front.sh` 全过；自检 **32 项 PASS**；254 项配置断言全过；`sh -n`/js/json/yml 全过；16 页 HTML 嵌套零错误；三处 CSS/JS 一致；`sha256sum -c` 全过；清理器 dry-run 自身 0 可删（新增 docs/归档均在白名单）。
++- **不变量**：主题三包源码、前端 `ztjm.js`/`cascade.css`/16 页真值内容、后端 `ztjm-data.sh`、三包 Makefile/DEPENDS、`release.yml`、`VERSION`、13 段 JSON、双内核隔离、R283~R312 修复全保留；零新请求/定时器/常驻/依赖/库；文件总数 107→**117**（+8 张效果图、`界面更新记录.md`、`verify-readme-front.sh`）。
++- **边界**：效果图为本地真实模板+取数桩实渲，非真机拍照；归档是历史快照，现行能力以 README + 配置清单.md 为准；图片体积 3.15MB 是仓库层，不进设备包；口径变更需重新核验同步。
++
+ ## R312 · 2026-12-19 · 编译期拉最新包契约 + 开机一次自动更新 + 仓库日志清理器
+ - **本轮需求**：① 保证其他人编译固件时**直接拉到主题仓最新安装包/文件**，并且主题能自动更新；② 出一个脚本自动清理仓库里越堆越多的日志/历轮产物。
+ - **A 最新包契约（固件仓编译期）**：
+diff -ruN "r312/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r313/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r312/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 12:39:59.000000000 +0800
++++ "r313/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-19 13:48:41.000000000 +0800
+@@ -1,10 +1,18 @@
+ # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
+ # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
+-文件数: 105
++文件数: 115
+    24270  a390058f7ba4cc9ade7f2f98d4ed65c6bb2b0adcfdcb3878fb77b583616b6c40  .github/workflows/release.yml
+     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+-   16298  31d46f79017361b183592805932be54be3388e9ec623643037d627760df2b95b  README.md
++   11659  17b0b45c7368f5fa1e40c275770915b050c6ac806eb83e1e08a3eacd6c9e9140  README.md
+        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
++  643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
++  755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
++  608097  4d95463e05a2bd1692ec51c247af1f3abcfe2989191f9ecd7e977058619828ba  docs/screenshots/WDS界面-浅色.png
++  716459  d2f8fba97c6722d9013d138deb24d53e3829a2bcf505edcbf4bc65b51db542ec  docs/screenshots/WDS界面-深色.png
++   93460  8d6906de3742f4fcd15b934ec282e5e97cb184bce186c56ba0a2729b8884916d  docs/screenshots/上联拓扑卡-局部高清.png
++  107226  8d266b27f968582ad39bfea28c93da0f6001a6d88b8e1bbc0a90801cd974cc66  docs/screenshots/信号三色条-局部高清.png
++  121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
++  256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
+     2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
+      742  7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+      457  53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
+@@ -93,17 +101,19 @@
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+    17904  0d70fcda415714817b5560318eb3d0e62f3bd70b0398e6e140241b33383fee04  resources-6.18/resources/luci-static/ztjm/wds.ut
+      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
+-    7344  b2ba6c883aa64026580ab9e8d0ac571104a50587f5ec48f02f87dd72e9a0fdea  scripts/cleanup-logs.sh
++    7410  b3398bca0a79bff14f2ceb4cfd3204f44c0c03eee4f6d06f058f799b3925e415  scripts/cleanup-logs.sh
+     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+-   58922  c138dbd56f90c97f5ba4c92980bf2d5d841041c3feb4e069efe6c4f005808020  scripts/local-check.sh
++   60406  2111c8e3cb1fa25868b6e5ac9872d6323d22e77c67e955e1e6dfebdacdcea730  scripts/local-check.sh
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
++    5116  31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
+     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
+     7899  af42cf37cee4af542ba0b4320219177de08c540eeba12997ab74e1af486d08ff  scripts/ztjm-latest-fetch.sh
+     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
+-   12393  4ed3094d7a03427cddc0bab35f5807093d9e0265ec29de9625d4d5653141ea74  交付标准说明.md
+-   18223  05444075129d0588aac2c5abad97cb0ebcb641a166b7f50506c591ae8d1eb9bc  修改原则.md
+-  116715  c81a53e02560e17d423b77b804527026f28cc777ca44fdb17d696629e15262b7  修改日志.md
+-   57531  73733e9f399c98f4c4c44a2dc8c5d8f37df0b1802df8d7eaeab16904ab905fbf  核验报告.md
+-   61021  67796b389db8c117bde5348369e4d754b9dc7bdf1ed62f602290a9576b5c0bca  配置清单.md
+-原始总字节: 1564802
++   13000  87b1ed4d9cc346389c4b2244e5f0339ddd4b3979ddaa85f65a2999202c5841b5  交付标准说明.md
++   19077  52dba13448d53057fcae6fd10b435a75c792ea7484b4c3f5895dc94d533d48b0  修改原则.md
++  120675  3adf4a2869cbd380de0f900b1df165f5c6f01f8c0df21e5eadd38570a1f7ea98  修改日志.md
++   59595  8719cf97e2019daf87730d869c230b8b78924e955ddabced94c81d4c96dca0c0  核验报告.md
++   13376  d4a44ceedb5880abad174d4d1756c22055dabcfd856c06c045a8dba49f082c11  界面更新记录.md
++   62838  cf6d50e4e286a0ab55fa6d878b12732b0acc19394b6f187d94a4cd4354ae0855  配置清单.md
++原始总字节: 4892011
+diff -ruN "r312/\346\240\270\351\252\214\346\212\245\345\221\212.md" "r313/\346\240\270\351\252\214\346\212\245\345\221\212.md"
+--- "r312/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 12:36:13.000000000 +0800
++++ "r313/\346\240\270\351\252\214\346\212\245\345\221\212.md"	2026-12-19 13:47:19.000000000 +0800
+@@ -13,6 +13,7 @@
+ > R302 追加：AP 客户端卡借鉴参考布局并丰富，原 8 列不减 + 新增 2 列真值；实渲深浅色全页 + 客户端卡局部高清裁切共 3 张。
+ > R305 追加：主机名前图标按无线/有线分型、两类不同色，桥 FDB 真值判定接入类型；实渲 6 张含客户端卡滑动到底局部高清。
+ > R304 追加：按参考图完全细化，网口标红/恒绿、2.4G↔5G 对调、客户端滑动统计、WDS 设备信息/桥接状态布局移植；实渲 6 张含 WDS 深浅供审阅。
++> R313 追加：README 门面化（干嘛/能干什么/配置/效果图），更新日志单独归档，8 张效果图入仓。
+ > R312 追加：编译期拉最新包契约 + 开机一次自动更新 + 日志清理器，复核 44 项全过。
+ > R311 追加：上游主题"不同版本安装生成"核验后落地跨版本适配层，4/4 健康扫描 + 6 场景桩全过。
+ > R310 追加：两仓配置快照固化进主题仓，Primary 权威层优先、Auxiliary 辅助，两仓不打架。
+@@ -471,8 +472,26 @@
+ ### 边界
+ `latest-release.json` 需本轮 CI 发布后才有；沙盒对 release-assets CDN 403，完整下载链在真实 CI runner 验证；自动更新是开机一次轻量检查 ≠ 常驻推送 ≠ 真机 7×24 实测；清理器默认不删；口径变更需重新核验。
+ 
++## 五之二十一、R313 README 门面化 / 更新日志单独归档
++
++### 首页只留重要信息
++`README.md` 整篇重写：定位+关键信息表、`## 这仓库是干嘛的`、`## 能干什么`、`## 效果图`（8 张相对路径直接渲染）、`## 详细配置介绍`（按 `/etc/config/ztjm` 真值列 6 组表）、安装/自检/覆盖更新/编译期接入、文档导航、目录、口径与边界。**不含任何 `## R<轮次>` 历轮要点**。
++
++### 更新日志单独放
++新增 `界面更新记录.md`：原 README 的 R292~R305 界面要点、R294 运行原则、R295 搜索 WDS 组、R309/R310/R311 工程口径、R312 三块说明整段原样搬入，只追加；文件头写明总日志见 `修改日志.md`、现行口径以 README+配置清单为准。README 导航明确指向"更新日志已单独放这里"。
++
++### 效果图入仓
++`docs/screenshots/` 8 张（AP/WDS 深浅、系统后台、登录页、三色条、上联拓扑卡），1440px PNG 优化，单张 <1MB、合计 3.15MB；来自真实模板+取数桩实渲。
++
++### 护栏与实测
++`scripts/verify-readme-front.sh` 断言门面四要素/图片有效且一一对应/配置表 21 项与真值一致/README 无历轮标题/归档含全部轮次/导航目标存在/边界保留；清理器白名单加 `界面更新记录.md` 与 `docs/*`；原 4 处文档固化 grep 改指归档；自检 32 项、254 项配置断言、`sh -n`/js/json/yml、16 页嵌套、三处 CSS/JS 一致、`sha256sum -c` 全过；清理器自身 dry-run 0 可删。
++
++### 边界
++效果图为本地真实模板+取数桩实渲，非真机拍照；归档为历史快照，现行能力以 README+配置清单为准；图片是仓库层不进设备包。
++
+ ## 六、边界
+ 
++25. R313：效果图为本地真实模板+取数桩实渲（非真机拍照），归档为历史快照、现行能力以 README+配置清单.md 为准，图片属仓库层不进设备包；口径变更需重新核验同步。
+ 24. R312：latest-release.json 需本轮 CI 发布后才有；沙盒对 release-assets CDN 403，完整下载链在真实 CI runner 验证；自动更新是开机一次轻量检查，不是常驻/真机 7×24；清理器默认 dry-run 不删；口径变更需重新核验同步。
+ 23. R311：上游核验为 2026-12-19 实读快照；只移植版本解耦/keep.d/版本戳/能力探测/预算健康护栏，不照搬 ucode 单引擎主题契约；跨版本健康扫描与桩 ≠ 真机长稳实测；ipk/apk 由 CI 出。
+ 22. R310：快照为 2026-12-19 两仓分支实读快照；不进设备、不占 Flash；固件仓配置变更后需重新核验同步；Primary 权威层优先、Auxiliary 仅记录；桩 ≠ 真机。
+diff -ruN "r312/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md" "r313/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"
+--- "r312/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	1970-01-01 08:00:00.000000000 +0800
++++ "r313/\347\225\214\351\235\242\346\233\264\346\226\260\350\256\260\345\275\225.md"	2026-12-19 13:46:43.000000000 +0800
+@@ -0,0 +1,157 @@
++# 界面更新记录 · 历轮改动归档（R313 从 README 分离）
++
++> 本文件只放 **"哪些版本更新了什么"** 的历轮记录与当时的落地说明。
++> GitHub 仓库首页 `README.md` 只展示：这仓库是干嘛的、能干什么、详细配置介绍、效果图。
++> 更新历史另见 **`修改日志.md`**（唯一总日志，只追加）与 **`核验报告.md`**（每次覆盖的核验结论）。
++> 现行能力与配置以 `README.md` + `配置清单.md` 为准；本文件内容为历史快照，可能已被后续轮次取代。
++> 口径：只追加，不删历史段；每次交付在这里补一段，不往 README 堆。
++
++---
++
++## 近期工程口径（R309 ~ R312）
++
++- **R311 跨版本适配**（参考 cleanx/uniwrt/untangled/netui/mt7996 上游，逐字见 `上游主题版本适配核验-R311.md`）：32 脚本按内核/发行版/包格式/LuCI 引擎运行期探测并清旧缓存（不写 mediaurlbase、不碰固件仓业务服务），16 页资产带 `?v=1.0.1` 版本戳，`/lib/upgrade/keep.d/ztjm` 保 `sysupgrade -c` 主题不丢；`scripts/verify-version-adapt.sh` 把高清/丝滑/长稳/真值逐条变成可复验断言；跨版本健康扫描 4/4 通过。
++
++- **R310 快照与优先级**：两固件仓 2026-12-19 核验过的配置已**原样固化**在 `resources-<内核>/firmware-config/`（带 `MANIFEST.sha256` 与 `来源与优先级.md`），固件仓删文件也不影响本仓；快照只进仓库层、不进设备包。权威清单在 `/usr/lib/ztjm/policy/plugin-policy-<内核>.conf`（**主题包优先**），`/etc/ztjm/` 同名文件为辅助层只记录不决策；复核脚本 `scripts/verify-config-snapshot.sh` 从快照重算逐条比对。
++
++- **R309 唯一设置源**：两个固件仓只负责出固件包 + 拉本仓 Release 三包；"要哪些插件 / 其它一律关闭"的清单按内核随 `ztjm-role` 包装入 `/etc/ztjm/plugin-policy-<内核>.conf`，由 `31_ztjm-plugin-policy` 按 `uname -r` 统一 `stop`+`disable`（不卸载包、不碰 `vs010-*`/`nwrt-*` 业务服务、尊重 uci 覆盖）；清单逐条核验自两仓真实配置，出处写在文件头；运行报告见 `/etc/ztjm/plugin-policy-applied`。
++
++---
++
++## 固件仓编译期接入：直接拉最新安装包/文件（R312）
++
++主题仓每次发布都会生成一个**固定名字**的清单资产，永远指向最新 Release：
++
++```
++https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
++```
++
++里面有 `tag`、三包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与可直接下载的
++`latest_url`。别人编译固件不必拼 tag、不必猜带哈希的资产名，跑一条脚本即可：
++
++```sh
++curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
++  -o /tmp/ztjm-latest-fetch.sh
++ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
++# 6.18/25.12 用 ZTJM_FMT=apk；只列 URL 不下载用 ZTJM_LIST=1
++# 之后按你们已有的解包逻辑铺进 openwrt/files/（脚本只拉+校验，不安装不解压）
++```
++
++三路免疫：① 固定清单 → ② GitHub API `/releases/latest` → ③ `main/VERSION` 拼旧命名规则；
++逐包 sha256 校验不过即失败（`ZTJM_STRICT=1` 可停编）。已有 5.4 侧 `install-ztjm-pkgs.sh`
++的 `ZTJM_TAG`、6.18 侧 `ztjm-fetch-apk.sh` 的 API 取最新口径继续兼容，不需要改。
++
++## 主题自动更新（R312）
++
++`ztjm-update` 增加 `boot` 入口，`init.d/ztjm-role` **开机后台触发一次** `auto`：
++查最新 Release → 清单校验 → 下载+校验 → 覆盖安装三包 → 清 LuCI 缓存。
++失败冷却 1 分钟、成功缓存 5 分钟，**不常驻、不建 cron（R310 已按内核清单停用该服务）、
++不写任何 uci 配置**。想彻底关闭：`touch /etc/ztjm/no-auto-update`。
++
++## 仓库日志清理（R312）
++
++```sh
++sh scripts/cleanup-logs.sh                 # 默认 dry-run，只列不删
++sh scripts/cleanup-logs.sh --apply         # 真正删除历轮冗余
++sh scripts/cleanup-logs.sh --keep 3        # 按 R<轮次> 保留最近 3 轮（默认 2）
++sh scripts/cleanup-logs.sh --report /tmp/cleanup.txt --apply
++```
++
++类别：历轮差异(diff/changes)、历轮打包/效果图/仓副本/诊断脚本、历轮单轮文档、日志临时文件。
++白名单（现行九份文档、三包源码、两内核资源快照、CI、scripts 在用脚本）永不删；
++删除前做引用保护；`--keep` 保留最近轮次；apply 后清理由此变空的目录；重复执行幂等。
++
++---
++
++## 历轮界面要点（R292 ~ R305）
++
++## R305 界面要点（接入类型图标与分色）
++- **主机名前图标按接入类型**：无线用户=无线标识（蓝），有线用户=电脑标识（琥珀），两类不同色
++- 有线/无线由桥 FDB 端口真值 + station dump 判定，查不到端口只算离线不编造
++- 有线行「所属射频」显示「有线」，无源字段 `--` 且退出禁用
++- 底部统计加「有线 x 台」；在线数含无线+有线，离线徽标不含已判有线的租约
++- 10 列客户端卡、滑动查看、信号彩条、频段统计、迷你真实波形全保留
++
++## R304 界面要点（参考布局细化）
++- **网口卡**：只显示实际网口速率与已连接，低于 1G 标红、已连接恒绿，不再显示 MAC
++- **AP 射频**：「射频状态」大卡，2.4G 在左 / 5G 在右，各 9 行真值
++- **客户端**：上下滑动查看未显示行，底部频段统计，信号按 RSSI 真值分档彩条
++- **设备信息四宫格**按参考图口径；实时上下行改由「实时流量」卡头两个大数字 + 双色折线承载
++- **WDS 参考移植**：本端/对端设备信息双卡、桥接状态 7 格、方位角、顶栏胶囊、侧栏固件、底部版权、Ping 对话框
++- 原功能不删，只增加与改细节；去重不破（data-k 零重复、工具与模式切换各一套）
++
++## R303 界面要点（合并需求）
++- **三页统一组件**：设备型号大标题 + 本机 IP/主机名/MAC + 绿状态条 + 6 格指标 + 下载橙/上传青实时流量折线；工具一套；连接用户卡 10 列
++- **实时上下行**取网桥/WAN 网口累计字节按 5 秒采样增量换算，零额外请求、不编造历史
++- **去重**：相同数据项与按钮各只一处，模式切换只在后台侧栏，data-k 零重复
++- **AP 双射频**：5G / 2.4G 双卡同序 9 行（含带宽、SNR），原「本机信息」整体换成 2.4G 无线信息
++- **参考细节**：网口卡片网格、Ping 5 列、顶栏主题切换、按本机实际显示标注、侧栏版权；原功能全保留
++- **登录页**：居中卡片、环形图标、密码显示/隐藏、浏览器建议，原字段与提交逻辑不删
++
++## R302 界面要点
++- **AP 连接用户卡**借鉴参考截图的客户端布局：在线/离线胶囊徽标、设备图标 + 名称/IP 双行、接入方式小图标、下载橙 / 上传青双色迷你趋势线、"展开全部在线客户端"按钮
++- **显示的不能少**：原 8 列全保留，另增「信号」（RSSI）与「累计流量」（rx+tx 字节）两列真值，共 10 列；「退出」踢除与频段配色不变
++- 波形由历次真实轮询的字节增量绘制（零额外请求、不编造历史）；在线/离线按租约与关联站点真值比对；纯 CSS 图标 + 内联 SVG，无图片无库
++
++## R301 界面要点
++- **深色彻底返修**：底层抗锯齿/字距改系统默认、分隔线提亮到 2.36:1 并改实线、高 DPI 保持 1px、全局不再有 <12px 文本、SVG 拓扑字放大；另附深色局部高清裁切图便于手机查看
++- **CCQ / 链路容量取设备真实值**：由 `iw station dump` 的 tx packets/retries/failed 与 expected throughput 真实计数换算，不是空值也不是编造；垂直/水平为 UBNT 专有仍显示 `--`
++- **搜索加入即锁定主端**：扫描结果带真实频点，选中后自动填入 SSID 并记住 BSSID/信道/频点；加入时固化，客户端 `option bssid` + `radio.channel` 锁定主端频率后 `wifi reload` 建链通信
++
++## R300 界面要点
++- **桥接后能测速**：工具行「测速」走能力检测，固件有 iperf3 且对端跑 `iperf3 -s` 时，单次 3 秒单流测本端↔对端无线链路吞吐（Mbps 真值）；缺条件会明确提示，不编造数值，本包不含测速二进制
++- 双卡文字提亮加大、高对比配色；信号三色条改不透明红/黄/绿实色 + 未达到部分压暗 + 清晰游标，数值按信号档位着色
++- 深浅色都做过 WCAG 对比度审计，正文类文本全部 ≥4.5:1
++
++## R299 界面要点
++- WDS「本端信息」与「对端信息」双卡严格同序同结构 7 行，逐行同基线；状态项（噪声底、垂直/水平、CCQ、链路质量/容量彩条）在「网桥链路拓扑」卡内，不撑歪双卡、不单独出窗
++
++## R298 界面要点
++- **不单独出状态窗**：SNR、TX/RX 速率在桥接状态条；噪声底、CCQ、链路质量/容量彩条在「本端信息」卡；7 项工具在「网桥链路拓扑」卡
++- **连接用户 8 列**：无线用户名 / MAC / 连接频率 / 速率 / 连接时长 / 上传 / 下载 / 操作；上传下载为内核累计字节（用户视角），5G 蓝、2.4G 琥珀、6G 紫
++- **约 10 行可视**：连接用户表与 Ping 结果都可上下滑动查看更多，表头固定；Ping 贴底才自动跟随
++- **WDS 搜索四要素**：SSID / MAC 地址 / 设备型号 / 信号值；扫描完成自动填入最像 WDS 组的 SSID，中文能识别也能加入
++- 设备型号只在上游广播了明文信息时才显示真值，否则 `--`；SSID 按 802.11 的 32 字节上限
++
++## R297 界面要点
++- **系统后台**：菜单、模式选择三按钮、工具全在左侧；只有后台可以切 WDS 主 / WDS 客户端 / AP
++- **AP / WDS 两页**都有运行时长与 Ping 窗口（IP 输入、开始/停止、平均/抖动/丢包）；WDS 页自动取对端 IP
++- **连接用户**：无线用户名 / MAC / 连接频率 / 速率 / 连接时长 / 退出按钮，数据来自 station dump + 租约反查
++- **扫描加入保存前要输入系统登录密码**（`data-ztjm-syspass`），密码只走 ubus stdin 或 CGI POST body
++- **WDS 无线链路状态**：中文 airOS 风格（信号强度、噪声底、SNR、CCQ、TX/RX 速率、链路质量彩条、7 项工具）
++- AP 与 WDS 界面互不出现对方入口，也不显示对方状态
++
++## 搜索上游 WDS 组（R295）
++- WDS 界面点「搜索无线 / WDS 组」→ 列出附近 SSID（标「疑似 WDS 组」）→ 点结果选中 → 填上游新密码（只改过 SSID 就留空）→ 点「填入密码并切换为 WDS 客户端」
++- 新 SSID/密码写入 `/etc/config/ztjm`，强制重灌 WDS 客户端模板并 wifi reload，30 秒未确认自动回滚
++- 只在点击时扫描一次、零轮询、不新增依赖；ubus 不通自动走 CGI 兜底
++
++## 运行原则（R294 合并口径）
++- **透明网桥 = WDS 无线桥接**：mac80211 4-address WDS 纯二层桥，不跑 relayd/NAT
++- **点开 AP / WDS 主 / WDS 客即收敛**：关本机 DHCP 服务端（含 DHCPv6/RA/NDP）、关防火墙、关 IPv6、开 br-lan STP、停没用的常驻服务；只停服务不卸载包
++- **WDS 关 2.4G 只 5G 桥接；AP 双频合一**（同 SSID 同密）
++- **无线 DHCP Snooping**：AP 拦无线侧私开 DHCP，WDS 自动放行 5G trusted 上行，客户端下用户正常拿上游 IP；`ebtables`/`nft` 能力检测，工具缺失则降级不下规则
++- 可用 `uci set ztjm.global.dhcp_snooping=0` 关闭；`snooping_engine`、`trusted_ports` 可覆盖
++
++## 上游对齐（R292）
++
++- 更新器按上游清单契约：tag/published_at/三包 sha256+size 齐才动，成功缓存 5 分钟、失败冷却 1 分钟、装后核对、资产 `?v` 缓存标识
++- 版本适配按能力检测（`matchMedia`/`localStorage`），不嗅探 UA/版本/内核；亮暗在 CSS 之前定色
++- 稳定 SDK、不引入 `+ucode` 依赖（避开上游 #715 装不上陷阱）；不写 `mediaurlbase`（R190 约定）
++- 纯 CSS 矢量界面，零二进制壁纸图，天然高清、不占闪存
++
++---
++
++## R313 · 仓库首页门面化（本次改动）
++
++- **`README.md` 重写为仓库门面**：只保留「这仓库是干嘛的 / 能干什么 / 详细配置介绍 / 效果图」四类信息，
++  加文档导航、目录、口径与边界；首页不再堆任何 `## R<轮次>` 历轮要点。
++- 原 README 里的 **R292~R305 界面要点、R309/R310/R311 工程口径、R312 三块接入说明**
++  整体搬到本文件，原文不删不改，只追加。
++- 新增 `docs/screenshots/` 8 张压缩高清效果图（AP/WDS 深浅、系统后台、登录页、信号三色条、上联拓扑卡），
++  README 用相对路径直接渲染，别人打开仓库首页即可直观看到界面。
++- 「详细配置介绍」按 `/etc/config/ztjm` **真实默认值**列 6 组表（IP 固化 / 无线 / NTP 刷新回滚 /
++  开关 / 两端坐标 / 取数链路），并给可 copy 的 `uci set` 示例。
++- 护栏同步：`scripts/verify-readme-front.sh`（自检第 32 项）断言门面四要素、效果图有效且一一对应、
++  配置表与真值一致、README 无历轮要点、归档含全部轮次、导航目标存在；清理器白名单加入
++  `界面更新记录.md` 与 `docs/*`；原 4 处「文档固化 Rxxx」grep 从 README 改指归档文件。
+diff -ruN "r312/\351\205\215\347\275\256\346\270\205\345\215\225.md" "r313/\351\205\215\347\275\256\346\270\205\345\215\225.md"
+--- "r312/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 12:36:13.000000000 +0800
++++ "r313/\351\205\215\347\275\256\346\270\205\345\215\225.md"	2026-12-19 13:47:19.000000000 +0800
+@@ -378,3 +378,12 @@
+ - **护栏**：`scripts/verify-r312.sh`（自检第 31 项调用）44 项断言；CI 段模拟桩 ipk/apk 各 3 包 sha256 全齐；`ZTJM_LIST=1` 联网实测解析 v1.0.1 三包 latest_url；r312 dry-run 0 可删；模拟堆积仓库白名单零误删/引用保护/空目录/幂等。
+ - **不变量**：前端/后端/16 页真值内容、三包 Makefile/DEPENDS、13 段 JSON、双内核隔离、R283~R311 全保留；release.yml 仅追加清单生成段，双格式矩阵与旧发布逻辑逐字节未动；零新请求/定时器/常驻/依赖/图片/库。
+ - **边界**：固定资产需本轮 CI 发布后才有（三路回退覆盖）；沙盒对 release-assets CDN 403，完整下载链在真实 CI runner 验证；自动更新是开机一次轻量检查；清理器默认不删；口径变更需重新核验同步。
++
++## 43. R313 README 门面 / 更新日志归档 / 效果图
++- **首页门面**：`README.md` 只含"这仓库是干嘛的 / 能干什么 / 详细配置介绍 / 效果图"四类信息 + 文档导航、目录、口径与边界；无 `## R<轮次>` 历轮要点，无 R309~R312 "更新了什么"段落。
++- **详细配置介绍**：按 `/etc/config/ztjm` 真实默认值列 6 组表（IP 固化 / 无线 SSID 密码 / NTP 刷新回滚 / 开关 / 两端坐标 / 13 段取数链路），覆盖 `ip_master`、`ssid_5g`、`poll_interval`、`dhcp_snooping`、`peer_latitude` 等 21 项，附 `uci set` 示例。
++- **更新日志单独放**：`界面更新记录.md` 归档 R292~R305 界面要点 + R309/R310/R311 工程口径 + R312 三块说明 + R313 门面化说明，只追加；README 导航明确"更新日志已单独放这里"，总日志仍是 `修改日志.md`。
++- **效果图**：`docs/screenshots/` 8 张 1440px PNG（单张 <1MB，合计 3.15MB），真实模板+取数桩实渲；README 相对路径引用，一一对应无孤儿图。
++- **护栏**：`scripts/verify-readme-front.sh`（自检第 32 项）断言门面四要素/图片有效与对应/配置表与真值一致/README 无历轮标题/归档含全部轮次/导航目标存在/边界许可保留；清理器白名单加 `界面更新记录.md` 与 `docs/*`；原 4 处文档固化 grep 改指归档；自检 32 项、254 项配置断言全过。
++- **不变量**：三包源码/前端/后端/16 页真值内容/Makefile/DEPENDS/release.yml/VERSION/13 段 JSON/双内核隔离/R283~R312 全保留；零新请求/定时器/常驻/依赖/库；文件总数 107→117。
++- **边界**：效果图非真机拍照；归档为历史快照，现行能力以 README+配置清单为准；图片属仓库层不进设备包；口径变更需重新核验同步。

@@ -865,7 +865,7 @@ PYINNER
 [ $? -eq 0 ] || fail=1
 sh -n package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy || fail=1
 grep -q '## 39.' 配置清单.md && grep -q '## R309' 修改日志.md && grep -q '五之十七' 核验报告.md \
-  && grep -q 'R309' README.md && echo "OK  文档固化 R309 单一设置源口径" || { echo "FAIL 文档未同步"; fail=1; }
+  && grep -q 'R309' 界面更新记录.md && echo "OK  文档固化 R309 单一设置源口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 29. R310 配置快照固化 / 优先级仲裁 / 两仓不打架 =="
 sh scripts/verify-config-snapshot.sh || fail=1
@@ -892,7 +892,7 @@ print('OK  Primary 权威层装机映射 + 31 脚本优先仲裁在位')
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 40.' 配置清单.md && grep -q '## R310' 修改日志.md && grep -q '五之十八' 核验报告.md \
-  && grep -q 'R310' README.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
+  && grep -q 'R310' 界面更新记录.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 30. R311 跨版本适配 / 高清丝滑长稳 / 真值逐项复核 =="
 sh scripts/verify-version-adapt.sh || fail=1
@@ -919,7 +919,7 @@ print('OK  32 脚本/装机映射/版本戳/bump_assets 与跨版本口径一致
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 41.' 配置清单.md && grep -q '## R311' 修改日志.md && grep -q '五之十九' 核验报告.md \
-  && grep -q 'R311' README.md && grep -q '上游主题版本适配核验-R311.md' 修改日志.md \
+  && grep -q 'R311' 界面更新记录.md && grep -q '上游主题版本适配核验-R311.md' 修改日志.md \
   && echo "OK  文档固化 R311 上游核验与落地口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 31. R312 最新包契约 / 开机自动更新 / 日志清理器 =="
@@ -946,8 +946,30 @@ print('OK  R312 三项落地 / 护栏 / 文档骨架齐')
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 42.' 配置清单.md && grep -q '## R312' 修改日志.md && grep -q '五之二十' 核验报告.md \
-  && grep -q 'R312' 修改原则.md && grep -q 'R312' 交付标准说明.md && grep -q 'R312' README.md \
+  && grep -q 'R312' 修改原则.md && grep -q 'R312' 交付标准说明.md && grep -q 'R312' 界面更新记录.md \
   && echo "OK  文档固化 R312 口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
+echo "== 32. R313 README 门面（干嘛/能干什么/配置/效果图）+ 更新日志单独归档 =="
+sh scripts/verify-readme-front.sh || fail=1
+python3 - <<'PYINNER'
+import sys,re,pathlib
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+RM=rd('README.md'); AR=rd('界面更新记录.md'); CL=rd('scripts/cleanup-logs.sh')
+for h in ['## 这仓库是干嘛的','## 能干什么','## 效果图','## 详细配置介绍','## 文档导航']:
+    if h not in RM: bad('README 缺门面章节 '+h)
+if re.findall(r'^## R\d+',RM,re.M): bad('README 仍混有历轮更新要点')
+imgs=re.findall(r'\]\((docs/screenshots/[^)]+)\)',RM)
+if len(imgs)<8 or not all(pathlib.Path(p).is_file() for p in imgs): bad('效果图引用失效')
+for k in ['ip_master','ssid_5g','poll_interval','dhcp_snooping','peer_latitude']:
+    if k not in RM: bad('配置介绍缺 '+k)
+if '界面更新记录.md' not in CL: bad('清理器白名单未保护更新记录文档')
+print('OK  README 门面骨架 / 效果图 / 配置表 / 归档与白名单齐')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 43.' 配置清单.md && grep -q '## R313' 修改日志.md && grep -q '五之二十一' 核验报告.md \
+  && grep -q 'R313' 修改原则.md && grep -q 'R313' 交付标准说明.md && grep -q 'R313' 界面更新记录.md \
+  && echo "OK  文档固化 R313 门面与归档口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

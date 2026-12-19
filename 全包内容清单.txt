@@ -1,10 +1,18 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 105
+文件数: 115
    24270  a390058f7ba4cc9ade7f2f98d4ed65c6bb2b0adcfdcb3878fb77b583616b6c40  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   16298  31d46f79017361b183592805932be54be3388e9ec623643037d627760df2b95b  README.md
+   11659  17b0b45c7368f5fa1e40c275770915b050c6ac806eb83e1e08a3eacd6c9e9140  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+  643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
+  755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
+  608097  4d95463e05a2bd1692ec51c247af1f3abcfe2989191f9ecd7e977058619828ba  docs/screenshots/WDS界面-浅色.png
+  716459  d2f8fba97c6722d9013d138deb24d53e3829a2bcf505edcbf4bc65b51db542ec  docs/screenshots/WDS界面-深色.png
+   93460  8d6906de3742f4fcd15b934ec282e5e97cb184bce186c56ba0a2729b8884916d  docs/screenshots/上联拓扑卡-局部高清.png
+  107226  8d266b27f968582ad39bfea28c93da0f6001a6d88b8e1bbc0a90801cd974cc66  docs/screenshots/信号三色条-局部高清.png
+  121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
+  256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
     2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
      742  7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
      457  53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
@@ -93,17 +101,19 @@
     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
    17904  0d70fcda415714817b5560318eb3d0e62f3bd70b0398e6e140241b33383fee04  resources-6.18/resources/luci-static/ztjm/wds.ut
      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
-    7344  b2ba6c883aa64026580ab9e8d0ac571104a50587f5ec48f02f87dd72e9a0fdea  scripts/cleanup-logs.sh
+    7410  b3398bca0a79bff14f2ceb4cfd3204f44c0c03eee4f6d06f058f799b3925e415  scripts/cleanup-logs.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
-   58922  c138dbd56f90c97f5ba4c92980bf2d5d841041c3feb4e069efe6c4f005808020  scripts/local-check.sh
+   60406  2111c8e3cb1fa25868b6e5ac9872d6323d22e77c67e955e1e6dfebdacdcea730  scripts/local-check.sh
     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
+    5116  31e39a5a1f4707d1f47e9b2efa3c523015753643b07d9e72a16e916f1df554eb  scripts/verify-readme-front.sh
     9311  52070925e52f65cb9cd89ae72a1d65ad09f00314dfb8f8f83028749fc035e147  scripts/verify-version-adapt.sh
     7899  af42cf37cee4af542ba0b4320219177de08c540eeba12997ab74e1af486d08ff  scripts/ztjm-latest-fetch.sh
     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
-   12393  4ed3094d7a03427cddc0bab35f5807093d9e0265ec29de9625d4d5653141ea74  交付标准说明.md
-   18223  05444075129d0588aac2c5abad97cb0ebcb641a166b7f50506c591ae8d1eb9bc  修改原则.md
-  116715  c81a53e02560e17d423b77b804527026f28cc777ca44fdb17d696629e15262b7  修改日志.md
-   57531  73733e9f399c98f4c4c44a2dc8c5d8f37df0b1802df8d7eaeab16904ab905fbf  核验报告.md
-   61021  67796b389db8c117bde5348369e4d754b9dc7bdf1ed62f602290a9576b5c0bca  配置清单.md
-原始总字节: 1564802
+   13000  87b1ed4d9cc346389c4b2244e5f0339ddd4b3979ddaa85f65a2999202c5841b5  交付标准说明.md
+   19077  52dba13448d53057fcae6fd10b435a75c792ea7484b4c3f5895dc94d533d48b0  修改原则.md
+  120675  3adf4a2869cbd380de0f900b1df165f5c6f01f8c0df21e5eadd38570a1f7ea98  修改日志.md
+   59595  8719cf97e2019daf87730d869c230b8b78924e955ddabced94c81d4c96dca0c0  核验报告.md
+   13376  d4a44ceedb5880abad174d4d1756c22055dabcfd856c06c045a8dba49f082c11  界面更新记录.md
+   62838  cf6d50e4e286a0ab55fa6d878b12732b0acc19394b6f187d94a4cd4354ae0855  配置清单.md
+原始总字节: 4892011
