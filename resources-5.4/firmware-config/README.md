@@ -1,0 +1,19 @@
+# VS010-5.4 · 云端手动编译（当前版本 R201）
+
+**编译入口**：`.github/workflows/build.yml`（`workflow_dispatch`，push 不自动编）。
+GitHub → Actions → Run workflow → 选 device / variant → 点 Run。
+
+**主题唯一来源**：`https://github.com/gggbin2026/AP-WDS-ZTJM`（v1.0.1 三个 ipk，
+编译期自动拉入；失败三路回退仓内 `nwrt/vendor/ztjm-full/` 24 项）。本仓不自编译主题。
+刷机后首次进 `192.168.1.1`：AP/WDS 对应 `/luci-static/ztjm/<模式>.htm`，
+三个切换钮在 `/luci-static/ztjm/admin.htm` 系统后台。
+
+**目录**：`nwrt/` 为定制层（config / files.manifest / variant / scripts/ci / tools /
+target / vendor / reference），`ATR文件/`、`5.4系统备份文件/` 为红线资产。
+`VS010-54-需求配置界面基准清单.md` 是要求基准；**`修复日志.md` 是唯一修复日志与变更清单**；`配置清单核验-R200.md` 是按基准清单 92 条逐组核验的结果。
+
+**上传/更新**：补丁包先解压、按原路径覆盖（别传压缩包本身）；每次修复只改
+`修复日志.md` 对应条目或跑 `sh 更新日志.sh <版本> "<标题>" "<内容>"`，不再新建报告/清单文件。
+
+**红线**：DTS / 满格 BDF（`d5e813cd`·`b6cbcddc`）/ ART / 实机备份 / 三份 `.config` /
+manifest / variant 一律不动。编译条目按清单 K6 只留 5 次（`KEEP_RUNS`/`KEEP_RELEASES`）。
