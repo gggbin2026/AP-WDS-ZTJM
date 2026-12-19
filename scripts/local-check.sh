@@ -1026,5 +1026,23 @@ grep -q '## 46.' 配置清单.md && grep -q '## R316' 修改日志.md && grep -q
   && grep -q 'R316' 修改原则.md && grep -q 'R316' 交付标准说明.md && grep -q 'R316' 界面更新记录.md \
   && echo "OK  文档固化 R316 自动版本与发布说明口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
+echo "== 36. R317 合包 / 中文 / 签名 / 下载页重要信息 =="
+sh scripts/verify-r317.sh || fail=1
+python3 - <<'PYINNER'
+import sys
+def bad(m): print('FAIL '+m); sys.exit(1)
+def rd(p): return open(p,encoding='utf-8').read()
+RM=rd('README.md'); W=rd('.github/workflows/release.yml')
+for k in ['## 重要的事（先看这里）','ztjm-suite','ztjm-i18n-zh-cn','ZTJM_BUNDLE=1','ztjm-release.pub']:
+    if k not in RM: bad('README 重要的事缺 '+k)
+for k in ['SUITE_PKG','I18N_PKG','sign-release.sh','recommended','signing',"'schema':4"]:
+    if k not in W: bad('workflow 缺 '+k)
+print('OK  R317 门面/workflow 合包与签名接线齐')
+PYINNER
+[ $? -eq 0 ] || fail=1
+grep -q '## 47.' 配置清单.md && grep -q '## R317' 修改日志.md && grep -q '五之二十五' 核验报告.md \
+  && grep -q 'R317' 修改原则.md && grep -q 'R317' 交付标准说明.md && grep -q 'R317' 界面更新记录.md \
+  && echo "OK  文档固化 R317 合包/中文/签名口径" || { echo "FAIL 文档未同步"; fail=1; }
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

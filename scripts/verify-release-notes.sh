@@ -60,8 +60,11 @@ with tempfile.TemporaryDirectory() as t:
     chk('## 这次更新了什么' in N and 'R316' in N and '版本号' in N,
         '桩：本次更新要点来自 修改日志.md 最新 R 记录（R316 自动版本号需求）')
     arch=re.search(r'对应归档章节：([^\n]*)',N)
-    chk(arch is not None and arch.group(1).startswith('R316') and ' - ' not in arch.group(1),
-        '桩：对应归档章节取 界面更新记录.md 最新 R316 段且标题不被要点截断')
+    AR17=rd('界面更新记录.md')
+    latest=re.findall(r'^##\s+(R\d+[^\n]*)$',AR17,re.M)
+    chk(arch is not None and arch.group(1).startswith(latest[-1].split()[0] if latest else 'R316')
+        and ' - ' not in arch.group(1),
+        '桩：对应归档章节取 界面更新记录.md 最新段且标题不被要点截断')
     chk(all(n in N for n in names), '桩：6 个真实安装包文件名全部列出（ipk 3 + apk 3）')
     chk('opkg install' in N and 'apk add --allow-untrusted' in N and 'ztjm-update' in N,
         '桩：装法 / 覆盖更新命令齐全')

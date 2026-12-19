@@ -8,7 +8,7 @@
 |---|---|
 | 支持内核 | `5.4.164` QSDK（Lua LuCI）与 `6.18.64` NSS 主线（ucode LuCI） |
 | 对应固件 | 24.10.x → `.ipk`/`opkg`；25.12.x → `.apk`/`apk add --allow-untrusted` |
-| 产物 | 3 个 noarch 包 × 2 种格式，CI 双矩阵一次出 6 个文件，每包带 `.sha256`/`.md5` |
+| 产物 | **推荐 `ztjm-suite` 合包 1 个**（全套一包）；另出 4 个兼容包 × 2 种格式，每包带 `.sha256`/`.md5`/`.sig` 签名 |
 | 资源开销 | 纯 CSS + 原生 JS + shell CGI，无内核模块、无常驻服务、无外部库/CDN |
 | 数值来源 | ubus / `iw` / `ip` / `/proc` 真值，13 段 JSON 一次批量取数，隐藏页停表 |
 
@@ -21,8 +21,21 @@
 - [gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010](https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010)（5.4 QSDK）
 - [gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010)（6.18 主线）
 
-主题仓只出 **三个 noarch 包** 与 **Release 安装包**；驱动、NSS offload、无线速率与长期稳定性由两个固件仓决定。
-别人编译固件时可以直接拉本仓最新 Release 的三包装进固件（见下方「编译期接入：直接拉最新」）。
+主题仓只出 **noarch 包** 与 **Release 安装包**；驱动、NSS offload、无线速率与长期稳定性由两个固件仓决定。
+别人编译固件时**一行脚本**就能拉到本仓最新 Release 的合包装进固件（见下方「编译期接入：直接拉最新」）。
+
+---
+
+## 重要的事（先看这里）
+
+| 你要什么 | 怎么办 |
+|---|---|
+| **只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 合包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略，一包全有。**与旧三包二选一，不要同时装** |
+| 固件仓只拉一个、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk ZTJM_BUNDLE=1 sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），只拉合包且逐包 sha256 校验 |
+| 中文 | 合包**内置中文词表/菜单/登录页提示**；用旧三包的可另装 `ztjm-i18n-zh-cn`。界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |
+| 签名 | 每次发布**每个安装包都有 RSA 签名**：公钥 `ztjm-release.pub`、清单 `SIGNATURES.txt`、说明 `SIGNING.md` 随 Release 发布；固定清单 `latest-release.json` 的 `signing` 字段记录算法与原生签名状态 |
+| 看更新了啥 / 分新旧 | 下载页 `RELEASE_NOTES.md` 有「重要的事 + 本次重要更新 + 这次更新了什么」；版本号按运行序号自动递增，比数字即可 |
+| 升级 | `ztjm-update check && ztjm-update apply` 覆盖安装，不动 uci 配置；开机自动检查一次 |
 
 ## 能干什么
 
@@ -185,25 +198,30 @@ ztjm-update boot      # 开机一次轻量检查（init.d/ztjm-role 后台触发
 https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
 ```
 
-内含 `tag`、三包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与 `latest_url`。固件仓 CI 一条命令：
+内含 `tag`、`version`、`run_number`、五个包在 `ipk`/`apk` 两组下的精确资产名、`sha256`、`size` 与 `latest_url`，
+以及 `recommended`（**合包名**）、`signing`（签名/公钥信息）、`compat`（旧三命名→本次真实资产 URL）。
+固件仓 CI **推荐一行只拉合包**（不会"只拉主题漏了配置"）：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
   -o /tmp/ztjm-latest-fetch.sh
-ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
-# 6.18/25.12 用 ZTJM_FMT=apk；只列 URL 不下载用 ZTJM_LIST=1
+ZTJM_FMT=ipk ZTJM_BUNDLE=1 ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
+# 6.18 仓把 ZTJM_FMT 改成 apk；只要合包一个文件，脚本逐包 sha256 校验后才落地
 ```
+
+旧固件仓若按 `v<VERSION>` 拼三个固定名拉包：R316 起版本号自动递增、旧拼法会拉不到最新，
+请换成上面这一行，或用清单 `compat` 字段把旧名映射到 `/releases/latest/download/<真实名>`。
 
 三路免疫（固定清单 → GitHub API → `main/VERSION`），逐包 sha256 校验，只拉不安装不解压；
 已有 5.4 侧 `install-ztjm-pkgs.sh` 与 6.18 侧 `ztjm-fetch-apk.sh` 口径继续兼容。
 
 ## 一键清空重建
 
-拿到 **`R314-清空重建全包-*.zip`**（本轮交付，整仓重新整合修复后的干净快照），想把一个已有工作区彻底刷成这份：
+拿到 **`R317-清空重建全包-*.zip`**（本轮交付，含合包/中文包/签名的干净快照），想把一个已有工作区彻底刷成这份：
 
 ```sh
-sh scripts/rebuild-from-package.sh --zip R314-清空重建全包-*.zip              # 默认 dry-run，只列不删
-sh scripts/rebuild-from-package.sh --zip R314-清空重建全包-*.zip --apply --check
+sh scripts/rebuild-from-package.sh --zip R317-清空重建全包-*.zip              # 默认 dry-run，只列不删
+sh scripts/rebuild-from-package.sh --zip R317-清空重建全包-*.zip --apply --check
 ```
 
 默认 **保留 `.git`**（分支/历史/远端不动），只清工作区文件；目标必须含 `.git` 或 `VERSION` 才允许清空；
@@ -272,6 +290,7 @@ sha256sum -c SHA256SUMS.txt     # 逐文件校验
 | **清空重建包怎么用 / 一键刷仓** | `清空重建说明.md` |
 | **怎么编译 / 编译链路接线复核** | 本页「编译与发布」+ `scripts/verify-build-chain.sh` |
 | **版本号怎么自动更新 / 下载页更新了啥** | 本页「版本号与更新说明」+ `scripts/gen-release-notes.sh` |
+| **只装一个包 / 中文 / 签名 / 固件仓接线** | 本页「重要的事」+ `ztjm-suite/Makefile` + `scripts/sign-release.sh` |
 | **哪些版本更新了什么（历轮记录）** | **`界面更新记录.md`** ← 更新日志已单独放这里 |
 | 唯一总日志（逐轮交付全记录，只追加） | `修改日志.md` |
 | 每次核验结论 | `核验报告.md` |

@@ -3,24 +3,28 @@
 # R312 · 固件编译期「直接拉主题仓最新安装包/文件」统一入口
 # ------------------------------------------------------------
 # 给谁用：任何人在自己固件仓的 CI/编译脚本里跑这一条，就能拉到主题仓
-#   https://github.com/gggbin2026/AP-WDS-ZTJM 的【最新 Release 三包】，
+#   https://github.com/gggbin2026/AP-WDS-ZTJM 的【最新 Release 安装包】。
+#   R317 推荐 ZTJM_BUNDLE=1：只拉 ztjm-suite 一个合包（主题+界面+取数+切换+
+#   中文+配置一包全有），固件仓不会"只拉主题、漏了配置"；默认仍拉旧三包兼容。
 #   不再拼固定 tag、不再从 VERSION 猜版本、不怕 Release 里带哈希的资产名。
 #
 # 契约（主题仓 release.yml 每次发布都会生成并上传固定名资产）：
 #   https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
-#   ↳ schema=2, tag, 三包按 ipk/apk 分组的精确资产名 + sha256 + size + latest_url
+#   ↳ schema=4, tag, version, run_number, 五包按 ipk/apk 分组的精确资产名 + sha256 + size,
+#     recommended=合包名, signing=签名/公钥信息, compat=旧三命名→真实资产 URL
 #   下载固定入口：https://github.com/.../releases/latest/download/<asset-name>
 #
 # 用法（固件仓 CI，例）：
 #   curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
 #     -o /tmp/ztjm-latest-fetch.sh
-#   ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
+#   ZTJM_FMT=ipk ZTJM_BUNDLE=1 ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
 #   # 之后按你们已有的解包逻辑铺进 openwrt/files/（本脚本只拉+校验，不安装不解压）
 #
 # 回退链（三路免疫，任何一路成即可）：
 #   ① latest-release.json 固定资产 → ② GitHub API /releases/latest 直接解析资产
 #   → ③ main/VERSION 拼 v<VER> + 旧命名规则（最后兜底）
-# 环境变量：ZTJM_FMT(ipk|apk) ZTJM_DEST(默认 ./ztjm-latest) ZTJM_REPO ZTJM_STRICT(1=失败停编)
+# 环境变量：ZTJM_FMT(ipk|apk) ZTJM_BUNDLE(1=只拉合包) ZTJM_DEST(默认 ./ztjm-latest)
+#            ZTJM_REPO ZTJM_STRICT(1=失败停编) ZTJM_LIST(1=只列 URL)
 # 铁律：只下载与校验，不 apk add / 不 opkg install / 不写 uci / 不改固件配置；
 #       逐包 sha256 校验不过即失败，绝不把坏包装进固件。
 # ============================================================
@@ -31,7 +35,9 @@ REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
 DEST=os.environ.get('ZTJM_DEST','ztjm-latest')
 FMT=os.environ.get('ZTJM_FMT','') or ('apk' if shutil.which('apk') or os.path.exists('/lib/apk/db/installed') else 'ipk')
 STRICT=os.environ.get('ZTJM_STRICT','')=='1'
-PKGS=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
+BUNDLE=os.environ.get('ZTJM_BUNDLE','')=='1'
+PKGS=['ztjm-suite'] if BUNDLE else ['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
+print('[ztjm-latest] 模式: '+('合包单文件（推荐）' if BUNDLE else '旧三包兼容')+', 格式='+FMT)
 H={'User-Agent':'ztjm-latest-fetch/2','Accept':'application/vnd.github+json'}
 TOKEN=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
 if TOKEN: H['Authorization']='Bearer '+TOKEN
@@ -72,7 +78,7 @@ info=None; tag=''; src=''
 # ① 固定名清单（最稳：别人 CI 不需要 API、不需要 token）
 try:
     info=jget(LATEST_JSON); src='latest-release.json'
-    tag=info.get('tag',''); print('[ztjm-latest] ① 固定清单: tag=%s schema=%s'%(tag,info.get('schema')))
+    tag=info.get('tag',''); print('[ztjm-latest] ① 固定清单: tag=%s schema=%s recommended=%s'%(tag,info.get('schema'),info.get('recommended',{}).get(FMT,'')))
 except Exception as e: warn('固定清单不可达(%s)，回退 API' % str(e)[:80])
 # ② API /releases/latest
 if not info:
@@ -99,6 +105,8 @@ if not info:
         # 线上真实命名：apk 三包一律 <pkg>-<ver>-r1.apk；ipk 为 _all / x86_64
         if FMT=='apk':
             names={p:'%s-%s-r1.apk'%(p,v) for p in PKGS}
+        elif BUNDLE:
+            names={'ztjm-suite':'ztjm-suite_%s-r1_all.ipk'%v}
         else:
             names={'luci-theme-ap-wds-ztjm':'luci-theme-ap-wds-ztjm_%s-r1_all.ipk'%v,
                    'ztjm-role':'ztjm-role_%s-r1_all.ipk'%v,
@@ -109,7 +117,7 @@ if not info:
     except Exception as e: die('三路都取不到最新 Release 信息: %s'%str(e)[:100])
 if not tag: die('清单缺 tag')
 grp=(info.get('assets') or {}).get(FMT)
-if not grp: die('%s 格式在 %s 里没有三包资产（可用格式: %s）'%(FMT,src,','.join((info.get('assets') or {}).keys())))
+if not grp: die('%s 格式在 %s 里没有资产（可用格式: %s）'%(FMT,src,','.join((info.get('assets') or {}).keys())))
 miss=[p for p in PKGS if p not in grp]
 if miss: die('缺包: '+','.join(miss))
 # 只列模式（ZTJM_LIST=1）：解析最新清单并打印可直接拼的 URL，不下载；
@@ -119,10 +127,11 @@ if os.environ.get('ZTJM_LIST','')=='1':
     for p in PKGS:
         a=grp[p]; print('[ztjm-latest] %s -> %s'%(p,a.get('latest_url') or a.get('url')))
     print('[ztjm-latest] 固定清单: '+LATEST_JSON)
+    if info.get('recommended'): print('[ztjm-latest] 推荐合包: '+str(info['recommended'].get(FMT,'')))
     sys.exit(0)
 
 # 下载 + 校验
-ok=0; stamp=['ZTJM_REPO='+REPO,'ZTJM_TAG='+tag,'ZTJM_FMT='+FMT,'ZTJM_SOURCE='+src,
+ok=0; stamp=['ZTJM_REPO='+REPO,'ZTJM_TAG='+tag,'ZTJM_FMT='+FMT,'ZTJM_BUNDLE='+('1' if BUNDLE else '0'),'ZTJM_SOURCE='+src,
              'ZTJM_FETCHED='+datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ')]
 for p in PKGS:
     a=grp[p]; n=a['name']; u=a.get('latest_url') or a.get('url')
@@ -139,7 +148,7 @@ for p in PKGS:
     print('[ztjm-latest] ✅ %s (%d B) sha256=%s'%(n,sz,h[:12]))
     stamp.append('ZTJM_PKG=%s|%s|%s'%(p,n,h)); ok+=1
 open(os.path.join(DEST,'release-stamp.txt'),'w').write('\n'.join(stamp)+'\n')
-print('[ztjm-latest] 最新 %s / %s / %s 三包齐（%d/%d），来源=%s'%(tag,FMT,src,ok,len(PKGS)))
+print('[ztjm-latest] 最新 %s / %s / %s 齐（%d/%d），来源=%s'%(tag,FMT,'合包' if BUNDLE else '三包',ok,len(PKGS)))
 print('[ztjm-latest] 固定入口: '+LATEST_JSON)
 print('[ztjm-latest] 版本戳: '+os.path.join(DEST,'release-stamp.txt'))
 PY

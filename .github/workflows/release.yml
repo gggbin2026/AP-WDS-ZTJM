@@ -47,6 +47,8 @@ env:
   THEME_PKG: luci-theme-ap-wds-ztjm
   RPCD_PKG: ztjm-rpcd
   ROLE_PKG: ztjm-role
+  SUITE_PKG: ztjm-suite
+  I18N_PKG: ztjm-i18n-zh-cn
 
 jobs:
   # ---------------- 准备：算版本号、定 SDK ----------------
@@ -270,6 +272,8 @@ jobs:
             || { echo "::error::找不到 package/luci-theme-ap-wds-ztjm"; ls -R package; exit 1; }
           [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$D/package/ztjm/" || true
           [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || [ -d pkg/ztjm-role ] && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
+          [ -d package/ztjm-suite ] && cp -r package/ztjm-suite "$D/package/ztjm/" || true
+          [ -d package/ztjm-i18n-zh-cn ] && cp -r package/ztjm-i18n-zh-cn "$D/package/ztjm/" || true
           # 版本号去掉 v 前缀
           for m in "$D"/package/ztjm/*/Makefile; do
             sed -i -E "s/^(PKG_VERSION:=)v?[0-9][0-9A-Za-z.\-]*/\1${V}/" "$m"
@@ -293,7 +297,7 @@ jobs:
           # 这是 SDK 单包编译的标准前提（gh-action-sdk 也这么做）。
           echo "--- 写入 .config 并 defconfig ---"
           cd "$D"
-          for p in "${{ env.THEME_PKG }}" "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}"; do
+          for p in "${{ env.THEME_PKG }}" "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}" "${{ env.SUITE_PKG }}" "${{ env.I18N_PKG }}"; do
             [ -d "package/ztjm/$p" ] || continue
             if grep -q "^CONFIG_PACKAGE_${p}=" .config; then
               sed -i "s|^CONFIG_PACKAGE_${p}=.*|CONFIG_PACKAGE_${p}=m|" .config
@@ -301,12 +305,12 @@ jobs:
               echo "CONFIG_PACKAGE_${p}=m" >> .config
             fi
           done
-          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
           make defconfig || echo "::warning::make defconfig 失败，编译步用直接进目录方式兜底"
           echo "--- defconfig 后三包选中状态 ---"
-          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)=' .config || true
-          echo "--- .packagedeps 里三包路径 ---"
-          grep -E 'package-\$\(CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role)\)' tmp/.packagedeps 2>/dev/null || echo "(未生成，编译步将用直接进目录方式兜底)"
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
+          echo "--- .packagedeps 里五包路径 ---"
+          grep -E 'package-\$\(CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)\)' tmp/.packagedeps 2>/dev/null || echo "(未生成，编译步将用直接进目录方式兜底)"
 
       - name: 编译
         run: |
@@ -346,12 +350,14 @@ jobs:
           }
 
           build_pkg "${{ env.THEME_PKG }}" || exit 1
-          for p in "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}"; do
+          # R317 合包：别人只拉一个文件就有全套界面与配置，编译必须成功
+          build_pkg "${{ env.SUITE_PKG }}" || exit 1
+          for p in "${{ env.RPCD_PKG }}" "${{ env.ROLE_PKG }}" "${{ env.I18N_PKG }}"; do
             [ -d "package/ztjm/$p" ] || continue
             build_pkg "$p" || echo "::warning::$p 编译失败，仅发布其余包"
           done
           echo "--- 产物 ---"
-          find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" \) -print
+          find bin -type f \( -name "*${{ env.THEME_PKG }}*" -o -name "*${{ env.RPCD_PKG }}*" -o -name "*${{ env.ROLE_PKG }}*" -o -name "*${{ env.SUITE_PKG }}*" -o -name "*${{ env.I18N_PKG }}*" \) -print
 
       - name: 收集产物并生成校验
         id: col
@@ -362,7 +368,9 @@ jobs:
           rm -rf R266 && mkdir -p "$OUT"
           find "$D/bin" -type f \( -name "*${{ env.THEME_PKG }}*${{ matrix.fmt }}" \
                                   -o -name "*${{ env.RPCD_PKG }}*${{ matrix.fmt }}" \
-                                  -o -name "*${{ env.ROLE_PKG }}*${{ matrix.fmt }}" \) \
+                                  -o -name "*${{ env.ROLE_PKG }}*${{ matrix.fmt }}" \
+                                  -o -name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}" \
+                                  -o -name "*${{ env.I18N_PKG }}*${{ matrix.fmt }}" \) \
             -exec cp -v {} "$OUT/" \;
           [ -n "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "::error::没有产出安装包"; exit 1; }
           cd "$OUT"
@@ -431,6 +439,11 @@ jobs:
           # 汇总校验文件：只在确有逐包校验时生成，绝不生成 0 字节资产
           if ls ./*.sha256 >/dev/null 2>&1; then cat ./*.sha256 > SHA256SUMS.txt; fi
           if ls ./*.md5    >/dev/null 2>&1; then cat ./*.md5    > MD5SUMS.txt; fi
+          # R317：发布前签名（不阻断）；产物 公钥 / SIGNATURES.txt / SIGNING.md / signing.json
+          cd "$GITHUB_WORKSPACE"
+          sh scripts/sign-release.sh R266/dist || echo "::warning::签名步骤降级，发布照常"
+          echo "--- 签名摘要 ---"; cat R266/dist/SIGNING.md | head -20
+
           # R316：下载页显示「这次更新了啥」——从 修改日志.md 抽最新 R 记录的人话要点，
           # 列真实产出的 6 个安装包、装法/升级/固定清单/校验/边界，别人打开 Release 就能看懂。
           cd "$GITHUB_WORKSPACE"
@@ -446,7 +459,7 @@ jobs:
                     python3 - "$V" "$REPO" <<'JSONPY'
           import sys,os,json,glob,datetime
           v,repo=sys.argv[1],sys.argv[2]
-          pkgs=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role']
+          pkgs=['luci-theme-ap-wds-ztjm','ztjm-rpcd','ztjm-role','ztjm-suite','ztjm-i18n-zh-cn']
           sums={}
           if os.path.isfile('SHA256SUMS.txt'):
               for l in open('SHA256SUMS.txt',encoding='utf-8'):
@@ -465,15 +478,32 @@ jobs:
           for ext in assets:
               miss=[p for p in pkgs if p not in assets[ext]]
               if miss: print('::warning::latest-release.json: %s 缺包 %s'%(ext,','.join(miss)))
-          obj={'schema':3,'repository':repo,'tag':'v'+v,'version':v,
+          signing={}
+          if os.path.isfile('signing.json'):
+              try: signing=json.load(open('signing.json',encoding='utf-8'))
+              except Exception: signing={'degraded':True}
+          recommended={}
+          for ext in assets:
+              if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
+          # 旧固件仓脚本按 v<VERSION> + 三个固定名拼 URL；R316 起发布号自动递增，
+          # 这里给出旧命名 → 本次真实资产 URL 的映射，固件仓改一行就能继续拉到最新。
+          compat={}
+          for ext in assets:
+              c={}
+              for k,p in [('THEME','luci-theme-ap-wds-ztjm'),('ROLE','ztjm-role'),('RPCD','ztjm-rpcd')]:
+                  if p in assets[ext]: c[k]=assets[ext][p]['latest_url']
+              compat[ext]=c
+          obj={'schema':4,'repository':repo,'tag':'v'+v,'version':v,
                'run_number':int(os.environ.get('ZTJM_RUN_NUMBER','0') or 0),
                'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ'),
                'packages':pkgs,'assets':assets,
                'notes':'固定名清单；下载入口 https://github.com/%s/releases/latest/download/<name>'%repo,
                'release_url':'https://github.com/%s/releases/tag/v%s'%(repo,v),
-               'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v)}
+               'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v),
+               'recommended':recommended,'signing':signing,'compat':compat,
+               'notes_cn':'推荐 ztjm-suite 单包（主题+界面+取数+切换+中文+配置一包全有）；其余四包供旧脚本兼容'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
-          print('已生成 latest-release.json: tag=%s ipk=%d apk=%d'%(obj['tag'],len(assets['ipk']),len(assets['apk'])))
+          print('已生成 latest-release.json: tag=%s ipk=%d apk=%d recommended=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),recommended))
           JSONPY
 
           # 显式 --repo / --target：不依赖当前目录是不是 git 仓库，也不猜 tag 指向
@@ -495,6 +525,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ZTJM_RUN_NUMBER: ${{ github.run_number }}
+          ZTJM_SIGN_KEY: ${{ secrets.ZTJM_SIGN_KEY }}
 
   # ---------------- 清理：运行记录只留 5 条 ----------------
   cleanup_runs:
