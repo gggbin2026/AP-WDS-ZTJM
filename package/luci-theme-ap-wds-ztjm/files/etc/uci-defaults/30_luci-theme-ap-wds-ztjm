@@ -1,0 +1,12 @@
+#!/bin/sh
+# ZTJM 主题首次安装收敛（只写一次）
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+# R292：不写 luci.main.mediaurlbase。
+# 上游 LuCI 25.12 主题契约：mediaurlbase 选中主题后，runtime 会编译
+#   themes/<basename(mediaurlbase)>/header.ut（24.10 Lua 为 header.htm），
+# 编译失败才回退到第一个能编译的 luci.themes.*；只检查 header。
+# 本仓提供的是独立界面（/luci-static/ztjm/*.htm + controller/menu.d），
+# 没有 themes/ztjm/header.*，写 mediaurlbase 只会让 LuCI 回退甚至 500 白屏。
+# 按 R190 约定由固件侧 luci-fix 设置；本包只负责装完清 LuCI 缓存。
+rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
+exit 0
