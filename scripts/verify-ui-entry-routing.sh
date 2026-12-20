@@ -87,10 +87,11 @@ for gn,base,fs in GROUPS:
     if 'wds.htm' in p: bad.append(gn+' AP 页混入 WDS 入口')
     if 'ap.htm' in w: bad.append(gn+' WDS 页混入 AP 入口')
 chk(not bad,'9 份页面副本互访矩阵：后台↔AP / 后台↔WDS 互访，AP↔WDS 零按钮 '+str(bad))
-# 6.18 接线主件断言的是 .ut 与 www/ztjm 静态页，口径同样覆盖
-chk('ap.ut' in I6 and 'wds.ut' in I6 and 'R338 AP 界面混入 WDS 入口' in I6+I5
+# R347：6.18 接线主件与 5.4 一样断言 .htm 独立界面（合包同形态），口径同样覆盖
+chk("www/luci-static/ztjm/ap.htm" in I6 and "www/luci-static/ztjm/wds.htm" in I6
+    and 'R338 AP 界面混入 WDS 入口' in I6+I5
     and 'R338 后台未同时放行 AP/WDS 两界面' in I6+I5,
-    '6.18 主件对 .ut 形态同样做互访/零按钮硬断言')
+    'R347 6.18 主件对 .htm 形态同样做互访/零按钮硬断言')
 
 # ---- 4. 端到端实桩：入口页 → CGI → 目标页 ----
 T=tempfile.mkdtemp(prefix='ztjm-r338-entry-')
@@ -162,7 +163,7 @@ chk('## R338 ·' in rd('修改日志.md') and '## 68.' in rd('修改日志.md') 
     and 'R338 详细配置清单' in CL and 'R338 变更摘要' in rd('修改日志.md')
     and all('R338' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R338')
-chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
     '自检第 56 项调用本复核脚本；28 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

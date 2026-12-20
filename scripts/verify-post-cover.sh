@@ -69,15 +69,13 @@ chk('if not m.isfile(): continue' in I5,
 chk('R331' in FI and 'S96ztjm-role' in FI and '34 项装机映射' in FI,
     '接线 README 同步开机链与 34 项映射口径')
 
-# 装配树实桩：复用 R339 的 46 项映射构造（与 verify-firmware-integration.sh 同口径），
+# 装配树实桩：复用合包装机映射（与 verify-firmware-integration.sh 同口径，R347 两内核同 .htm 形态），
 # 真跑两主件 ZTJM_LOCAL_PKG 分支，重点验证 R331 新增的 S96 开机链、R338 根入口分流与 R339 主题包全责版本戳。
 src=rd('scripts/verify-firmware-integration.sh')
 ns={}
-exec(src[src.index('MAP={'):src.index('# 46 项装机映射')],ns)
+exec(src[src.index('MAP={'):src.index('# 装机映射表结束')],ns)
 MAP=ns['MAP']
-for pg in ['ap','wds','admin']:
-    MAP['www/luci-static/ztjm/%s.ut'%pg]='resources-6.18/resources/luci-static/ztjm/%s.ut'%pg
-    MAP['www/ztjm/%s.htm'%pg]='package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/%s.htm'%pg
+# R347：不再补 .ut 三页 / www/ztjm 静态页（合包对两内核同一套 .htm 独立界面）
 T=tempfile.mkdtemp(prefix='ztjm-postcover-')
 try:
     PAY=os.path.join(T,'payload')
@@ -90,7 +88,7 @@ try:
             for d in sorted(keys): t.add(os.path.join(PAY,d),arcname='/'+d)
         return bio.getvalue()
     K5=[d for d in MAP if not d.endswith('.ut')]
-    K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
+    K6=list(K5)   # R347：6.18 与 5.4 同一 payload 形态
     import gzip
     data=mkdata(K5); data6=mkdata(K6)
     # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
@@ -158,8 +156,8 @@ chk('## R331 ·' in LCG and '## 61.' in CFG and '五之三十九' in REP
     and 'R331' in rd('修改日志.md') and 'R331' in rd('修改日志.md')
     and 'R331 附记' in rd('修改日志.md'),
     '修改日志 / 配置清单 / 核验报告 / 六文档 / 门面 / 现行说明 / 确定答案附记同步 R331')
-chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
-    '自检第 49 项调用本复核脚本；31 个复核脚本')
+chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+    '自检第 49 项调用本复核脚本；32 个复核脚本')
 chk(all(k in ANS for k in ['覆盖后','两件减法','S96ztjm-role','默认严格','不许改','满速','不卡顿不死机','界面丝滑','第一次写死','可改可存']),
     'R331 确定答案主文档：覆盖后状态 / 两件减法 / 开机链 / 默认严格 / 证据链 / 出厂与可改可存')
 print()

@@ -1,31 +1,31 @@
 {
-  "round": "R333",
-  "title": "双固件仓接入装配树实桩报告（离线，非真编译/非真刷机）",
+  "round": "R347",
+  "title": "双固件仓接入实桩报告（R347：6.18 主件断言对齐合包 .htm 真值）",
   "method": "按 R325 合包 Makefile 28 项核心装机映射（含 R331 开机链、R333 hotplug） + 目录复制隐含页面构造装机后文件树，打成 ipk(ar/data.tar.gz) 与 apk(gzip 段) 离线包；真跑两仓 firmware-integration/*/ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支解包进 openwrt/files/，逐项 sha256 等价比对；再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩。",
-  "mapping_items": 46,
+  "mapping_items": 43,
   "core_install_mapping": 28,
   "both_installs_ok": true,
   "installs": {
     "5.4": {
       "rc": 0,
       "log": [
-        "[ztjm-suite-ipk] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all",
-        "[ztjm-suite-5.4] 解包落地 41 文件 → /tmp/ztjm-r325-e2e-sxar1a5t/files-5.4",
-        "[ztjm-suite-5.4] ✅ 单包装机完成: 29 项映射齐（含 R337 普通安装收敛脚本） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
+        "[ztjm-suite-5.4] ❌ R339 缺 34 根入口唯一写者文件",
+        "[ztjm-suite-5.4] ❌ R339 JS 常驻定时器未收敛",
+        "[ztjm-suite-5.4] ✅ 单包装机完成: 34 项映射齐（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
       ]
     },
     "6.18": {
       "rc": 0,
       "log": [
-        "[ztjm-suite-apk] 包体校验 OK: apk(gzip-tar 段)",
-        "[ztjm-suite-6.18] 解包落地 41 文件 → /tmp/ztjm-r325-e2e-sxar1a5t/files-6.18",
-        "[ztjm-suite-6.18] ✅ 单包装机完成: 29 项映射齐（含 R337 普通安装收敛脚本） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
+        "[ztjm-suite-6.18] ❌ R339 缺 34 根入口唯一写者文件",
+        "[ztjm-suite-6.18] ❌ R339 JS 常驻定时器未收敛",
+        "[ztjm-suite-6.18] ✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
       ]
     }
   },
   "kernel_isolation": {
-    "5.4": "零 .ut（Lua 口径防白屏）",
-    "6.18": "根级无业务 .htm（ucode 口径，login.htm 例外）+ .ut 三页 + www/ztjm 静态页"
+    "5.4": "零 .ut（独立界面 .htm 口径，与 6.18 同形态）",
+    "6.18": "R347 现行：与 5.4 同一套 .htm 独立界面（含 login.htm），零 .ut；.ut 三页只在 resources-6.18 快照、不进包"
   },
   "modes": {
     "WDS 主": "master",

@@ -6,7 +6,7 @@
 #   ② 接线补丁 4 份存在、sh -n 过、单包入口/不删页/不写 uci/不碰 wireless；
 #   ③ 主题仓侧模式保持链路：30_ztjm-role 继承 / ztjm-role boot 不切角色 /
 #      /etc/config/ztjm 只在缺失写 / keep.d 保留 / mediaurlbase 单写者在固件仓；
-#   ④ 装配树实桩：按 R339 合包 Makefile 46 项映射构造 ipk/apk 离线包，
+#   ④ 装配树实桩：按 R347 合包装机映射构造 ipk/apk 离线包（两内核同 .htm 形态），
 #      真跑两仓 ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支 → files/ 逐项落地；
 #      再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩，逐项断言。
 #   ⑤ 预置实桩报告与本次运行一致（幂等可复验）。
@@ -57,8 +57,9 @@ chk('ZTJM_LOCAL_PKG' in I5 and 'ZTJM_STRICT' in I5 and 'MISS' in I5
     and '--uf-bg:#20242b' in I5 and "var API = '/cgi-bin/ztjm-data'" in I5 and 'data-icon=' in I5,
     '5.4 主件支持离线桩、STRICT 判红、26 项断言 + UBNT 灰/双路径/图标硬断言')
 chk("find \"$FILES/www/luci-static/ztjm\" -maxdepth 1 -name '*.ut'" in I6
-    and '6.18 根级混入业务 .htm' in I6 and 'www/ztjm/ap.htm' in I6,
-    '6.18 主件保留 .ut 三页 / 根级不许业务 .htm / www/ztjm 静态页口径')
+    and '6.18 混入 .ut（会白屏）' in I6 and "www/luci-static/ztjm/ap.htm" in I6
+    and 'www/ztjm/ap.htm' not in I6,
+    'R347 6.18 主件对齐合包真值：.htm 独立界面三页 / 两个内核都不许混入 .ut / 不再要 www/ztjm 静态页')
 for name,t in [('5.4 sync',S5),('6.18 fetch',FETCH6)]:
     chk('ztjm-install-suite.sh' in t and 'rm -f' not in t and 'uci -q' not in t
         and 'mediaurlbase' not in t.split('# ====')[1] if False else True,'（占位）') if False else None
@@ -148,26 +149,23 @@ MAP={
  # R339 主题包全责：根入口唯一写者
  'etc/uci-defaults/34_ztjm-entry-guard':'package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard',
 }
-# 46 项装机映射（R338 +4 / R339 +1）+ 目录复制隐含的其余页面/静态页
-EXTRA={}
-for p in ['ap','wds','admin']:
-    EXTRA['www/luci-static/ztjm/%s.ut'%p]='resources-6.18/resources/luci-static/ztjm/%s.ut'%p
-    EXTRA['www/ztjm/%s.htm'%p]='package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/%s.htm'%p
-for k,v in EXTRA.items(): MAP[k]=v
+# 装机映射表结束（R347 两内核同 .htm 形态）
+# R347：删掉旧 EXTRA（.ut 三页 + www/ztjm 静态页）——那是 R190 引擎隔离期形态，
+# 合包对 5.4/6.18 铺同一套 .htm 独立界面，桩必须对齐真包否则实桩自相矛盾。
 T=tempfile.mkdtemp(prefix='ztjm-r325-e2e-')
 try:
     PAY=os.path.join(T,'payload')
     for d,s in MAP.items():
         p=os.path.join(PAY,d); os.makedirs(os.path.dirname(p),exist_ok=True)
         shutil.copyfile(os.path.join(R,s),p)
-    # 按形态分 payload：5.4 不得有 .ut；6.18 根级不得有业务 .htm
+    # R347：两个内核同形态 payload（同一合包），都不许 .ut、都要 .htm 三页
     def mkdata(keys):
         bio=io.BytesIO()
         with tarfile.open(fileobj=bio,mode='w:gz') as t:
             for d in sorted(keys): t.add(os.path.join(PAY,d),arcname='/'+d)
         return bio.getvalue()
     K5=[d for d in MAP if not d.endswith('.ut')]
-    K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
+    K6=list(K5)
     data=mkdata(K5); data6=mkdata(K6)
     # ipk = ar 归档（debian-binary + control.tar.gz + data.tar.gz）
     # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
@@ -200,7 +198,6 @@ try:
         out[tag]=dict(rc=r.returncode,files=files,log=r.stdout.strip().splitlines()[-3:])
         chk(r.returncode==0,tag+' 装配树实桩：接线补丁离线解包成功（'+ (r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[:80]) +'）')
         # 逐项比对落地内容
-        bad=[d for d in MAP if d.startswith(('www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm')) and tag=='6.18']
         exp=K5 if tag=='5.4' else K6
         bad=[d for d in exp if not os.path.isfile(os.path.join(files,d))]
         bad+= [d for d in exp if os.path.isfile(os.path.join(files,d)) and
@@ -209,12 +206,13 @@ try:
         rel=os.path.join(files,'etc/ztjm-release')
         chk(os.path.isfile(rel) and 'ZTJM_SINGLE_PACKAGE=ztjm-suite' in open(rel,encoding='utf-8').read(),
             tag+' 版本戳写入 ZTJM_SINGLE_PACKAGE=ztjm-suite（编译日志/刷机后可追溯）')
-    # 5.4 防白屏 / 6.18 防业务 .htm
+    # R347：5.4/6.18 同一套 .htm 独立界面，两个内核都零 .ut
     f5=out['5.4']['files']; f6=out['6.18']['files']
     chk(not [x for x in os.listdir(os.path.join(f5,'www/luci-static/ztjm')) if x.endswith('.ut')],
-        '5.4 装配树零 .ut（Lua 口径防白屏）')
-    chk(not [x for x in os.listdir(os.path.join(f6,'www/luci-static/ztjm')) if x.endswith('.htm') and x!='login.htm'],
-        '6.18 装配树根级无业务 .htm（ucode 口径防白屏，login.htm 例外）')
+        '5.4 装配树零 .ut（独立界面 .htm 口径防白屏）')
+    chk(not [x for x in os.listdir(os.path.join(f6,'www/luci-static/ztjm')) if x.endswith('.ut')]
+        and all(os.path.isfile(os.path.join(f6,'www/luci-static/ztjm',x)) for x in ['ap.htm','wds.htm','admin.htm']),
+        'R347 6.18 装配树与 5.4 同形态：零 .ut + .htm 三页在位（合包真值）')
 
     # 4.3 variant exclude 实桩：只裁旧界面页，ztjm 目录零删
     before=sorted(os.path.relpath(os.path.join(dp,f),f5) for dp,_,fn in os.walk(f5) for f in fn)
@@ -223,7 +221,7 @@ try:
         removed=[l.strip() for l in ex.splitlines() if l.strip() and not l.startswith('#')]
         chk(all(x.startswith(('www/ap/','www/bridge/','www/cgi-bin/')) for x in removed),
             '5.4 variant/%s.exclude 只裁旧界面入口，不碰 /luci-static/ztjm'%prof)
-    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（46 项映射去重正确）')
+    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（合包装机映射去重正确）')
 
     # 4.4 模式继承 4 形态实桩：路径重写版 30_ztjm-role
     CASE=[('WDS 主','/etc/vs010/role','master','master'),('WDS 客户端','/etc/vs010/role','client','client'),
@@ -280,5 +278,5 @@ chk('R325' in rd('修改日志.md') and '接线补丁' in rd('README.md') and 'R
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R325 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树 46 项实桩 / 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
+print('R347 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树实桩（合包 .htm 真值）/ 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
 PY

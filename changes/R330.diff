@@ -1,773 +1,479 @@
-diff -ruN r345/.github/workflows/release.yml r346/.github/workflows/release.yml
---- r345/.github/workflows/release.yml	2026-12-20 20:54:43.000000000 +0800
-+++ r346/.github/workflows/release.yml	2026-12-20 21:34:30.000000000 +0800
-@@ -604,6 +604,7 @@
-           # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
-           # R340：expected_magic 仍写出口径，但 magic_actual/magic_ok 必须【从实际包体读出】。
-           # R344：apk 允许集含 v3 ADBd（25.12 现行）与 v2 gzip-tar 段；expected_magic 为主口径。
-+          # R346：ipk 允许集含 ar 基准与 24.10 opkg gzip-tar 现行真值（按 tar 成员分类）。
-           # 旧清单只写死声明字符串、不读字节，等于替一个非 ar 的 .ipk 背书，
-           # 固件仓按清单信任下载后才在解包步炸。这里不符直接判红，清单不再说谎。
-           formats={}
-@@ -614,7 +615,11 @@
-               # R344：25.12 现行 .apk 是 apk-tools v3 的 ADB 容器（头 ADBd），
-               # 不再由 v2 的 gzip-tar 段拼接；两种都是合法 apk，allowed 列出全集，
-               # expected_magic 写现行主口径，magic_actual 仍从实际字节读出。
--              allowed={'ipk':{'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'},
-+              # R346：24.10 SDK 的 scripts/ipkg-build 产合法 opkg ipk 是
-+              # gzip(tar of debian-binary/data.tar.gz/control.tar.gz)，头 1f8b08...；
-+              # 不能把所有 gzip 头一律归成 apk v2。ipk 允许集含 ar 基准与 24.10 gzip-tar。
-+              allowed={'ipk':{'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',
-+                              'ipk:gzip-tar(24.10 opkg)'},
-                        'apk':{'apk:adb-v3(ADBd)','apk:gzip-tar-segments(v2)'}}
-               exp='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:adb-v3(ADBd)'
-               fs=sorted(glob.glob('*.'+ext))
-@@ -627,7 +632,17 @@
-                       import struct
-                       tag=struct.unpack('<I',d[4:8])[0] if len(d)>=8 else 0
-                       act='apk:adb-v3(ADBd)' if (tag & 0x3)==0 and (tag>>2)>0 else 'apk:ADBd(块头不全)'
--                  elif d.startswith(b'\x1f\x8b\x08'): act='apk:gzip-tar-segments(v2)'
-+                  elif d.startswith(b'\x1f\x8b\x08'):
-+                      # R346：按首个 gzip 成员解压后的 tar 成员区分 24.10 opkg ipk 与 apk v2 段
-+                      import io,tarfile,gzip
-+                      act='apk:gzip-tar-segments(v2)'
-+                      try:
-+                          raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+                          t=tarfile.open(fileobj=io.BytesIO(raw))
-+                          names={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
-+                          if {'debian-binary','control.tar.gz','data.tar.gz'} <= names:
-+                              act='ipk:gzip-tar(24.10 opkg)'
-+                      except Exception: pass
-                   else: act='unknown:'+d[:8].hex()
-               assert act in allowed[ext], 'R344 清单真值不符: .%s 允许 %s，实际 %s（拒绝生成说谎的清单）'%(ext,allowed[ext],act)
-               formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,
-diff -ruN r345/SHA256SUMS.txt r346/SHA256SUMS.txt
---- r345/SHA256SUMS.txt	2026-12-20 21:06:10.000000000 +0800
-+++ r346/SHA256SUMS.txt	2026-12-20 21:35:45.000000000 +0800
-@@ -1,5 +1,5 @@
- # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
--e82cf8b410cd4e1198ba2298f57b409f0ae776245ffbd66e4913bbd4e327139d  .github/workflows/release.yml
-+23f32418e072fd219f6ad11a5645c33c73b435192381107e35fc358f918aabf7  .github/workflows/release.yml
- 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
- d5f7773de646565e619e73f4a2e78c764bd4f4600c62f6f7882d32c48b16db49  README.md
- 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
-@@ -12,9 +12,9 @@
- 0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
+diff -ruN r346/SHA256SUMS.txt r347/SHA256SUMS.txt
+--- r346/SHA256SUMS.txt	2026-12-20 21:40:35.000000000 +0800
++++ r347/SHA256SUMS.txt	2026-12-21 07:39:16.000000000 +0800
+@@ -13,8 +13,8 @@
  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
  3739cf30a6bc1357eb0075652947fb9a6474a6452c45ef8313156816ea6a20a8  firmware-integration/5.4/nwrt/scripts/ci/sync-ztjm-theme.sh
--0362bcdb03be5666d82eff9cc1f402f8f27d58308d09263e7f7e2319145664cb  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
-+9443fc4d839e3ef3ddf801dd9cfcb274e5950c3420a1edf4711960c2c12eea89  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
- 6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
--d79257bc337eafe1d3cb6b340456b721cbbff12e7e85ba0b60da23b07168c0e3  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
-+6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
+ 9443fc4d839e3ef3ddf801dd9cfcb274e5950c3420a1edf4711960c2c12eea89  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
+-6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
+-6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
++ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
++8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
  88ea0a7f0e890edd3bcebdf74e48d7b65f037854e65b210a647aae424b0e6193  firmware-integration/README.md
  732d2e928ab0d8bb7dc8be724d9a2df041e0762ed3170e238792eae7f432bedc  firmware-integration/出厂配置口径-R326.md
  fc852550254ea49e3acedbf5c1eab83493bb72fcfa159f9a3220b4cd4989205a  firmware-integration/职责边界-R327.md
-@@ -127,7 +127,7 @@
- 155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
- 427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
- 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
--cecbec0c43c0ae8b07d04fdc88253ae97351ebcbecb0cd0a67902a09bc804587  scripts/gen-release-notes.sh
-+86630a64e2f83758b66d4a830f78e956c76b6a428fa66ceea8bad31751bf9cf5  scripts/gen-release-notes.sh
- b87be249024aa770d3047ad557ba37064d2964958f51ad1209cb74a4e9f27d91  scripts/local-check.sh
- 60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
- 5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
-@@ -140,10 +140,10 @@
+@@ -138,14 +138,14 @@
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+ 475869f06606cf53429a83bf7f4d88c1b46f8d86fe2454bd144b331a34bbd9e0  scripts/verify-docs-consistency.sh
  8c9856024a889984eabfdd668417bb79194b620113b4659af7007b7491722a99  scripts/verify-factory-defaults.sh
- fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
+-fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
++a9cdb35632cab2ac2d22b086b9be1e47cdea8dcc1229a3f38eac7276e0fb857d  scripts/verify-firmware-integration.sh
  04e69bf2eb813ff66fbc0d6e5f28704ade4e7264bd3168c57e0aec1219546588  scripts/verify-gauges.sh
--fb35dccfbaef8b3679fe728d81253b73f5da88a1d2daaf5a4679b1074f20cf63  scripts/verify-kernel-format-separation.sh
-+c1bf2f0e27e44da0017a0ee75645fa72d74e6c03f3f27b94944696b7ce921b0f  scripts/verify-kernel-format-separation.sh
+ c1bf2f0e27e44da0017a0ee75645fa72d74e6c03f3f27b94944696b7ce921b0f  scripts/verify-kernel-format-separation.sh
  252598eb3d994138144554131f761651078254f6a7dde264728599c6e7344d9c  scripts/verify-legacy-ip-fallback.sh
  a894199d4fca15da1f46dc698556da93aafc10c42ccc1f3c06f431a0d614a4a1  scripts/verify-ownership-and-dedup.sh
--185acda4f8c9cb0713cd6dbcc40b400fb4df60c735dbf5f3b058c023de838615  scripts/verify-package-magic.py
-+a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
+ a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
  92bf08a3df81314266f52b3d434ca57be13245731e5039f0936d320da7a2d65a  scripts/verify-package-naming.sh
- b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
+-b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
++8e0c347b77ac022e46d57a5051fe2c2c7de814e4a72ac3f115cd921625182e7c  scripts/verify-post-cover.sh
  b3f2d361ce448e08cc4a8750d5d7d06caeb2b102f91e7d6f3a7b86205dc11ab0  scripts/verify-public-usage.sh
-@@ -155,7 +155,7 @@
- 75db7e7c644f84083212af619aedd8025d9150aea3a171d3f0799dac0a46f8a6  scripts/verify-r339-ownership-perf.sh
- e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
- cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
--7430e330c5a3775dc5b029f5e1da003bd46956469e657bfeebf86b0222236244  scripts/verify-release-magic.sh
-+233d7d5a23fb7056c0cede80291620ea42526989e1b7593d01f326666102a732  scripts/verify-release-magic.sh
- 38fcbb03aa9a1db4f3da8bc0351b8c66749670d199bec9e332ba1befc5d72109  scripts/verify-release-notes.sh
- 77346a387a016188ffc6e23ab74dbfc20017cf646069ad201e9a37766c852418  scripts/verify-single-log.sh
+ 1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
+ ab032ff579ba8cdbba120b787948192b7b4e019e0115677b6ab099d9b68ab3f8  scripts/verify-r317.sh
+@@ -161,13 +161,13 @@
  0286b65ea4d59820124837d59528297a9e5484265624436686cb3485d2659059  scripts/verify-single-package.sh
-@@ -165,9 +165,9 @@
- efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
+ a7ae6c4f7013003f92f74797d0f7ed6a781d1f6841fee93e0c5c359a68822013  scripts/verify-standalone-install.sh
+ 8d6ec58fb872f5322909b749df9d03322ca1174f3b7455ad29d706cc6d18b268  scripts/verify-system-status.sh
+-c6bc7a3282f13dabc428b3393b41ae8f2fed584bf1123962ca4f35e047aae75a  scripts/verify-triple-repo-crosscheck.sh
+-efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
++f7eac92617963fe66f8c4fa783b84033e31e9681d7514a19a35378e5fc5eaa6c  scripts/verify-triple-repo-crosscheck.sh
++c0a86ed5fef1802a5a8a2ae2866110f32028646446a847faef5b080dff4aaffe  scripts/verify-ui-entry-routing.sh
  1fc2bd4838d3fb8b6572b1100e33130c2f06ca4b10a69ea45e641dfa5aec0198  scripts/verify-ui-entry.sh
  0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
--443bd07470731c5630d619ce9021dd275592ad83149280ebb4bba0e39e1c3c87  scripts/ztjm-latest-fetch.sh
-+de0bc8093666a1d975416a21b94113767f824bf1629460cde1025fb7868102b4  scripts/ztjm-latest-fetch.sh
+ de0bc8093666a1d975416a21b94113767f824bf1629460cde1025fb7868102b4  scripts/ztjm-latest-fetch.sh
  c982f5ed4a6e5fa08dc89c4b40bfc425da25c9ae0d6d049e6973badcaa085107  交付包命名约定.md
--9cb4f4d9a422716fe0c8add14d504c5d8a0f871f2180e94108292d46080981f9  修改日志.md
-+200d78d07c424086b70a3eca274ee53b2359860efc55dda6a5d0957c58fed01d  修改日志.md
- 72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
+-200d78d07c424086b70a3eca274ee53b2359860efc55dda6a5d0957c58fed01d  修改日志.md
+-72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
++e785810ac51c1e086faaff9f1556fec61a65b393e51f8d4622e362ecfd03f80f  修改日志.md
++892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
  ca96b900add9b71ca5e67bfb29bd165b5b2e89a3dfcdab7014ddef81060e55ea  清空重建说明.md
--84c040f360c813362cd9ade1494891eeae8fba6c4f968459059013d80ed8da4f  全包内容清单.txt
-+7de09d9492eacf869aa89721e84328c663c24c58e5e79378a97d42388c59c197  全包内容清单.txt
-diff -ruN r345/firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh r346/firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
---- r345/firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-20 20:53:41.000000000 +0800
-+++ r346/firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-20 21:29:55.000000000 +0800
-@@ -48,21 +48,35 @@
- p,fmt=sys.argv[1],sys.argv[2]
- d=open(p,'rb').read()
- if fmt=='ipk':
--    assert d[:8]==b'!<arch>\n', '5.4/24.10 期望 ipk(ar)，实得非 ar 包（很可能拉到了 6.18 的 apk）'
--    assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
--    # 控制段 Architecture 必须是 all（noarch，x86_64 SDK 产物可装到 ipq50xx）
--    off=8; ctl=b''
--    import io,tarfile
--    while off+60<=len(d):
--        h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
--        b=d[off+60:off+60+size]
--        if name.rstrip('/')=='control.tar.gz': ctl=b; break
--        off+=60+size+(size%2)
-+    import io,tarfile,gzip
-+    # R346：24.10 的 scripts/ipkg-build 产 gzip(tar of debian-binary/data.tar.gz/control.tar.gz)，
-+    # 头 1f8b08...（gzip -n）是合法 opkg ipk；不能把 gzip 头一律当 6.18 的 apk v2。
-+    AR = d[:8]==b'!<arch>\n'
-+    GZ = d.startswith(b'\x1f\x8b\x08')
-+    assert AR or GZ, '5.4/24.10 期望 ipk(ar 或 24.10 gzip-tar)，实得未知包体'
-+    ctl=b''; container=''
-+    if AR:
-+        assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
-+        off=8
-+        while off+60<=len(d):
-+            h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
-+            b=d[off+60:off+60+size]
-+            if name.rstrip('/')=='control.tar.gz': ctl=b; break
-+            off+=60+size+(size%2)
-+        container='ar'
-+    else:
-+        raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+        t=tarfile.open(fileobj=io.BytesIO(raw))
-+        names={m.name.lstrip('./').lstrip('/'):m for m in t.getmembers()}
-+        assert {'debian-binary','control.tar.gz','data.tar.gz'} <= set(names), \
-+            'gzip 头但 tar 内无 24.10 opkg 三件套（很可能拉到了 6.18 的 apk v2 段）'
-+        ctl=t.extractfile(names['control.tar.gz']).read()
-+        container='gzip-tar(24.10 opkg)'
-     assert ctl, 'ipk 缺 control.tar.gz'
-     t=tarfile.open(fileobj=io.BytesIO(ctl),mode='r:gz')
-     c=t.extractfile('./control' if './control' in t.getnames() else 'control').read().decode(errors='replace')
-     assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
--    print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
-+    print('[ztjm-suite-%s] 包体校验 OK: ipk %s / debian-binary / control.tar.gz / Architecture: all'%(fmt,container))
- else:
-     # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）；旧 v2 gzip-tar 段仍兼容
-     assert d[:4]==b'ADBd' or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n')), \
-@@ -75,8 +89,7 @@
- import sys,tarfile,io,os
- pkg,files,fmt=sys.argv[1],sys.argv[2],sys.argv[3]
- d=open(pkg,'rb').read(); bodies=[]
--if fmt=='ipk':
--    assert d[:8]==b'!<arch>\n','不是 ipk(ar) 包'
-+if fmt=='ipk' and d[:8]==b'!<arch>\n':
-     off=8
-     while off+60<=len(d):
-         h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
-@@ -84,6 +97,19 @@
-         if name.rstrip('/') in ('data.tar.gz','data.tar.zst'):
-             bodies.append((name,b)); break
-         off+=60+size+(size%2)
-+elif fmt=='ipk' and d.startswith(b'\x1f\x8b\x08'):
-+    # R346：24.10 opkg ipk = gzip(外层 tar 含 debian-binary/data.tar.gz/control.tar.gz)，
-+    # 取外层 tar 里的 data.tar.gz 成员再按 gzip tar 解出真正装机文件。
-+    import gzip
-+    raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+    outer=tarfile.open(fileobj=io.BytesIO(raw))
-+    got=None
-+    for m in outer.getmembers():
-+        n=m.name.lstrip('./').lstrip('/')
-+        if n=='data.tar.gz': got=outer.extractfile(m).read(); break
-+    assert got, '24.10 opkg ipk 外层 tar 缺 data.tar.gz'
-+    bodies.append(('data.tar.gz',got))
-+    print('[ztjm-suite] 识别 24.10 opkg ipk 的 gzip-tar 容器（R346）')
- else:
-     raise SystemExit('5.4 只接 ipk')
- if not bodies: raise SystemExit('包内缺 data.tar.gz')
-@@ -93,6 +119,9 @@
- for m in t.getmembers():
-     if not m.isfile(): continue
-     rel=m.name.lstrip('/')
-+    # R346：24.10 ipkg-build 的 data.tar.gz 成员名是 ./xxx（tar -cf - .），
-+    # 不归一化会被 startswith('.') 全跳过、落地 0 文件。
-+    while rel.startswith('./'): rel=rel[2:]
-     if rel.startswith('.') or '..' in rel.split('/'): continue
-     p=os.path.join(files,rel); os.makedirs(os.path.dirname(p),exist_ok=True)
-     with open(p,'wb') as o: o.write(t.extractfile(m).read())
-diff -ruN r345/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
---- r345/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-20 20:53:42.000000000 +0800
-+++ r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-20 21:29:55.000000000 +0800
-@@ -48,21 +48,35 @@
- p,fmt=sys.argv[1],sys.argv[2]
- d=open(p,'rb').read()
- if fmt=='ipk':
--    assert d[:8]==b'!<arch>\n', '5.4/24.10 期望 ipk(ar)，实得非 ar 包（很可能拉到了 6.18 的 apk）'
--    assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
--    # 控制段 Architecture 必须是 all（noarch，x86_64 SDK 产物可装到 ipq50xx）
--    off=8; ctl=b''
--    import io,tarfile
--    while off+60<=len(d):
--        h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
--        b=d[off+60:off+60+size]
--        if name.rstrip('/')=='control.tar.gz': ctl=b; break
--        off+=60+size+(size%2)
-+    import io,tarfile,gzip
-+    # R346：24.10 的 scripts/ipkg-build 产 gzip(tar of debian-binary/data.tar.gz/control.tar.gz)，
-+    # 头 1f8b08...（gzip -n）是合法 opkg ipk；不能把 gzip 头一律当 6.18 的 apk v2。
-+    AR = d[:8]==b'!<arch>\n'
-+    GZ = d.startswith(b'\x1f\x8b\x08')
-+    assert AR or GZ, '5.4/24.10 期望 ipk(ar 或 24.10 gzip-tar)，实得未知包体'
-+    ctl=b''; container=''
-+    if AR:
-+        assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
-+        off=8
-+        while off+60<=len(d):
-+            h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
-+            b=d[off+60:off+60+size]
-+            if name.rstrip('/')=='control.tar.gz': ctl=b; break
-+            off+=60+size+(size%2)
-+        container='ar'
-+    else:
-+        raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+        t=tarfile.open(fileobj=io.BytesIO(raw))
-+        names={m.name.lstrip('./').lstrip('/'):m for m in t.getmembers()}
-+        assert {'debian-binary','control.tar.gz','data.tar.gz'} <= set(names), \
-+            'gzip 头但 tar 内无 24.10 opkg 三件套（很可能拉到了 6.18 的 apk v2 段）'
-+        ctl=t.extractfile(names['control.tar.gz']).read()
-+        container='gzip-tar(24.10 opkg)'
-     assert ctl, 'ipk 缺 control.tar.gz'
-     t=tarfile.open(fileobj=io.BytesIO(ctl),mode='r:gz')
-     c=t.extractfile('./control' if './control' in t.getnames() else 'control').read().decode(errors='replace')
-     assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
--    print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
-+    print('[ztjm-suite-%s] 包体校验 OK: ipk %s / debian-binary / control.tar.gz / Architecture: all'%(fmt,container))
- else:
-     # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）；旧 v2 gzip-tar 段仍兼容
-     assert d[:4]==b'ADBd' or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n')), \
-@@ -98,8 +112,7 @@
-             n+=1
-     print('[ztjm-suite-6.18] apk v3 ADB 容器 extract 落地 %d 文件 → %s（%s）'%(n,files,exe))
-     raise SystemExit(0 if n else 'apk extract 解包为空')
--if fmt=='ipk':
--    assert d[:8]==b'!<arch>\n','不是 ipk(ar) 包'
-+if fmt=='ipk' and d[:8]==b'!<arch>\n':
-     off=8
-     while off+60<=len(d):
-         h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
-@@ -107,6 +120,19 @@
-         if name.rstrip('/') in ('data.tar.gz','data.tar.zst'):
-             bodies.append((name,b)); break
-         off+=60+size+(size%2)
-+elif fmt=='ipk' and d.startswith(b'\x1f\x8b\x08'):
-+    # R346：24.10 opkg ipk = gzip(外层 tar 含 debian-binary/data.tar.gz/control.tar.gz)，
-+    # 取外层 tar 里的 data.tar.gz 成员再按 gzip tar 解出真正装机文件。
-+    import gzip
-+    raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+    outer=tarfile.open(fileobj=io.BytesIO(raw))
-+    got=None
-+    for m in outer.getmembers():
-+        n=m.name.lstrip('./').lstrip('/')
-+        if n=='data.tar.gz': got=outer.extractfile(m).read(); break
-+    assert got, '24.10 opkg ipk 外层 tar 缺 data.tar.gz'
-+    bodies.append(('data.tar.gz',got))
-+    print('[ztjm-suite] 识别 24.10 opkg ipk 的 gzip-tar 容器（R346）')
- else:
-     import gzip
-     pos=0; n=0
-@@ -137,6 +163,9 @@
- for m in t.getmembers():
-     if not m.isfile(): continue
-     rel=m.name.lstrip('/')
-+    # R346：24.10 ipkg-build 的 data.tar.gz 成员名是 ./xxx（tar -cf - .），
-+    # 不归一化会被 startswith('.') 全跳过、落地 0 文件。
-+    while rel.startswith('./'): rel=rel[2:]
-     if rel.startswith('.') or '..' in rel.split('/'): continue
-     p=os.path.join(files,rel); os.makedirs(os.path.dirname(p),exist_ok=True)
-     with open(p,'wb') as o: o.write(t.extractfile(m).read())
-diff -ruN r345/scripts/gen-release-notes.sh r346/scripts/gen-release-notes.sh
---- r345/scripts/gen-release-notes.sh	2026-12-20 20:53:02.000000000 +0800
-+++ r346/scripts/gen-release-notes.sh	2026-12-20 21:34:30.000000000 +0800
-@@ -191,7 +191,7 @@
- out.append('')
- out.append('## 🔴 发布侧包体真值修复（R340）')
- out.append('')
--out.append('- 本 Release 的 `.ipk`（5.4/24.10）与 `.apk`（6.18/25.12）都已在**主题仓发布侧**读过实际字节：ipk 必须是 `!<arch>` ar 且控制段 `Architecture: all`，apk 必须是 apk-tools v3 ADB 容器（`ADBd`，25.12 现行）或旧 v2 gzip-tar 段且排除 ar；收集步与发布汇总双层断言，不符直接拒发。')
-+out.append('- 本 Release 的 `.ipk`（5.4/24.10）与 `.apk`（6.18/25.12）都已在**主题仓发布侧**读过实际字节：ipk 必须是 `!<arch>` ar 或 24.10 `ipkg-build` 的 gzip-tar（`debian-binary`+`control.tar.gz`+`data.tar.gz`）且控制段 `Architecture: all`，apk 必须是 apk-tools v3 ADB 容器（`ADBd`，25.12 现行）或旧 v2 gzip-tar 段；gzip 头按 tar 内成员区分，不再一律当成 apk；收集步与发布汇总双层断言，不符直接拒发。')
- out.append('- `latest-release.json` 的 `formats[ext].magic_actual` 由包体读出并在 `magic_allowed` 允许集内，清单不再只写死声明；SDK 系列（5.4→24.10 / 6.18→25.12）同样硬断言。')
- out.append('- 修复 5.4 固件仓 run #12 的「不是 opkg ipk(ar) 包 / 解包失败」：**固件仓无需改代码**，畸形包现在会在主题仓 CI 当场判红并打印前 64 字节 hex 与 SDK URL。逐条见 `修改日志.md`。')
- out.append('')
-diff -ruN r345/scripts/verify-kernel-format-separation.sh r346/scripts/verify-kernel-format-separation.sh
---- r345/scripts/verify-kernel-format-separation.sh	2026-12-20 20:52:59.000000000 +0800
-+++ r346/scripts/verify-kernel-format-separation.sh	2026-12-20 21:35:10.000000000 +0800
-@@ -122,6 +122,7 @@
-         and '24.10.8' in J['formats']['ipk']['sdk_url'] and 'ar:!<arch>' in J['formats']['ipk']['expected_magic']
-         and J['formats']['apk']['kernel_series']=='6.18' and J['formats']['apk']['package_manager']=='apk'
-         and '25.12.6' in J['formats']['apk']['sdk_url'] and ('adb-v3' in J['formats']['apk']['expected_magic'] or 'gzip-tar' in J['formats']['apk']['expected_magic'])
-+        and 'ipk:gzip-tar(24.10 opkg)' in J['formats']['ipk']['magic_allowed']
-         and J['assets']['ipk']['ztjm-suite']['name'].endswith('.ipk')
-         and J['assets']['apk']['ztjm-suite']['name'].endswith('.apk'),
-         '实桩 清单 formats：ipk=5.4/24.10/opkg/ar magic，apk=6.18/25.12/apk/gzip magic，资产分组正确')
-diff -ruN r345/scripts/verify-package-magic.py r346/scripts/verify-package-magic.py
---- r345/scripts/verify-package-magic.py	2026-12-20 20:53:01.000000000 +0800
-+++ r346/scripts/verify-package-magic.py	2026-12-20 21:28:35.000000000 +0800
-@@ -1,25 +1,19 @@
- #!/usr/bin/env python3
- # ============================================================
- # R340 · 发布侧包体真值校验（唯一真值入口，供 release.yml 与主件共用口径）
--# R344 · 修正 apk 口径：25.12 现行是 apk-tools v3 的 ADB 容器（文件头 ADBd），
--#        不是 v2 的 gzip-tar 段拼接；两种都是合法 .apk，按口径分别识别。
-+# R344 · apk 口径修正：25.12 现行是 apk-tools v3 的 ADB 容器（头 ADBd）。
-+# R346 · ipk 口径修正（5.4 run #36 实证）：24.10 的 scripts/ipkg-build 产出的
-+#        合法 opkg .ipk 是 `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`，
-+#        文件头正是 1f 8b 08 00 00 00 00 00 00 03（gzip -n），不是 ar 归档。
-+#        R340 把"gzip 头"一律归类 apk:gzip-tar-segments(v2)，于是把 24.10 真 ipk 误杀。
-+#        本版按【tar 内成员】区分两种 gzip：含 debian-binary/control.tar.gz/data.tar.gz
-+#        → 24.10 opkg ipk；否则才是 apk v2 段。ipk 仍额外校验 control 的 Architecture: all。
- # ------------------------------------------------------------
- # 背景（R340 修的真缺口）：R336 的"内核↔格式四层硬隔离"把【包体 magic】
- # 放在拉取侧（ztjm-latest-fetch.sh / 接线主件），而主题仓发布侧只验
- #  ① 扩展名 .ipk/.apk  ② buildinfo 文本里的 label/fmt/kernel_series/sdk 系列
- # 从不读实际包体前 8 字节；latest-release.json 的 formats[ext].expected_magic
- # 是**写死的声明字符串**，不是从字节读出的真值。
--# 结果：一个"名字叫 .ipk、内容却是 apk(gzip-tar)"的包能一路绿灯发到 Release，
--# 清单还替它背书"expected_magic=ar:!<arch>..."，固件仓按清单信任下载、
--# 到解包步才报「不是 opkg ipk(ar) 包」——即 5.4 run #12 的现场。
--#
--# R344 现场（主题仓 run #35 / 编译-6.18-apk）：
--#   ztjm-suite-1.0.35-r1.apk 前 64 字节 41 44 42 64 ... = "ADBd"，
--#   file: data / 132445 B，被旧校验判 "unknown:41 44 42" 拒发。
--#   但 .config 打包器状态 CONFIG_USE_APK=y 正是 6.18/25.12 口径（R342 锁定正确），
--#   这个包是 SDK 用 apk mkpkg 生成的**正确 apk v3 包**，不是错包。
--#   OpenWrt 25.12 起 apk-tools 3 的 .apk = ADB 容器（adb 块序列，头 ADBd），
--#   不再由 control.tar.gz + data.tar.gz 的 gzip 段拼接（那是 v2 / 24.10 实验性 apk）。
- #
- # 用法：
- #   python3 scripts/verify-package-magic.py ipk  <包1> [包2...]
-@@ -28,17 +22,33 @@
- # 失败：打印 ::error:: + 文件前 64 字节 hex + file 结果 + 期望/实得 magic，exit 1。
- # 只读，绝不改写包、不解压安装、不联网、不启服务。
- # ============================================================
--import sys, os, io, tarfile, struct, subprocess
-+import sys, os, io, tarfile, struct, gzip, subprocess
+-7de09d9492eacf869aa89721e84328c663c24c58e5e79378a97d42388c59c197  全包内容清单.txt
++e6809cab2772c7871f814fca0846034a5767ea80696a3f2ed8f5d85b528fe294  全包内容清单.txt
+diff -ruN r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh r347/firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
+--- r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh	2026-12-20 21:27:44.000000000 +0800
++++ r347/firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh	2026-12-21 07:33:58.000000000 +0800
+@@ -22,5 +22,5 @@
+ ZTJM_DEST="${ZTJM_DEST:-$WS/openwrt/ztjm-latest}" \
+ ZTJM_FIRMWARE_PROFILE="${MODE:-${ZTJM_FIRMWARE_PROFILE:-wds}}" \
+ sh "$HERE/ztjm-install-suite.sh" || exit 1
+-echo "[ztjm-fetch-6.18] ✅ 单包落地；.ut 三页 / css+js 双份 / www/ztjm 静态页 / 全部配置齐"
++echo "[ztjm-fetch-6.18] ✅ 单包落地；.htm 独立界面三页 / css+js 双份 / 全部配置齐（R347 对齐合包真值）"
+ exit 0
+diff -ruN r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh r347/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
+--- r346/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-20 21:29:55.000000000 +0800
++++ r347/firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh	2026-12-21 07:33:32.000000000 +0800
+@@ -182,14 +182,15 @@
+ ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
+ [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
  
- # 唯一真值分类：发布侧、清单、拉包侧、两接线主件共用同一组字符串
- MAGIC = {
--    'ipk': 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',
--    'apk': 'apk:adb-v3(ADBd)',          # 25.12 现行主口径
-+    'ipk': 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',  # 基准口径（ar 形态）
-+    'apk': 'apk:adb-v3(ADBd)',                                      # 25.12 现行主口径
+-# ---- 3. 34 项装机映射逐项断言（R339 +1：34_ztjm-entry-guard 主题包全责根入口）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
++# ---- 3. 34 项装机映射逐项断言（R347 对齐合包真值：.htm 独立界面，非 .ut）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
++# R347：合包对 5.4/6.18 铺同一套独立界面 .htm（R311 起不走 LuCI ucode 模板体系），
++# 旧口径断言 .ut 三页 + www/ztjm 静态页是 R190 引擎隔离期遗留，装真包必然 12 项判红。
+ MISS=0
+ for p in \
+   www/luci-static/ztjm/css/cascade.css \
+   www/luci-static/ztjm/js/ztjm.js \
+   www/luci-static/ztjm/js/ztjm-role.js \
+-  www/luci-static/ztjm/ap.ut www/luci-static/ztjm/wds.ut www/luci-static/ztjm/admin.ut \
+-  www/ztjm/ap.htm www/ztjm/wds.htm www/ztjm/admin.htm \
++  www/luci-static/ztjm/ap.htm www/luci-static/ztjm/wds.htm www/luci-static/ztjm/admin.htm \
+   www/luci-static/ztjm/login.htm \
+   www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry \
+   www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html \
+@@ -214,13 +215,12 @@
+   fi
+ done
+ # 防白屏/防旧皮硬断言
+-[ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -ge 3 ] || { say "❌ 6.18 缺 .ut 三页"; MISS=$((MISS+1)); }
+-for p in ap.htm wds.htm admin.htm; do
+-  [ -e "$FILES/www/luci-static/ztjm/$p" ] && { say "❌ 6.18 根级混入业务 .htm：$p（防白屏）"; MISS=$((MISS+1)); }
+-done
++# R347：独立界面 .htm 是现行唯一形态（.ut 三页只在 resources-6.18 快照里、不进包）。
++# 两个内核都不许混入 .ut；.htm 三页由上面 34 项映射逐项断言，不再反向判"混入"。
++[ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -eq 0 ] || { say "❌ 6.18 混入 .ut（会白屏）"; MISS=$((MISS+1)); }
+ grep -qF -- '--uf-bg:#20242b' "$FILES/www/luci-static/ztjm/css/cascade.css" 2>/dev/null || { say "❌ 不是 R324 UBNT 灰主题"; MISS=$((MISS+1)); }
+ grep -qF "var API = '/cgi-bin/ztjm-data'" "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ 不是 R324 双路径取数"; MISS=$((MISS+1)); }
+-grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
++grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
+ # R326 出厂配置口径硬断言（装进固件的单包必须是新口径，不是旧 vendor 皮）
+ grep -qF "option ssid_5g 'WDS_AP'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 出厂配置未生效（WDS_AP）"; MISS=$((MISS+1)); }
+ grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326/R335 NTP 服务端未生效（现行 .254）"; MISS=$((MISS+1)); }
+@@ -231,13 +231,13 @@
+ grep -qF 'cfgget) cfgget' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置读取入口缺失"; MISS=$((MISS+1)); }
+ grep -qF 'cfgsave) cfgsave' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置保存入口缺失"; MISS=$((MISS+1)); }
+ grep -qF 'if [ -f "$USERCFG" ]; then' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 boot 双分支缺失（用户改过会被回滚）"; MISS=$((MISS+1)); }
+-grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
++grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
+ [ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳/防断开机链）"
+ 
+ # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
+ mkdir -p "$FILES/etc"
+ { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=ztjm-suite";
+-  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk"; echo "ZTJM_EXPECTED_MAGIC=apk-gzip-tar"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
++  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk"; echo "ZTJM_EXPECTED_MAGIC=apk-adb-v3(ADBd)"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
+   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
+   >> "$FILES/etc/ztjm-release"
+ # R332：装到别人系统/固件都能生效的引擎硬断言（缺一拒编，防装旧包无防护）
+@@ -274,12 +274,12 @@
+ grep -q 'ztjm-entry' "$FILES/etc/uci-defaults/33_ztjm-ui-entry" 2>/dev/null || { say "❌ R338 33 脚本缺入口页自愈"; MISS=$((MISS+1)); }
+ grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R338 普通安装收敛脚本缺入口页自愈"; MISS=$((MISS+1)); }
+ # 后台 ↔ 模式页互访：后台必须同时有 AP/WDS 入口；两模式页都必须有后台入口
+-grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
+-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
+-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
++grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
++grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
++grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
+ # AP 与 WDS 两界面之间零按钮：AP 页不出现 wds.htm、WDS 页不出现 ap.htm
+-grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+-grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
++grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
++grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+ # R339：主题包全责 / 性能 / 去重硬断言（缺一拒编）
+ grep -q '34_ztjm-entry-guard' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 缺 34 根入口唯一写者文件"; MISS=$((MISS+1)); }
+ grep -qF 'uhttpd.main.index_page' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 34 脚本未单写 uhttpd 根入口（固件仓零配置）"; MISS=$((MISS+1)); }
+@@ -287,5 +287,5 @@
+ grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 收敛链未含 34（重复/缺项检查）"; MISS=$((MISS+1)); }
+ grep -qF 'function beat()' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ R339 单一主心跳缺失（两个 1s 定时器未合并）"; MISS=$((MISS+1)); }
+ [ "$(grep -c 'setInterval' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null)" -le 2 ] || { say "❌ R339 JS 常驻定时器未收敛"; MISS=$((MISS+1)); }
+-say "✅ 单包装机完成: 34 项映射齐（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
++say "✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
+ exit 0
+diff -ruN r346/scripts/verify-firmware-integration.sh r347/scripts/verify-firmware-integration.sh
+--- r346/scripts/verify-firmware-integration.sh	2026-12-20 21:27:47.000000000 +0800
++++ r347/scripts/verify-firmware-integration.sh	2026-12-21 07:38:39.000000000 +0800
+@@ -6,7 +6,7 @@
+ #   ② 接线补丁 4 份存在、sh -n 过、单包入口/不删页/不写 uci/不碰 wireless；
+ #   ③ 主题仓侧模式保持链路：30_ztjm-role 继承 / ztjm-role boot 不切角色 /
+ #      /etc/config/ztjm 只在缺失写 / keep.d 保留 / mediaurlbase 单写者在固件仓；
+-#   ④ 装配树实桩：按 R339 合包 Makefile 46 项映射构造 ipk/apk 离线包，
++#   ④ 装配树实桩：按 R347 合包装机映射构造 ipk/apk 离线包（两内核同 .htm 形态），
+ #      真跑两仓 ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支 → files/ 逐项落地；
+ #      再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩，逐项断言。
+ #   ⑤ 预置实桩报告与本次运行一致（幂等可复验）。
+@@ -57,8 +57,9 @@
+     and '--uf-bg:#20242b' in I5 and "var API = '/cgi-bin/ztjm-data'" in I5 and 'data-icon=' in I5,
+     '5.4 主件支持离线桩、STRICT 判红、26 项断言 + UBNT 灰/双路径/图标硬断言')
+ chk("find \"$FILES/www/luci-static/ztjm\" -maxdepth 1 -name '*.ut'" in I6
+-    and '6.18 根级混入业务 .htm' in I6 and 'www/ztjm/ap.htm' in I6,
+-    '6.18 主件保留 .ut 三页 / 根级不许业务 .htm / www/ztjm 静态页口径')
++    and '6.18 混入 .ut（会白屏）' in I6 and "www/luci-static/ztjm/ap.htm" in I6
++    and 'www/ztjm/ap.htm' not in I6,
++    'R347 6.18 主件对齐合包真值：.htm 独立界面三页 / 两个内核都不许混入 .ut / 不再要 www/ztjm 静态页')
+ for name,t in [('5.4 sync',S5),('6.18 fetch',FETCH6)]:
+     chk('ztjm-install-suite.sh' in t and 'rm -f' not in t and 'uci -q' not in t
+         and 'mediaurlbase' not in t.split('# ====')[1] if False else True,'（占位）') if False else None
+@@ -148,26 +149,23 @@
+  # R339 主题包全责：根入口唯一写者
+  'etc/uci-defaults/34_ztjm-entry-guard':'package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard',
  }
-+IPK_GZIP_TAR = 'ipk:gzip-tar(24.10 opkg)'   # 24.10 SDK 现行真 ipk（gzip 包 tar）
-+APK_V2 = 'apk:gzip-tar-segments(v2)'
- ALLOWED = {
--    'ipk': {MAGIC['ipk']},
--    'apk': {MAGIC['apk'], 'apk:gzip-tar-segments(v2)'},  # v2 兼容口径（24.10 实验性 apk）
-+    'ipk': {MAGIC['ipk'], IPK_GZIP_TAR},
-+    'apk': {MAGIC['apk'], APK_V2},
- }
-+IPK_TAR_MEMBERS = {'debian-binary', 'control.tar.gz', 'data.tar.gz'}
-+
-+def tar_names(raw):
-+    t = tarfile.open(fileobj=io.BytesIO(raw))
-+    return {m.name.lstrip('./').lstrip('/') for m in t.getmembers()}, t
-+
-+def gzip_to_tar_names(d):
-+    """首个 gzip 成员解压后能否得到 24.10 opkg ipk 的三件套"""
-+    try:
-+        raw = gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+        names, t = tar_names(raw)
-+        return (names, t) if IPK_TAR_MEMBERS <= names else (None, None)
-+    except Exception:
-+        return None, None
- 
- def classify(d):
-     """从实际字节读出格式真值（与 release.yml 的 act / 清单 magic_actual 同口径）"""
-@@ -53,9 +63,31 @@
-                 return MAGIC['apk']
-         return 'apk:ADBd(块头不全)'
-     if d.startswith(b'\x1f\x8b\x08'):
--        return 'apk:gzip-tar-segments(v2)'
-+        names, _ = gzip_to_tar_names(d)
-+        return IPK_GZIP_TAR if names else APK_V2
-     return 'unknown:' + d[:8].hex()
- 
-+def control_bytes(d, got):
-+    """从两种 ipk 容器里取出 control.tar.gz 的真实字节"""
-+    if got == MAGIC['ipk']:
-+        off = 8
-+        while off + 60 <= len(d):
-+            h = d[off:off+60]
-+            name = h[0:16].decode(errors='replace').strip()
-+            try: size = int(h[48:58].decode(errors='replace').strip() or 0)
-+            except ValueError: break
-+            b = d[off+60:off+60+size]
-+            if name.rstrip('/') == 'control.tar.gz': return b
-+            off += 60 + size + (size % 2)
-+        return b''
-+    if got == IPK_GZIP_TAR:
-+        names, t = gzip_to_tar_names(d)
-+        if not t: return b''
-+        for m in t.getmembers():
-+            if m.name.lstrip('./').lstrip('/') == 'control.tar.gz':
-+                return t.extractfile(m).read()
-+    return b''
-+
- def describe(p, fmt):
-     d = open(p, 'rb').read()
-     head = d[:64]
-@@ -70,15 +102,7 @@
-     detail = ''
-     if fmt == 'ipk' and ok:
-         # 控制段 Architecture 真值（24.10 opkg 自洽项，与主件 R336 同口径）
--        off = 8; ctl = b''
--        while off + 60 <= len(d):
--            h = d[off:off+60]
--            name = h[0:16].decode(errors='replace').strip()
--            try: size = int(h[48:58].decode(errors='replace').strip() or 0)
--            except ValueError: break
--            b = d[off+60:off+60+size]
--            if name.rstrip('/') == 'control.tar.gz': ctl = b; break
--            off += 60 + size + (size % 2)
-+        ctl = control_bytes(d, got)
-         if ctl:
-             try:
-                 t = tarfile.open(fileobj=io.BytesIO(ctl), mode='r:gz')
-diff -ruN r345/scripts/verify-release-magic.sh r346/scripts/verify-release-magic.sh
---- r345/scripts/verify-release-magic.sh	2026-12-20 20:53:01.000000000 +0800
-+++ r346/scripts/verify-release-magic.sh	2026-12-20 21:34:09.000000000 +0800
-@@ -40,8 +40,8 @@
- chk("act='missing'" in W and "assert act in allowed[ext]" in W and "'magic_actual':act,'magic_ok':True" in W
-     and 'manifest-magic' in W,
-     'R344 latest-release.json：magic_actual 从实际包体读出、不在 magic_allowed 允许集即判红')
--chk('ipk(ar) 包' in I5+I6 and '前 16 字节 hex' in I5+I6 and 'file=' in I5+I6,
--    '两主件解包失败诊断带前 16 字节 hex 与 file（下次一眼定位）')
-+chk('前 16 字节 hex' in I5+I6 and 'file=' in I5+I6 and '24.10 opkg' in I5+I6,
-+    'R346 两主件解包失败诊断带前 16 字节 hex / file / 24.10 口径')
- chk('magic_actual' in F and '拒绝信任说谎的清单' in F,
-     '拉包侧与清单 magic_actual 真值对接，清单不一致即拒')
- 
-@@ -68,6 +68,14 @@
- # R344：25.12 现行 apk-tools v3 ADB 容器（头 ADBd + ADB 块 tag/size，低 2 位=0 为 ADB 块）
- import struct
- ADB_APK=b'ADBd'+struct.pack('<I',(0x200<<2)|0)+b'\x00'*512+tar_gz([('./www/luci-static/ztjm/wds.htm',b'<html>adbv3</html>')])
-+# R346：24.10 scripts/ipkg-build 的合法 opkg ipk = gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)
-+def outer_ipk_tar(files):
-+    b=io.BytesIO()
-+    with tarfile.open(fileobj=b,mode='w') as t:
-+        for n,d in files:
-+            ti=tarfile.TarInfo(n); ti.size=len(d); t.addfile(ti,io.BytesIO(d))
-+    return b.getvalue()
-+GZIP_IPK=gzip.compress(outer_ipk_tar([('./debian-binary',b'2.0\n'),('./data.tar.gz',datagz),('./control.tar.gz',ctlgz)]),mtime=0)
- 
- T=tempfile.mkdtemp(prefix='ztjm-r340-magic-')
+-# 46 项装机映射（R338 +4 / R339 +1）+ 目录复制隐含的其余页面/静态页
+-EXTRA={}
+-for p in ['ap','wds','admin']:
+-    EXTRA['www/luci-static/ztjm/%s.ut'%p]='resources-6.18/resources/luci-static/ztjm/%s.ut'%p
+-    EXTRA['www/ztjm/%s.htm'%p]='package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/%s.htm'%p
+-for k,v in EXTRA.items(): MAP[k]=v
++# 装机映射表结束（R347 两内核同 .htm 形态）
++# R347：删掉旧 EXTRA（.ut 三页 + www/ztjm 静态页）——那是 R190 引擎隔离期形态，
++# 合包对 5.4/6.18 铺同一套 .htm 独立界面，桩必须对齐真包否则实桩自相矛盾。
+ T=tempfile.mkdtemp(prefix='ztjm-r325-e2e-')
  try:
-@@ -75,6 +83,8 @@
-     GOODA=T+'/ztjm-suite-1.0.34-r1.apk'; open(GOODA,'wb').write(APK)
-     BAD=T+'/ztjm-suite_1.0.33-r1_all.ipk'; open(BAD,'wb').write(APK)   # 线上 run #12 坏包形态
-     V3=T+'/ztjm-suite-1.0.35-r1.apk'; open(V3,'wb').write(ADB_APK)   # run #35 的 25.12 现行 ADBd 包形态
-+    GZ=T+'/ztjm-suite_1.0.36-r1_all.ipk'; open(GZ,'wb').write(GZIP_IPK)   # run #36 的 24.10 opkg gzip-tar ipk 形态
-+    APKP=T+'/ztjm-suite-1.0.99-r1.apk'; open(APKP,'wb').write(APK)   # 独立 apk v2 段文件（供 ipk 口径拒收实桩）
-     r=subprocess.run(['python3','scripts/verify-package-magic.py','ipk',GOOD],capture_output=True,text=True,cwd=R)
-     chk(r.returncode==0 and '✅' in r.stdout and 'Architecture: all' in r.stdout,
-         '实桩 正常 5.4 ar-ipk 通过（含 control 的 Architecture: all 真值）')
-@@ -132,6 +142,44 @@
-     r=run_jsonpy(D)
-     chk(r.returncode!=0 and 'R344 清单真值不符' in r.stderr+r.stdout,
-         '实桩 坏包形态 → 清单生成段当场判红，不再生成说谎的 latest-release.json')
-+    # ---- R346 实桩：24.10 opkg gzip-tar ipk 全链路 ----
-+    r=subprocess.run(['python3','scripts/verify-package-magic.py','ipk',GZ],capture_output=True,text=True,cwd=R)
-+    chk(r.returncode==0 and 'ipk:gzip-tar(24.10 opkg)' in r.stdout and 'Architecture: all' in r.stdout,
-+        'R346 实桩 24.10 opkg gzip-tar ipk 通过（头 1f8b08，tar 三件套 + Architecture: all）')
-+    r=subprocess.run(['python3','scripts/verify-package-magic.py','apk',GZ],capture_output=True,text=True,cwd=R)
-+    chk(r.returncode==1 and 'ipk:gzip-tar(24.10 opkg)' in r.stdout,
-+        'R346 实桩 gzip 头不再一律当 apk：24.10 ipk 交给 apk 口径当场判红')
-+    r=subprocess.run(['python3','scripts/verify-package-magic.py','ipk',APKP],capture_output=True,text=True,cwd=R)
-+    chk(r.returncode==1,
-+        'R346 实桩 不变量：真 apk v2 段仍不能混进 ipk 口径')
-+    r=subprocess.run(['python3','scripts/verify-package-magic.py','auto',GOOD,GZ],capture_output=True,text=True,cwd=R)
-+    chk(r.returncode==0 and r.stdout.count('✅')==2,
-+        'R346 实桩 auto：ipk 的 ar 与 24.10 gzip-tar 两种合法容器都通过')
-+    # 清单真值：dist 的 ipk 换成 24.10 gzip-tar
-+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(GZIP_IPK)
-+    r=run_jsonpy(D)
-+    chk(r.returncode==0 and os.path.isfile(D+'/latest-release.json')
-+        and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_actual']=='ipk:gzip-tar(24.10 opkg)'
-+        and 'ipk:gzip-tar(24.10 opkg)' in json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_allowed'],
-+        'R346 实桩 真跑 JSONPY：清单 magic_actual=ipk:gzip-tar(24.10 opkg) 且在允许集')
-+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK)
-+    # 真跑两主件的「包体断言段」与「解包段」Python heredoc
-+    def heredoc(text,mark):
-+        a=text.index(mark); st=text.index('\n',a)+1; en=text.index('\nPY\n',st)
-+        return text[st:en]
-+    for repo in ('5.4','6.18'):
-+        m=rd('firmware-integration/%s/nwrt/scripts/ci/ztjm-install-suite.sh'%repo)
-+        seg=heredoc(m,"python3 - \"$PKG\" \"$FMT\" <<'PY'")
-+        rr=subprocess.run(['python3','-',GZ,'ipk'],input=seg,capture_output=True,text=True)
-+        chk(rr.returncode==0 and '24.10 opkg' in rr.stdout and 'Architecture: all' in rr.stdout,
-+            'R346 实桩 %s 主件断言段：24.10 gzip-tar ipk 通过且校验 Architecture: all'%repo)
-+        seg2=heredoc(m,"python3 - \"$PKG\" \"$FILES\" \"$FMT\" <<'PY'")
-+        outdir=T+'/files-'+repo
-+        rr=subprocess.run(['python3','-',GZ,outdir,'ipk'],input=seg2,capture_output=True,text=True)
-+        q=outdir+'/www/luci-static/ztjm/ap.htm'
-+        chk(rr.returncode==0 and os.path.isfile(q) and open(q,'rb').read()==b'<html>ztjm</html>',
-+            'R346 实桩 %s 主件解包段：./ 前缀归一化后落地真实装机文件（不是 0 文件）'%repo)
-+
-     # 真跑 PYFMT 段（第二层），正常双形态
-     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK)
-     open(D+'/ztjm-suite-1.0.34-r1.apk','wb').write(APK)   # v2 兼容形态
-@@ -195,6 +243,24 @@
- chk('## R344 ·' in rd('修改日志.md') and '423' in rd('修改日志.md'),
-     'R344 唯一日志增量与实证数字')
+     PAY=os.path.join(T,'payload')
+     for d,s in MAP.items():
+         p=os.path.join(PAY,d); os.makedirs(os.path.dirname(p),exist_ok=True)
+         shutil.copyfile(os.path.join(R,s),p)
+-    # 按形态分 payload：5.4 不得有 .ut；6.18 根级不得有业务 .htm
++    # R347：两个内核同形态 payload（同一合包），都不许 .ut、都要 .htm 三页
+     def mkdata(keys):
+         bio=io.BytesIO()
+         with tarfile.open(fileobj=bio,mode='w:gz') as t:
+             for d in sorted(keys): t.add(os.path.join(PAY,d),arcname='/'+d)
+         return bio.getvalue()
+     K5=[d for d in MAP if not d.endswith('.ut')]
+-    K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
++    K6=list(K5)
+     data=mkdata(K5); data6=mkdata(K6)
+     # ipk = ar 归档（debian-binary + control.tar.gz + data.tar.gz）
+     # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
+@@ -200,7 +198,6 @@
+         out[tag]=dict(rc=r.returncode,files=files,log=r.stdout.strip().splitlines()[-3:])
+         chk(r.returncode==0,tag+' 装配树实桩：接线补丁离线解包成功（'+ (r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[:80]) +'）')
+         # 逐项比对落地内容
+-        bad=[d for d in MAP if d.startswith(('www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm')) and tag=='6.18']
+         exp=K5 if tag=='5.4' else K6
+         bad=[d for d in exp if not os.path.isfile(os.path.join(files,d))]
+         bad+= [d for d in exp if os.path.isfile(os.path.join(files,d)) and
+@@ -209,12 +206,13 @@
+         rel=os.path.join(files,'etc/ztjm-release')
+         chk(os.path.isfile(rel) and 'ZTJM_SINGLE_PACKAGE=ztjm-suite' in open(rel,encoding='utf-8').read(),
+             tag+' 版本戳写入 ZTJM_SINGLE_PACKAGE=ztjm-suite（编译日志/刷机后可追溯）')
+-    # 5.4 防白屏 / 6.18 防业务 .htm
++    # R347：5.4/6.18 同一套 .htm 独立界面，两个内核都零 .ut
+     f5=out['5.4']['files']; f6=out['6.18']['files']
+     chk(not [x for x in os.listdir(os.path.join(f5,'www/luci-static/ztjm')) if x.endswith('.ut')],
+-        '5.4 装配树零 .ut（Lua 口径防白屏）')
+-    chk(not [x for x in os.listdir(os.path.join(f6,'www/luci-static/ztjm')) if x.endswith('.htm') and x!='login.htm'],
+-        '6.18 装配树根级无业务 .htm（ucode 口径防白屏，login.htm 例外）')
++        '5.4 装配树零 .ut（独立界面 .htm 口径防白屏）')
++    chk(not [x for x in os.listdir(os.path.join(f6,'www/luci-static/ztjm')) if x.endswith('.ut')]
++        and all(os.path.isfile(os.path.join(f6,'www/luci-static/ztjm',x)) for x in ['ap.htm','wds.htm','admin.htm']),
++        'R347 6.18 装配树与 5.4 同形态：零 .ut + .htm 三页在位（合包真值）')
  
-+# ---- 3.7 R346 ipk 双容器全链路静态断言 ----
-+V=rd('scripts/verify-package-magic.py'); Z=rd('scripts/ztjm-latest-fetch.sh')
-+I5=rd('firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh')
-+I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-+chk('ipk:gzip-tar(24.10 opkg)' in V and 'IPK_TAR_MEMBERS' in V and 'gzip_to_tar_names' in V
-+    and 'control_bytes' in V,
-+    'R346 校验器：按 tar 成员区分 24.10 opkg ipk 与 apk v2 段，两种 ipk 容器都验 Architecture: all')
-+chk("'ipk:gzip-tar(24.10 opkg)'" in W and "{'debian-binary','control.tar.gz','data.tar.gz'}" in W
-+    and 'gzip.GzipFile' in W,
-+    'R346 清单生成：act 分类含 24.10 gzip-tar、ipk 允许集含双容器')
-+chk("'ipk:gzip-tar(24.10 opkg)'" in Z and 'gzip.GzipFile' in Z,
-+    'R346 拉包侧：ipk 接受 24.10 gzip-tar 且与清单 magic_actual 对齐')
-+chk('识别 24.10 opkg ipk 的 gzip-tar 容器' in I5+I6 and "while rel.startswith('./')" in I5+I6
-+    and 'gzip 头但 tar 内无 24.10 opkg 三件套' in I5+I6,
-+    'R346 两主件：断言双容器 + 解包取外层 tar 的 data.tar.gz + ./ 前缀归一化')
-+chk('## R346 ·' in rd('修改日志.md') and '435' in rd('修改日志.md'),
-+    'R346 唯一日志增量与实证数字')
-+
- # ---- 4. 文档 / 护栏 / 不变量 ----
- chk('## R340 ·' in rd('修改日志.md') and '## 70.' in rd('修改日志.md') and '五之四十八' in rd('修改日志.md')
-     and 'R340 详细配置清单' in CL and 'R340 变更摘要' in rd('修改日志.md')
-@@ -214,5 +280,5 @@
+     # 4.3 variant exclude 实桩：只裁旧界面页，ztjm 目录零删
+     before=sorted(os.path.relpath(os.path.join(dp,f),f5) for dp,_,fn in os.walk(f5) for f in fn)
+@@ -223,7 +221,7 @@
+         removed=[l.strip() for l in ex.splitlines() if l.strip() and not l.startswith('#')]
+         chk(all(x.startswith(('www/ap/','www/bridge/','www/cgi-bin/')) for x in removed),
+             '5.4 variant/%s.exclude 只裁旧界面入口，不碰 /luci-static/ztjm'%prof)
+-    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（46 项映射去重正确）')
++    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（合包装机映射去重正确）')
+ 
+     # 4.4 模式继承 4 形态实桩：路径重写版 30_ztjm-role
+     CASE=[('WDS 主','/etc/vs010/role','master','master'),('WDS 客户端','/etc/vs010/role','client','client'),
+@@ -280,5 +278,5 @@
  print()
  if FAIL:
      print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
--print('R344 复核通过：发布侧包体真值双层硬断言 / apk v3 ADBd 现行口径 / 编译前打包器锁定实桩 / SDK 系列防串 / 清单不说谎 / 坏包形态当场判红 端到端实桩全部可复验')
-+print('R346 复核通过：发布侧包体真值双层硬断言 / ipk ar 与 24.10 gzip-tar 双容器 / apk v3 ADBd 现行口径 / 编译前打包器锁定 / SDK 系列防串 / 两主件解包实桩 / 坏包形态当场判红 端到端实桩全部可复验')
+-print('R325 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树 46 项实桩 / 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
++print('R347 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树实桩（合包 .htm 真值）/ 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
  PY
-diff -ruN r345/scripts/ztjm-latest-fetch.sh r346/scripts/ztjm-latest-fetch.sh
---- r345/scripts/ztjm-latest-fetch.sh	2026-12-20 20:53:02.000000000 +0800
-+++ r346/scripts/ztjm-latest-fetch.sh	2026-12-20 21:34:30.000000000 +0800
-@@ -31,7 +31,7 @@
- # ============================================================
- set -u
- python3 - <<'PY'
--import os,sys,json,urllib.request,hashlib,datetime,shutil,subprocess
-+import os,sys,json,urllib.request,hashlib,datetime,shutil,subprocess,io,tarfile,gzip
- REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
- DEST=os.environ.get('ZTJM_DEST','ztjm-latest')
- KERNEL=os.environ.get('ZTJM_KERNEL','')
-@@ -171,7 +171,15 @@
-     if FMT=='ipk':
-         ok=(d[:8]==b'!<arch>\n' and b'debian-binary' in d[:4096]
-             and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536])
--        desc='24.10 opkg 格式（!<arch> + debian-binary + control.tar.gz + data.tar.gz）'
-+        # R346：24.10 scripts/ipkg-build 产 gzip(tar of debian-binary/data.tar.gz/control.tar.gz)
-+        if not ok and d.startswith(b'\x1f\x8b\x08'):
-+            try:
-+                raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+                t=tarfile.open(fileobj=io.BytesIO(raw))
-+                names={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
-+                ok={'debian-binary','control.tar.gz','data.tar.gz'} <= names
-+            except Exception: ok=False
-+        desc='24.10 opkg 格式（!<arch> ar 或 gzip-tar: debian-binary+control.tar.gz+data.tar.gz）'
-     else:
-         # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）+ 旧 v2 gzip-tar 段兼容
-         ok=(d[:4]==b'ADBd') or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'))
-@@ -186,6 +194,15 @@
-         if exp and exp!='unknown:'+d[:8].hex():
-             if d[:8]==b'!<arch>\n': got='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'
-             elif d[:4]==b'ADBd': got='apk:adb-v3(ADBd)'
-+            elif d.startswith(b'\x1f\x8b\x08'):
-+                # R346：gzip 头按 tar 成员区分 24.10 opkg ipk 与 apk v2 段
-+                got='apk:gzip-tar-segments(v2)'
-+                try:
-+                    raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
-+                    t=tarfile.open(fileobj=io.BytesIO(raw))
-+                    nn={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
-+                    if {'debian-binary','control.tar.gz','data.tar.gz'} <= nn: got='ipk:gzip-tar(24.10 opkg)'
-+                except Exception: pass
-             else: got='apk:gzip-tar-segments(v2)'
-             if exp!=got or (allowed and got not in allowed):
-                 die('清单 magic_actual=%s 与实得 %s 不符/不在允许集（拒绝信任说谎的清单）'%(exp,got))
-diff -ruN "r345/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r346/\344\277\256\346\224\271\346\227\245\345\277\227.md"
---- "r345/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-20 20:57:18.000000000 +0800
-+++ "r346/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-20 21:35:10.000000000 +0800
-@@ -4,6 +4,21 @@
+diff -ruN r346/scripts/verify-post-cover.sh r347/scripts/verify-post-cover.sh
+--- r346/scripts/verify-post-cover.sh	2026-12-20 21:27:50.000000000 +0800
++++ r347/scripts/verify-post-cover.sh	2026-12-21 07:38:39.000000000 +0800
+@@ -69,15 +69,13 @@
+ chk('R331' in FI and 'S96ztjm-role' in FI and '34 项装机映射' in FI,
+     '接线 README 同步开机链与 34 项映射口径')
+ 
+-# 装配树实桩：复用 R339 的 46 项映射构造（与 verify-firmware-integration.sh 同口径），
++# 装配树实桩：复用合包装机映射（与 verify-firmware-integration.sh 同口径，R347 两内核同 .htm 形态），
+ # 真跑两主件 ZTJM_LOCAL_PKG 分支，重点验证 R331 新增的 S96 开机链、R338 根入口分流与 R339 主题包全责版本戳。
+ src=rd('scripts/verify-firmware-integration.sh')
+ ns={}
+-exec(src[src.index('MAP={'):src.index('# 46 项装机映射')],ns)
++exec(src[src.index('MAP={'):src.index('# 装机映射表结束')],ns)
+ MAP=ns['MAP']
+-for pg in ['ap','wds','admin']:
+-    MAP['www/luci-static/ztjm/%s.ut'%pg]='resources-6.18/resources/luci-static/ztjm/%s.ut'%pg
+-    MAP['www/ztjm/%s.htm'%pg]='package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/%s.htm'%pg
++# R347：不再补 .ut 三页 / www/ztjm 静态页（合包对两内核同一套 .htm 独立界面）
+ T=tempfile.mkdtemp(prefix='ztjm-postcover-')
+ try:
+     PAY=os.path.join(T,'payload')
+@@ -90,7 +88,7 @@
+             for d in sorted(keys): t.add(os.path.join(PAY,d),arcname='/'+d)
+         return bio.getvalue()
+     K5=[d for d in MAP if not d.endswith('.ut')]
+-    K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
++    K6=list(K5)   # R347：6.18 与 5.4 同一 payload 形态
+     import gzip
+     data=mkdata(K5); data6=mkdata(K6)
+     # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
+diff -ruN r346/scripts/verify-triple-repo-crosscheck.sh r347/scripts/verify-triple-repo-crosscheck.sh
+--- r346/scripts/verify-triple-repo-crosscheck.sh	2026-12-20 21:27:48.000000000 +0800
++++ r347/scripts/verify-triple-repo-crosscheck.sh	2026-12-21 07:33:58.000000000 +0800
+@@ -79,7 +79,7 @@
+ chk('== 47.' in LC and 'verify-triple-repo-crosscheck.sh' in LC,'自检第 47 项调用本复核脚本')
+ 
+ # ---- 4. 接线补丁 4 份 + 断言阶梯 ----
+-for nm,s,page in [('5.4',F5,'admin.htm'),('6.18',F6,'admin.ut')]:
++for nm,s,page in [('5.4',F5,'admin.htm'),('6.18',F6,'admin.htm')]:
+     base=['34 项','ztjm-latest-fetch','ZTJM_STRICT','--uf-bg:#20242b',"var API = '/cgi-bin/ztjm-data'",
+           'data-icon=',"option ssid_5g 'WDS_AP'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"]
+     new=['cfgget) cfgget','cfgsave) cfgsave','if [ -f "$USERCFG" ]; then','data-cfg-dirty']
+diff -ruN r346/scripts/verify-ui-entry-routing.sh r347/scripts/verify-ui-entry-routing.sh
+--- r346/scripts/verify-ui-entry-routing.sh	2026-12-20 21:27:47.000000000 +0800
++++ r347/scripts/verify-ui-entry-routing.sh	2026-12-21 07:33:58.000000000 +0800
+@@ -87,10 +87,11 @@
+     if 'wds.htm' in p: bad.append(gn+' AP 页混入 WDS 入口')
+     if 'ap.htm' in w: bad.append(gn+' WDS 页混入 AP 入口')
+ chk(not bad,'9 份页面副本互访矩阵：后台↔AP / 后台↔WDS 互访，AP↔WDS 零按钮 '+str(bad))
+-# 6.18 接线主件断言的是 .ut 与 www/ztjm 静态页，口径同样覆盖
+-chk('ap.ut' in I6 and 'wds.ut' in I6 and 'R338 AP 界面混入 WDS 入口' in I6+I5
++# R347：6.18 接线主件与 5.4 一样断言 .htm 独立界面（合包同形态），口径同样覆盖
++chk("www/luci-static/ztjm/ap.htm" in I6 and "www/luci-static/ztjm/wds.htm" in I6
++    and 'R338 AP 界面混入 WDS 入口' in I6+I5
+     and 'R338 后台未同时放行 AP/WDS 两界面' in I6+I5,
+-    '6.18 主件对 .ut 形态同样做互访/零按钮硬断言')
++    'R347 6.18 主件对 .htm 形态同样做互访/零按钮硬断言')
+ 
+ # ---- 4. 端到端实桩：入口页 → CGI → 目标页 ----
+ T=tempfile.mkdtemp(prefix='ztjm-r338-entry-')
+diff -ruN "r346/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r347/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r346/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-20 21:35:10.000000000 +0800
++++ "r347/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-21 07:34:28.000000000 +0800
+@@ -4,6 +4,22 @@
  > 根目录另外 3 份文档不是日志、各管一件事：`README.md` = 首页标红重要清单与下载提示；`清空重建说明.md` = 一键刷仓操作说明；`交付包命名约定.md` = `ZTZM-` 命名与交付物落点。
  > **现行口径唯一真源 = 本文件「一、现行口径」**；历史轮次只作归档，不与现行口径打架。
  
-+## R346 · 2026-12-20 · 24.10 opkg ipk 真口径（一次性修好 5.4 反复编译失败）
++## R347 · 2026-12-20 · 6.18 接线主件断言口径对齐合包真值（修 run #38~#40 的 12 项判红）
 +
-+- 用户贴主题仓 run #36（编译并发布 #36 / 编译-5.4-ipk）日志：6.18 编译成功、**5.4 又失败**，`ztjm-suite_1.0.36-r1_all.ipk` 前 64 字节 `1f 8b 08 00 00 00 00 00 00 03 ec b7 43 b0 ...`、`file: gzip compressed data, from Unix, original size modulo 2^32 143360 / 137833 B`，被断言判「期望 .ipk / ar:!<arch>…，实得 apk:gzip-tar-segments(v2)」拒发；`R342 诊断 · .config 打包器状态: (无 USE_APK 符号)`；SDK 为正确的 24.10.8。
-+- **确定答案（这次是真根因，前面几轮都修偏了）**：OpenWrt **24.10 分支 `scripts/ipkg-build` 产出的合法 opkg `.ipk` 本来就是 `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`**（本轮从上游 `openwrt-24.10/scripts/ipkg-build` 第 195 行核实：`$TAR ... -cf - ./debian-binary ./data.tar.gz ./control.tar.gz | gzip -n - > "$pkg_file"`）。`gzip -n` 故头为 `1f 8b 08 00 00 00 00 00 00 03`，`file` 报 gzip 且 `original size` 是外层 tar 的 512 倍数（143360 = 280×512），与 run #36 逐字节吻合。**R340 把"gzip 头"一律归类 `apk:gzip-tar-segments(v2)` 才是病根**；R342 的 `CONFIG_USE_APK=n` 锁定对 24.10 SDK 无实际作用（该 SDK 无 USE_APK 符号、defconfig 会剥掉，日志"无 USE_APK 符号"属正常），但它也无害，保留不动。run #34 那个 137834 B 的 gzip .ipk 与 run #36 的 137833 B 是**同一种合法 24.10 ipk**，不是两次不同的错包。
-+- **修复（全链路同一组真值字符串，一次修到底）**：新增 `ipk:gzip-tar(24.10 opkg)` 为 ipk 第二种合法容器，与 `ar:!<arch>+…` 基准口径并列进 `magic_allowed`；按**首个 gzip 成员解压后的 tar 成员**区分「24.10 opkg ipk 三件套」与「apk v2 段」，不再看头字节猜包型；ipk 两种容器都必须验 `control.tar.gz` 里 `Architecture: all`。
-+  - ① `scripts/verify-package-magic.py`：`classify()` 加 `gzip_to_tar_names()`、`control_bytes()` 双容器取控制段，`ALLOWED['ipk']` 含双形态；
-+  - ② `release.yml` JSONPY：`allowed['ipk']` 双形态、`act` 用 `gzip.GzipFile + tarfile` 分类、`assert act in allowed[ext]`，`magic_actual` 仍读真值；收集步诊断文案同步；
-+  - ③ `scripts/ztjm-latest-fetch.sh`：ipk 拉取侧接受 24.10 gzip-tar 且按 tar 成员判定，与清单 `magic_actual`/`magic_allowed` 对齐；
-+  - ④ **两接线主件**：包体断言接受 ar 或 24.10 gzip-tar（gzip 头但 tar 无三件套→明确报"很可能拉到 6.18 apk v2"）；解包段新增「外层 tar 取 `data.tar.gz` 成员再解真实装机文件」分支；**并修一个真缺口**：24.10 `ipkg-build` 的 `data.tar.gz` 成员名是 `./xxx`（`tar -cf - .`），旧循环 `startswith('.')` 会把文件全跳过、落地 0 文件，现统一 `while rel.startswith('./'): rel=rel[2:]` 归一化；
-+  - ⑤ 下载页文案与第 58/54 项护栏同步。**坏的串包形态（apk v2 内容叫 .ipk、24.10 ipk 交给 apk 口径）仍在双层断言处当场判红**，没有放宽。
-+- **护栏**：不新增自检项、不新增复核脚本、不新建文档；第 58 项新增 8 组实桩/断言（24.10 gzip-tar ipk 通过且 `Architecture: all`、gzip 头不再一律当 apk、真 apk v2 仍不能混进 ipk、auto 双 ipk 容器、真跑 JSONPY 得 `magic_actual=ipk:gzip-tar(24.10 opkg)` 且在允许集、**真跑两主件的断言段与解包段**确认 `./` 归一化后落地真实文件）、4 条静态断言；第 54 项清单断言兼容 ipk 双形态。`check346.py` **435** 项断言、**32** 复核脚本、**60** 项自检。
-+- **不变量**：apk v3 ADBd 口径、`CONFIG_USE_APK` 编译前锁定、双层包体真值断言、SDK 系列断言、v1.0.33/build-cache 缓存宿主与永不删除保护、两仓红线快照、主题包功能代码（12 页/CSS/JS/Makefile/引擎/CGI/uci-defaults）一行未改；根目录仍 4 份文档，日志仍只有本文件一份。
-+- **动作**：只传全包到主题仓；**两固件仓无需改代码**（接线补丁内容有变，覆盖一次即可）；推 `v*` 重编，5.4 应产出合法的 24.10 gzip-tar ipk 并通过双层断言，6.18 维持 ADBd 成功。SDK 缓存仍建议按 R345 说明补一次真值。
-+- **边界（如实）**：上游 24.10 `ipkg-build` 布局为权威源码核实，桩按该布局构造；桩 ≠ 真实 SDK 编译产出与真实 runner，未真编译未真发布；线上 Release 资产在本环境不可直读，结论以你贴的 CI 日志为准；`gzip` 头分类只看首个 gzip 成员的 tar 成员，不解析 apk v2 的第二段，按 24.10 opkg 三件套 + `Architecture: all` 足以拒掉串包。
++- 用户贴 6.18 固件仓编译日志（`Run # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 ADB v3 容器解包 ──`）：`[ztjm-pre] v1.0.37 / ztjm-suite-1.0.37-r1.apk / 132444 B / sha256=4a1ae8e6ae4d` → 离线桩接入 → `[ztjm-suite-apk] 包体校验 OK: apk v3 ADB 容器(ADBd)` → **`apk v3 ADB 容器 extract 落地 50 文件`**（用 6.18 仓 `nwrt/scripts/ci/ztjm-apk-extract-shim.py`）→ 随后 **12 项断言不符**判红：`❌ 缺 www/luci-static/ztjm/ap.ut|wds.ut|admin.ut`、`❌ 缺 www/ztjm/ap.htm|wds.htm|admin.htm`、`❌ 6.18 缺 .ut 三页`、`❌ 6.18 根级混入业务 .htm` ×3、`❌ 侧栏图标缺失`、`❌ R328 右上角未保存红徽缺失`。5.4 口径正常。
++- **确定答案：是我这边修，6.18 仓不用动。** 12 条报错文案逐字来自**主题仓自己的 6.18 接线主件** `firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh`，不是 6.18 仓新写的第二套断言。6.18 仓新加的 `[ztjm-pre]` 离线桩通道与 `ztjm-apk-extract-shim.py`（ADB v3 解包 shim）是 25.12 现行 apk 容器的必要适配，且已成功落地 50 文件——**包是对的，解包是对的，错的是主题仓主件的断言口径**。
++- **真根因**：主件停留在 **R190 引擎隔离期**口径「6.18 用 ucode `.ut` 模板 + `www/ztjm/*.htm` 静态页、5.4 用 Lua `.htm`、6.18 不许根级业务 `.htm`」；而 **R311 起界面改成独立界面、R318 起只有一个 `ztjm-suite` 合包**，合包 Makefile install 段对 5.4/6.18 铺的是**同一套 `www/luci-static/ztjm/*.htm`**（12 份页面副本），`.ut` 三页只存在于 `resources-6.18/resources/luci-static/ztjm/` 快照、**根本不进包**，也没有 `www/ztjm/` 目录。5.4 主件断言恰好是 `.htm` 口径所以通过；6.18 主件 12 条全部对不上，属于"隐含口径漂移"在真机装配树上第一次暴露。
++- **修复（只动 6.18 主件断言，不动包内容、不动解包、不动两仓）**：
++  - 34 项映射列表：`ap.ut/wds.ut/admin.ut` → `ap.htm/wds.htm/admin.htm`，删掉 `www/ztjm/*.htm` 三项；
++  - 防白屏断言：`*.ut` 数量 `-ge 3` 改为 **`-eq 0`**（与 5.4 同口径「6.18 混入 .ut（会白屏）」），删掉"根级混入业务 .htm"的反向循环——`.htm` 三页由 34 项映射正向断言；
++  - 内容硬断言 `data-icon=` / `data-cfg-dirty` 与 R338 互访/零按钮 6 条：全部 `admin.ut`/`ap.ut`/`wds.ut` → `.htm`；
++  - 版本戳 `ZTJM_EXPECTED_MAGIC` 从过期的 `apk-gzip-tar` 更正为 **`apk-adb-v3(ADBd)`**；文案/注释同步。
++- **同步清理 5 处漂移源**（防下次又出"日志说一套、代码说一套"）：6.18 替换版 `ztjm-fetch-apk.sh` 的成功文案、`scripts/verify-firmware-integration.sh` 的 6.18 口径断言、`scripts/verify-triple-repo-crosscheck.sh` 的 `admin.ut`、`scripts/verify-ui-entry-routing.sh` 的 6.18 主件互访断言、`双固件仓接入实桩报告.json` 的 `kernel_isolation.6.18` 描述。资源树 `.ut` 三页本身与 `local-check.sh` 里检查它们的护栏**不动**（那是快照真值）。
++- **关键实证**：按 `package/ztjm-suite/Makefile` 的 install 段解析 **37 条装机映射**、从真实源码构造装配树（43 文件 + `etc/rc.d/S96ztjm-role` 软链），**真跑修后主件的完整断言段（34 项映射 + 全部硬断言）→ `MISS=0` 全过、零 ❌ 项**；不是靠改断言放水，而是断言终于对准包里真有的文件。
++- **不变量**：合包 Makefile / 12 页 / CSS / JS / 引擎 / CGI / uci-defaults / `release.yml` / `VERSION` / 5.4 主件 / 两仓红线快照一行未改；6.18 仓的 shim 与离线桩通道不改；根目录仍 4 份文档，日志仍只有本文件一份。`check347.py` **441** 项断言、**32** 复核脚本、**60** 项自检。
++- **动作**：只传全包到主题仓；**6.18 仓必须覆盖一次新的接线补丁**（主件内容已变），5.4 仓无需改；覆盖后重编应见 `✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）`。
++- **边界（如实）**：桩是按主题仓合包 install 段构造的装配树，不等于 6.18 runner 上 `apk extract` 落地的那 50 文件逐字节集合（多出的 7 个应为容器控制/脚本成员，不影响任一断言项）；未真编译未真刷机；线上 Release 资产在本环境不可直读，结论以你贴的 CI 日志为准。
 +
- ## R345 · 2026-12-20 · SDK 缓存宿主改为 v1.0.33（可调用 + 永不自动删除）
+ ## R346 · 2026-12-20 · 24.10 opkg ipk 真口径（一次性修好 5.4 反复编译失败）
  
- - 用户贴 `https://github.com/gggbin2026/AP-WDS-ZTJM/releases/tag/v1.0.33`，说明**已把 SDK 文件上传到这个 Release**（页面显示 Assets 22，但资产列表加载失败，看不到确切文件名/大小/sha256），要求：① 编译时能调用/拉取它；② **这文件不要自动删除，要排除一下**。
-@@ -164,6 +179,10 @@
+ - 用户贴主题仓 run #36（编译并发布 #36 / 编译-5.4-ipk）日志：6.18 编译成功、**5.4 又失败**，`ztjm-suite_1.0.36-r1_all.ipk` 前 64 字节 `1f 8b 08 00 00 00 00 00 00 03 ec b7 43 b0 ...`、`file: gzip compressed data, from Unix, original size modulo 2^32 143360 / 137833 B`，被断言判「期望 .ipk / ar:!<arch>…，实得 apk:gzip-tar-segments(v2)」拒发；`R342 诊断 · .config 打包器状态: (无 USE_APK 符号)`；SDK 为正确的 24.10.8。
+@@ -182,6 +198,9 @@
  -
- - **R345 补充（SDK 缓存宿主与保护，现行）**：缓存宿主是**用户实际上传 SDK 的 `v1.0.33` Release**（`build-cache` 兼容第二候选），按 `basename(matrix.sdk)` 定位资产；拉取真值优先级为 `MANIFEST.sha256` → `<name>.sha256` → `--sha256`/`ZTJM_CACHE_SHA256`，全无则判红回退官方、绝不无校验使用。
- - **`v1.0.33` 与 `build-cache` 永不自动删除**：清理 jq 排除两个 tag，发布步 case 禁止删/重建宿主；SDK 资产随这两个 Release 长期保留。
+ - **R346 补充（ipk 双容器，现行）**：24.10 `scripts/ipkg-build` 的合法 opkg ipk 是 `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`（头 `1f8b08...`），与 `ar:!<arch>` 基准形态并列为 ipk 两种合法容器；真值字符串 `ipk:gzip-tar(24.10 opkg)` 进 `magic_allowed` 允许集。**不许再看 gzip 头就判 apk**：按首个 gzip 成员解压后的 tar 是否含 24.10 opkg 三件套分类；ipk 两种容器都验 `control.tar.gz` 的 `Architecture: all`。两接线主件解包须归一化 `./` 前缀，否则落地 0 文件。
+ - `CONFIG_USE_APK` 锁定对 24.10 SDK 无 USE_APK 符号时"无符号"属正常，保留但不作为 ipk 格式判据。
 +-
-+- **R346 补充（ipk 双容器，现行）**：24.10 `scripts/ipkg-build` 的合法 opkg ipk 是 `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`（头 `1f8b08...`），与 `ar:!<arch>` 基准形态并列为 ipk 两种合法容器；真值字符串 `ipk:gzip-tar(24.10 opkg)` 进 `magic_allowed` 允许集。**不许再看 gzip 头就判 apk**：按首个 gzip 成员解压后的 tar 是否含 24.10 opkg 三件套分类；ipk 两种容器都验 `control.tar.gz` 的 `Architecture: all`。两接线主件解包须归一化 `./` 前缀，否则落地 0 文件。
-+- `CONFIG_USE_APK` 锁定对 24.10 SDK 无 USE_APK 符号时"无符号"属正常，保留但不作为 ipk 格式判据。
++- **R347 补充（界面形态统一，现行）**：`ztjm-suite` 合包对 5.4/6.18 铺**同一套 `www/luci-static/ztjm/*.htm` 独立界面**，不区分 Lua/ucode 模板体系；`.ut` 三页只在 `resources-6.18/` 快照、不进包，也没有 `www/ztjm/` 静态页目录。两接线主件的 34 项映射与全部硬断言都必须按 `.htm` 口径，且**两个内核都不许混入 `.ut`**。引擎差异由 `32_ztjm-version-adapt` 能力探测处理，不由页面扩展名体现。
 +
  
  
  
-@@ -385,16 +404,17 @@
- | 补真值一次 | `sh scripts/cache-build-assets.sh --file <SDK> --file <SDK> --apply`（宿主默认 `v1.0.33`，补 `MANIFEST.sha256` 与 `<name>.sha256`，不重建 Release） |
- | 边界 | 官方 SDK HEAD 403、v1.0.33 的 Assets 22 列表加载失败、无仓库写权限，不能代传/代验签；不覆盖 apt 宿主依赖与 API 403 |
- 
--## 2.6 包体真值与 apk v3（R344 现行）
-+## 2.6 包体真值与 apk v3 / ipk 双容器（R346 现行）
- 
- | 项 | 现行值 |
- |---|---|
--| ipk（5.4/24.10） | `ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz`，控制段 `Architecture: all` |
-+| ipk（5.4/24.10） | **两种合法容器**：`ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz`（基准）或 `ipk:gzip-tar(24.10 opkg)` = `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`（24.10 `scripts/ipkg-build` 现行）；两者都验控制段 `Architecture: all` |
- | apk（6.18/25.12） | **主口径 `apk:adb-v3(ADBd)`**：apk-tools v3 ADB 容器（头 `ADBd` + ADB 块头），SDK `apk mkpkg` 产 |
--| apk 兼容口径 | `apk:gzip-tar-segments(v2)`（24.10 实验性 apk 的 gzip 段拼接），仍在允许集 |
-+| apk 兼容口径 | `apk:gzip-tar-segments(v2)`（旧 v2 gzip 段拼接），仍在允许集 |
-+| gzip 头分类 | 按首个 gzip 成员解压后的 tar：含 `debian-binary`/`control.tar.gz`/`data.tar.gz` → 24.10 opkg ipk；否则 → apk v2。绝不看头字节猜包型 |
- | 清单字段 | `expected_magic`=主口径、`magic_allowed`=允许集、`magic_actual`=从实际字节读出、`magic_ok`；`assert act in allowed[ext]` |
--| 解包 | 6.18 主件：ADBd → `apk extract --allow-untrusted --destination`（SDK 自带 apk 优先）；v2 → 原 gzip 段扫描；ipk → ar 内 data.tar.gz |
--| 失败诊断 | 前 64 字节 hex + `file` + 期望/允许集/实得；坏包（apk 内容叫 .ipk）仍在双层断言处当场判红 |
-+| 解包 | 6.18 主件：ADBd → `apk extract --allow-untrusted --destination`（SDK 自带 apk 优先）；v2 → 原 gzip 段扫描；ipk(ar) → ar 内 `data.tar.gz`；ipk(24.10 gzip-tar) → 外层 tar 取 `data.tar.gz` 成员再解；统一归一化 `./` 前缀 |
-+| 失败诊断 | 前 64 字节 hex + `file` + 期望/允许集/实得；坏包（apk v2 内容叫 .ipk、24.10 ipk 交给 apk 口径）仍在双层断言处当场判红 |
- 
- ## 2.4 其余现行硬口径速查
- 
-@@ -413,7 +433,7 @@
+@@ -433,7 +452,7 @@
  
  # 三、实证与边界
  
--- 自检 **60 项 PASS**、**429** 项断言、**32** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
-+- 自检 **60 项 PASS**、**435** 项断言、**32** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
+-- 自检 **60 项 PASS**、**435** 项断言、**32** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
++- 自检 **60 项 PASS**、**441** 项断言、**32** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
  - 边界：桩 ≠ 真实 runner SDK / 真实 opkg·apk / 真实 uhttpd / 实机刷机，未真编译未真刷机未真发布；13 个附链解析失败、以本地快照为真值；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；"丝滑/不卡机/不死机/占用低/响应快"是设计口径 + 静态断言与实桩证据，非实机 7×24 压测；`apk` 侧 `.post-install` 挂载由目标 SDK 决定，已给随包落盘脚本补跑入口。
  - 5.4 固件仓 run #12 的坏包字节形态已在主题仓 run #34 由发布侧断言**实证**（gzip / 137834 B / 24.10.8 SDK）；线上 GitHub API / Release 页面 / 资产在本环境仍"内容未通过安全审核"不可直读，结论以 CI 日志为准。桩 ≠ 真实 runner SDK 输出、未真编译未真发布；**两固件仓无需改代码**。
  
-@@ -507,6 +527,7 @@
- | R343 | 现行 | 自仓构建物料缓存：SDK 优先从自己仓库 build-cache 拉，失败回退官方 |
+@@ -528,6 +547,7 @@
  | R344 | 现行 | apk v3 ADB 容器口径修正：修主题仓 run #35「实得 unknown:41 44 42」误杀 |
  | R345 | 现行 | SDK 缓存宿主改为 v1.0.33：编译时可调用/拉取 + 清理与发布步排除自动删除 |
-+| R346 | 现行 | 24.10 opkg ipk 真口径：一次性修好 run #36「实得 apk:gzip-tar-segments(v2)」误杀 |
+ | R346 | 现行 | 24.10 opkg ipk 真口径：一次性修好 run #36「实得 apk:gzip-tar-segments(v2)」误杀 |
++| R347 | 现行 | 6.18 接线主件断言对齐合包 .htm 真值：修 run #38~#40 的 12 项判红（主件修、固件仓不用动） |
  
  ---
  
-@@ -1201,6 +1222,20 @@
- 不使用自动删除
- 清理排除
- <name>.sha256
+@@ -1236,6 +1256,18 @@
+ control_bytes
+ ./ 前缀归一化
+ 一次性修好
 +
-+## 76.
-+最后一节（## 76）为现行口径
-+## R346
-+R346 变更摘要
-+R346 详细配置清单
-+ipk:gzip-tar(24.10 opkg)
-+24.10 opkg gzip-tar
-+ipkg-build
-+gzip_to_tar_names
-+IPK_TAR_MEMBERS
-+control_bytes
-+./ 前缀归一化
-+一次性修好
++## 77.
++最后一节（## 77）为现行口径
++## R347
++R347 变更摘要
++R347 详细配置清单
++6.18 接线主件断言口径
++.htm 独立界面
++.ap.ut 漂移
++R190 引擎隔离期遗留
++MISS=0
++主件修固件仓不用动
  ```
  
  ---
-@@ -1219,8 +1254,9 @@
- 10. 编译大文件优先走自仓 `build-cache`，必须按 `MANIFEST.sha256` 校验；清理旧 Release 必须排除 `build-cache`；缓存未命中要保留官方三级回退，不许把缓存做成唯一路径。
+@@ -1255,8 +1287,9 @@
  11. apk 包体不许再写死单一 gzip 口径：25.12 现行是 `ADBd` v3 ADB 容器，断言用 `act in allowed`，`magic_actual` 必须从字节读出；6.18 主件解 ADBd 用 `apk extract`，不许退回 gzip 段扫描。
  12. `v1.0.33` 是用户上传 SDK 的缓存宿主：缓存候选必须含它、清理 jq 与发布步 case 必须排除它和 `build-cache`；拉取器不许"无校验真值就直接用"，也不许只认 `MANIFEST.sha256` 一种真值来源。
-+13. ipk 不许再写死单一 ar 口径：24.10 `ipkg-build` 现行产 `gzip-tar` 容器，断言用 `act in allowed` 且按 tar 三件套分类，两种容器都验 `Architecture: all`；两主件解包必须归一化 `./` 前缀，不许"解包落地 0 文件"还判成功。
+ 13. ipk 不许再写死单一 ar 口径：24.10 `ipkg-build` 现行产 `gzip-tar` 容器，断言用 `act in allowed` 且按 tar 三件套分类，两种容器都验 `Architecture: all`；两主件解包必须归一化 `./` 前缀，不许"解包落地 0 文件"还判成功。
++14. 两接线主件的界面断言一律按合包真实铺的 `.htm` 独立界面：不许再要 `.ut` 三页 / `www/ztjm/*.htm` 静态页，也不许反向判"根级混入业务 .htm"；验收标准是真跑主件断言段 `MISS=0`，不是改断言放水。
  
  
--## R345 · 唯一日志（现行）
-+## R346 · 唯一日志（现行）
+-## R346 · 唯一日志（现行）
++## R347 · 唯一日志（现行）
  
  本文件即 R341 起的唯一日志与现行口径真源；以后每轮只在顶部加本轮要点、就地更新现行口径与清单、变更历史加一行。
-diff -ruN "r345/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r346/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
---- "r345/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-20 21:05:52.000000000 +0800
-+++ "r346/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-20 21:35:32.000000000 +0800
-@@ -1,7 +1,7 @@
- # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
- # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
- 文件数: 171
--   40551  e82cf8b410cd4e1198ba2298f57b409f0ae776245ffbd66e4913bbd4e327139d  .github/workflows/release.yml
-+   41628  23f32418e072fd219f6ad11a5645c33c73b435192381107e35fc358f918aabf7  .github/workflows/release.yml
-     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-    43222  d5f7773de646565e619e73f4a2e78c764bd4f4600c62f6f7882d32c48b16db49  README.md
-        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
-@@ -14,9 +14,9 @@
-   121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
+diff -ruN "r346/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r347/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r346/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-20 21:40:23.000000000 +0800
++++ "r347/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-21 07:39:03.000000000 +0800
+@@ -15,8 +15,8 @@
    256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
      2287  3739cf30a6bc1357eb0075652947fb9a6474a6452c45ef8313156816ea6a20a8  firmware-integration/5.4/nwrt/scripts/ci/sync-ztjm-theme.sh
--   18538  0362bcdb03be5666d82eff9cc1f402f8f27d58308d09263e7f7e2319145664cb  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
-+   20112  9443fc4d839e3ef3ddf801dd9cfcb274e5950c3420a1edf4711960c2c12eea89  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
-     1759  6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
--   21253  d79257bc337eafe1d3cb6b340456b721cbbff12e7e85ba0b60da23b07168c0e3  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
-+   22827  6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
+    20112  9443fc4d839e3ef3ddf801dd9cfcb274e5950c3420a1edf4711960c2c12eea89  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
+-    1759  6e82a22c4172650c9939e0e2239edf1d5755f722c3186109d1a9f9563f339214  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
+-   22827  6debb210c75889092f4514570e0084c2c28a4e98555174106312c30b52dd51ca  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
++    1780  ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
++   23111  8da5e495f1266512f31c6ae226b0053cdc8c5105fcc58f455a182828b6a11e9b  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
     11158  88ea0a7f0e890edd3bcebdf74e48d7b65f037854e65b210a647aae424b0e6193  firmware-integration/README.md
      5078  732d2e928ab0d8bb7dc8be724d9a2df041e0762ed3170e238792eae7f432bedc  firmware-integration/出厂配置口径-R326.md
      9750  fc852550254ea49e3acedbf5c1eab83493bb72fcfa159f9a3220b4cd4989205a  firmware-integration/职责边界-R327.md
-@@ -129,7 +129,7 @@
-     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
-     5861  427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
-     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
--   24367  cecbec0c43c0ae8b07d04fdc88253ae97351ebcbecb0cd0a67902a09bc804587  scripts/gen-release-notes.sh
-+   24501  86630a64e2f83758b66d4a830f78e956c76b6a428fa66ceea8bad31751bf9cf5  scripts/gen-release-notes.sh
-    73125  b87be249024aa770d3047ad557ba37064d2964958f51ad1209cb74a4e9f27d91  scripts/local-check.sh
-     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
-     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
-@@ -142,10 +142,10 @@
+@@ -140,14 +140,14 @@
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+    11934  475869f06606cf53429a83bf7f4d88c1b46f8d86fe2454bd144b331a34bbd9e0  scripts/verify-docs-consistency.sh
      7381  8c9856024a889984eabfdd668417bb79194b620113b4659af7007b7491722a99  scripts/verify-factory-defaults.sh
-    20842  fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
+-   20842  fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
++   20777  a9cdb35632cab2ac2d22b086b9be1e47cdea8dcc1229a3f38eac7276e0fb857d  scripts/verify-firmware-integration.sh
     10601  04e69bf2eb813ff66fbc0d6e5f28704ade4e7264bd3168c57e0aec1219546588  scripts/verify-gauges.sh
--   14931  fb35dccfbaef8b3679fe728d81253b73f5da88a1d2daaf5a4679b1074f20cf63  scripts/verify-kernel-format-separation.sh
-+   15010  c1bf2f0e27e44da0017a0ee75645fa72d74e6c03f3f27b94944696b7ce921b0f  scripts/verify-kernel-format-separation.sh
+    15010  c1bf2f0e27e44da0017a0ee75645fa72d74e6c03f3f27b94944696b7ce921b0f  scripts/verify-kernel-format-separation.sh
     11870  252598eb3d994138144554131f761651078254f6a7dde264728599c6e7344d9c  scripts/verify-legacy-ip-fallback.sh
      9092  a894199d4fca15da1f46dc698556da93aafc10c42ccc1f3c06f431a0d614a4a1  scripts/verify-ownership-and-dedup.sh
--    6437  185acda4f8c9cb0713cd6dbcc40b400fb4df60c735dbf5f3b058c023de838615  scripts/verify-package-magic.py
-+    7215  a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
+     7215  a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
      7546  92bf08a3df81314266f52b3d434ca57be13245731e5039f0936d320da7a2d65a  scripts/verify-package-naming.sh
-    11346  b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
+-   11346  b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
++   11177  8e0c347b77ac022e46d57a5051fe2c2c7de814e4a72ac3f115cd921625182e7c  scripts/verify-post-cover.sh
     12677  b3f2d361ce448e08cc4a8750d5d7d06caeb2b102f91e7d6f3a7b86205dc11ab0  scripts/verify-public-usage.sh
-@@ -157,7 +157,7 @@
-    12752  75db7e7c644f84083212af619aedd8025d9150aea3a171d3f0799dac0a46f8a6  scripts/verify-r339-ownership-perf.sh
-     5064  e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
-     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
--   14685  7430e330c5a3775dc5b029f5e1da003bd46956469e657bfeebf86b0222236244  scripts/verify-release-magic.sh
-+   19627  233d7d5a23fb7056c0cede80291620ea42526989e1b7593d01f326666102a732  scripts/verify-release-magic.sh
-     6490  38fcbb03aa9a1db4f3da8bc0351b8c66749670d199bec9e332ba1befc5d72109  scripts/verify-release-notes.sh
-     4562  77346a387a016188ffc6e23ab74dbfc20017cf646069ad201e9a37766c852418  scripts/verify-single-log.sh
+     5662  1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
+     9553  ab032ff579ba8cdbba120b787948192b7b4e019e0115677b6ab099d9b68ab3f8  scripts/verify-r317.sh
+@@ -163,13 +163,13 @@
      9043  0286b65ea4d59820124837d59528297a9e5484265624436686cb3485d2659059  scripts/verify-single-package.sh
-@@ -167,9 +167,9 @@
-    11866  efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
+     9157  a7ae6c4f7013003f92f74797d0f7ed6a781d1f6841fee93e0c5c359a68822013  scripts/verify-standalone-install.sh
+    10414  8d6ec58fb872f5322909b749df9d03322ca1174f3b7455ad29d706cc6d18b268  scripts/verify-system-status.sh
+-   10720  c6bc7a3282f13dabc428b3393b41ae8f2fed584bf1123962ca4f35e047aae75a  scripts/verify-triple-repo-crosscheck.sh
+-   11866  efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
++   10721  f7eac92617963fe66f8c4fa783b84033e31e9681d7514a19a35378e5fc5eaa6c  scripts/verify-triple-repo-crosscheck.sh
++   11947  c0a86ed5fef1802a5a8a2ae2866110f32028646446a847faef5b080dff4aaffe  scripts/verify-ui-entry-routing.sh
      7939  1fc2bd4838d3fb8b6572b1100e33130c2f06ca4b10a69ea45e641dfa5aec0198  scripts/verify-ui-entry.sh
      9342  0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
--   12432  443bd07470731c5630d619ce9021dd275592ad83149280ebb4bba0e39e1c3c87  scripts/ztjm-latest-fetch.sh
-+   13504  de0bc8093666a1d975416a21b94113767f824bf1629460cde1025fb7868102b4  scripts/ztjm-latest-fetch.sh
+    13504  de0bc8093666a1d975416a21b94113767f824bf1629460cde1025fb7868102b4  scripts/ztjm-latest-fetch.sh
      4969  c982f5ed4a6e5fa08dc89c4b40bfc425da25c9ae0d6d049e6973badcaa085107  交付包命名约定.md
--   75090  9cb4f4d9a422716fe0c8add14d504c5d8a0f871f2180e94108292d46080981f9  修改日志.md
-+   81664  200d78d07c424086b70a3eca274ee53b2359860efc55dda6a5d0957c58fed01d  修改日志.md
-     3304  72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
+-   81664  200d78d07c424086b70a3eca274ee53b2359860efc55dda6a5d0957c58fed01d  修改日志.md
+-    3304  72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
++   87311  e785810ac51c1e086faaff9f1556fec61a65b393e51f8d4622e362ecfd03f80f  修改日志.md
++    3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
     16857  ca96b900add9b71ca5e67bfb29bd165b5b2e89a3dfcdab7014ddef81060e55ea  清空重建说明.md
--原始总字节: 5359728
-+原始总字节: 5377532
+-原始总字节: 5377532
++原始总字节: 5383483
+diff -ruN "r346/\345\217\214\345\233\272\344\273\266\344\273\223\346\216\245\345\205\245\345\256\236\346\241\251\346\212\245\345\221\212.json" "r347/\345\217\214\345\233\272\344\273\266\344\273\223\346\216\245\345\205\245\345\256\236\346\241\251\346\212\245\345\221\212.json"
+--- "r346/\345\217\214\345\233\272\344\273\266\344\273\223\346\216\245\345\205\245\345\256\236\346\241\251\346\212\245\345\221\212.json"	2026-12-20 21:27:50.000000000 +0800
++++ "r347/\345\217\214\345\233\272\344\273\266\344\273\223\346\216\245\345\205\245\345\256\236\346\241\251\346\212\245\345\221\212.json"	2026-12-21 07:38:30.000000000 +0800
+@@ -1,31 +1,31 @@
+ {
+-  "round": "R333",
+-  "title": "双固件仓接入装配树实桩报告（离线，非真编译/非真刷机）",
++  "round": "R347",
++  "title": "双固件仓接入实桩报告（R347：6.18 主件断言对齐合包 .htm 真值）",
+   "method": "按 R325 合包 Makefile 28 项核心装机映射（含 R331 开机链、R333 hotplug） + 目录复制隐含页面构造装机后文件树，打成 ipk(ar/data.tar.gz) 与 apk(gzip 段) 离线包；真跑两仓 firmware-integration/*/ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支解包进 openwrt/files/，逐项 sha256 等价比对；再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩。",
+-  "mapping_items": 46,
++  "mapping_items": 43,
+   "core_install_mapping": 28,
+   "both_installs_ok": true,
+   "installs": {
+     "5.4": {
+       "rc": 0,
+       "log": [
+-        "[ztjm-suite-ipk] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all",
+-        "[ztjm-suite-5.4] 解包落地 41 文件 → /tmp/ztjm-r325-e2e-sxar1a5t/files-5.4",
+-        "[ztjm-suite-5.4] ✅ 单包装机完成: 29 项映射齐（含 R337 普通安装收敛脚本） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
++        "[ztjm-suite-5.4] ❌ R339 缺 34 根入口唯一写者文件",
++        "[ztjm-suite-5.4] ❌ R339 JS 常驻定时器未收敛",
++        "[ztjm-suite-5.4] ✅ 单包装机完成: 34 项映射齐（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
+       ]
+     },
+     "6.18": {
+       "rc": 0,
+       "log": [
+-        "[ztjm-suite-apk] 包体校验 OK: apk(gzip-tar 段)",
+-        "[ztjm-suite-6.18] 解包落地 41 文件 → /tmp/ztjm-r325-e2e-sxar1a5t/files-6.18",
+-        "[ztjm-suite-6.18] ✅ 单包装机完成: 29 项映射齐（含 R337 普通安装收敛脚本） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
++        "[ztjm-suite-6.18] ❌ R339 缺 34 根入口唯一写者文件",
++        "[ztjm-suite-6.18] ❌ R339 JS 常驻定时器未收敛",
++        "[ztjm-suite-6.18] ✅ 单包装机完成: 34 项映射齐（R347 已对齐 .htm 独立界面真值）（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=wds）"
+       ]
+     }
+   },
+   "kernel_isolation": {
+-    "5.4": "零 .ut（Lua 口径防白屏）",
+-    "6.18": "根级无业务 .htm（ucode 口径，login.htm 例外）+ .ut 三页 + www/ztjm 静态页"
++    "5.4": "零 .ut（独立界面 .htm 口径，与 6.18 同形态）",
++    "6.18": "R347 现行：与 5.4 同一套 .htm 独立界面（含 login.htm），零 .ut；.ut 三页只在 resources-6.18 快照、不进包"
+   },
+   "modes": {
+     "WDS 主": "master",

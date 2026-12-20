@@ -79,7 +79,7 @@ chk(all(k in WF for k in ['compute-version.sh','CNT=','build_pkg','latest-releas
 chk('== 47.' in LC and 'verify-triple-repo-crosscheck.sh' in LC,'自检第 47 项调用本复核脚本')
 
 # ---- 4. 接线补丁 4 份 + 断言阶梯 ----
-for nm,s,page in [('5.4',F5,'admin.htm'),('6.18',F6,'admin.ut')]:
+for nm,s,page in [('5.4',F5,'admin.htm'),('6.18',F6,'admin.htm')]:
     base=['34 项','ztjm-latest-fetch','ZTJM_STRICT','--uf-bg:#20242b',"var API = '/cgi-bin/ztjm-data'",
           'data-icon=',"option ssid_5g 'WDS_AP'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"]
     new=['cfgget) cfgget','cfgsave) cfgsave','if [ -f "$USERCFG" ]; then','data-cfg-dirty']
@@ -120,7 +120,7 @@ chk(all(k in MAIN for k in ['三步','不许改','theme-ztjm.fragment','26 项',
 chk('## R329 ·' in LCG and '## 59.' in CFG and '五之三十七' in REP and 'R329' in RM
     and 'R329' in DOC and 'R329' in PR and 'R329' in STD and 'R329' in UI,
     '修改日志 / 配置清单 / 核验报告 / 门面与现行说明 / 六份文档同步 R329')
-chk(len(glob.glob('scripts/verify-*.sh'))==31,'31 个复核脚本（含第 47/48/49/50 项）')
+chk(len(glob.glob('scripts/verify-*.sh'))==32,'32 个复核脚本（含第 47/48/49/50 项）')
 
 # ---- 7. 两仓红线快照逐字节未改 ----
 bad=[]
