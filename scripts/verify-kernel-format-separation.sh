@@ -122,6 +122,7 @@ try:
         and '24.10.8' in J['formats']['ipk']['sdk_url'] and 'ar:!<arch>' in J['formats']['ipk']['expected_magic']
         and J['formats']['apk']['kernel_series']=='6.18' and J['formats']['apk']['package_manager']=='apk'
         and '25.12.6' in J['formats']['apk']['sdk_url'] and ('adb-v3' in J['formats']['apk']['expected_magic'] or 'gzip-tar' in J['formats']['apk']['expected_magic'])
+        and 'ipk:gzip-tar(24.10 opkg)' in J['formats']['ipk']['magic_allowed']
         and J['assets']['ipk']['ztjm-suite']['name'].endswith('.ipk')
         and J['assets']['apk']['ztjm-suite']['name'].endswith('.apk'),
         '实桩 清单 formats：ipk=5.4/24.10/opkg/ar magic，apk=6.18/25.12/apk/gzip magic，资产分组正确')

@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
 # ============================================================
 # R340 · 发布侧包体真值校验（唯一真值入口，供 release.yml 与主件共用口径）
-# R344 · 修正 apk 口径：25.12 现行是 apk-tools v3 的 ADB 容器（文件头 ADBd），
-#        不是 v2 的 gzip-tar 段拼接；两种都是合法 .apk，按口径分别识别。
+# R344 · apk 口径修正：25.12 现行是 apk-tools v3 的 ADB 容器（头 ADBd）。
+# R346 · ipk 口径修正（5.4 run #36 实证）：24.10 的 scripts/ipkg-build 产出的
+#        合法 opkg .ipk 是 `gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)`，
+#        文件头正是 1f 8b 08 00 00 00 00 00 00 03（gzip -n），不是 ar 归档。
+#        R340 把"gzip 头"一律归类 apk:gzip-tar-segments(v2)，于是把 24.10 真 ipk 误杀。
+#        本版按【tar 内成员】区分两种 gzip：含 debian-binary/control.tar.gz/data.tar.gz
+#        → 24.10 opkg ipk；否则才是 apk v2 段。ipk 仍额外校验 control 的 Architecture: all。
 # ------------------------------------------------------------
 # 背景（R340 修的真缺口）：R336 的"内核↔格式四层硬隔离"把【包体 magic】
 # 放在拉取侧（ztjm-latest-fetch.sh / 接线主件），而主题仓发布侧只验
 #  ① 扩展名 .ipk/.apk  ② buildinfo 文本里的 label/fmt/kernel_series/sdk 系列
 # 从不读实际包体前 8 字节；latest-release.json 的 formats[ext].expected_magic
 # 是**写死的声明字符串**，不是从字节读出的真值。
-# 结果：一个"名字叫 .ipk、内容却是 apk(gzip-tar)"的包能一路绿灯发到 Release，
-# 清单还替它背书"expected_magic=ar:!<arch>..."，固件仓按清单信任下载、
-# 到解包步才报「不是 opkg ipk(ar) 包」——即 5.4 run #12 的现场。
-#
-# R344 现场（主题仓 run #35 / 编译-6.18-apk）：
-#   ztjm-suite-1.0.35-r1.apk 前 64 字节 41 44 42 64 ... = "ADBd"，
-#   file: data / 132445 B，被旧校验判 "unknown:41 44 42" 拒发。
-#   但 .config 打包器状态 CONFIG_USE_APK=y 正是 6.18/25.12 口径（R342 锁定正确），
-#   这个包是 SDK 用 apk mkpkg 生成的**正确 apk v3 包**，不是错包。
-#   OpenWrt 25.12 起 apk-tools 3 的 .apk = ADB 容器（adb 块序列，头 ADBd），
-#   不再由 control.tar.gz + data.tar.gz 的 gzip 段拼接（那是 v2 / 24.10 实验性 apk）。
 #
 # 用法：
 #   python3 scripts/verify-package-magic.py ipk  <包1> [包2...]
@@ -28,17 +22,33 @@
 # 失败：打印 ::error:: + 文件前 64 字节 hex + file 结果 + 期望/实得 magic，exit 1。
 # 只读，绝不改写包、不解压安装、不联网、不启服务。
 # ============================================================
-import sys, os, io, tarfile, struct, subprocess
+import sys, os, io, tarfile, struct, gzip, subprocess
 
 # 唯一真值分类：发布侧、清单、拉包侧、两接线主件共用同一组字符串
 MAGIC = {
-    'ipk': 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',
-    'apk': 'apk:adb-v3(ADBd)',          # 25.12 现行主口径
+    'ipk': 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',  # 基准口径（ar 形态）
+    'apk': 'apk:adb-v3(ADBd)',                                      # 25.12 现行主口径
 }
+IPK_GZIP_TAR = 'ipk:gzip-tar(24.10 opkg)'   # 24.10 SDK 现行真 ipk（gzip 包 tar）
+APK_V2 = 'apk:gzip-tar-segments(v2)'
 ALLOWED = {
-    'ipk': {MAGIC['ipk']},
-    'apk': {MAGIC['apk'], 'apk:gzip-tar-segments(v2)'},  # v2 兼容口径（24.10 实验性 apk）
+    'ipk': {MAGIC['ipk'], IPK_GZIP_TAR},
+    'apk': {MAGIC['apk'], APK_V2},
 }
+IPK_TAR_MEMBERS = {'debian-binary', 'control.tar.gz', 'data.tar.gz'}
+
+def tar_names(raw):
+    t = tarfile.open(fileobj=io.BytesIO(raw))
+    return {m.name.lstrip('./').lstrip('/') for m in t.getmembers()}, t
+
+def gzip_to_tar_names(d):
+    """首个 gzip 成员解压后能否得到 24.10 opkg ipk 的三件套"""
+    try:
+        raw = gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+        names, t = tar_names(raw)
+        return (names, t) if IPK_TAR_MEMBERS <= names else (None, None)
+    except Exception:
+        return None, None
 
 def classify(d):
     """从实际字节读出格式真值（与 release.yml 的 act / 清单 magic_actual 同口径）"""
@@ -53,8 +63,30 @@ def classify(d):
                 return MAGIC['apk']
         return 'apk:ADBd(块头不全)'
     if d.startswith(b'\x1f\x8b\x08'):
-        return 'apk:gzip-tar-segments(v2)'
+        names, _ = gzip_to_tar_names(d)
+        return IPK_GZIP_TAR if names else APK_V2
     return 'unknown:' + d[:8].hex()
+
+def control_bytes(d, got):
+    """从两种 ipk 容器里取出 control.tar.gz 的真实字节"""
+    if got == MAGIC['ipk']:
+        off = 8
+        while off + 60 <= len(d):
+            h = d[off:off+60]
+            name = h[0:16].decode(errors='replace').strip()
+            try: size = int(h[48:58].decode(errors='replace').strip() or 0)
+            except ValueError: break
+            b = d[off+60:off+60+size]
+            if name.rstrip('/') == 'control.tar.gz': return b
+            off += 60 + size + (size % 2)
+        return b''
+    if got == IPK_GZIP_TAR:
+        names, t = gzip_to_tar_names(d)
+        if not t: return b''
+        for m in t.getmembers():
+            if m.name.lstrip('./').lstrip('/') == 'control.tar.gz':
+                return t.extractfile(m).read()
+    return b''
 
 def describe(p, fmt):
     d = open(p, 'rb').read()
@@ -70,15 +102,7 @@ def describe(p, fmt):
     detail = ''
     if fmt == 'ipk' and ok:
         # 控制段 Architecture 真值（24.10 opkg 自洽项，与主件 R336 同口径）
-        off = 8; ctl = b''
-        while off + 60 <= len(d):
-            h = d[off:off+60]
-            name = h[0:16].decode(errors='replace').strip()
-            try: size = int(h[48:58].decode(errors='replace').strip() or 0)
-            except ValueError: break
-            b = d[off+60:off+60+size]
-            if name.rstrip('/') == 'control.tar.gz': ctl = b; break
-            off += 60 + size + (size % 2)
+        ctl = control_bytes(d, got)
         if ctl:
             try:
                 t = tarfile.open(fileobj=io.BytesIO(ctl), mode='r:gz')

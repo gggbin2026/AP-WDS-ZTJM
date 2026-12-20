@@ -191,7 +191,7 @@ out.append('- 现行唯一真源与逐条清单：唯一日志 `修改日志.md`
 out.append('')
 out.append('## 🔴 发布侧包体真值修复（R340）')
 out.append('')
-out.append('- 本 Release 的 `.ipk`（5.4/24.10）与 `.apk`（6.18/25.12）都已在**主题仓发布侧**读过实际字节：ipk 必须是 `!<arch>` ar 且控制段 `Architecture: all`，apk 必须是 apk-tools v3 ADB 容器（`ADBd`，25.12 现行）或旧 v2 gzip-tar 段且排除 ar；收集步与发布汇总双层断言，不符直接拒发。')
+out.append('- 本 Release 的 `.ipk`（5.4/24.10）与 `.apk`（6.18/25.12）都已在**主题仓发布侧**读过实际字节：ipk 必须是 `!<arch>` ar 或 24.10 `ipkg-build` 的 gzip-tar（`debian-binary`+`control.tar.gz`+`data.tar.gz`）且控制段 `Architecture: all`，apk 必须是 apk-tools v3 ADB 容器（`ADBd`，25.12 现行）或旧 v2 gzip-tar 段；gzip 头按 tar 内成员区分，不再一律当成 apk；收集步与发布汇总双层断言，不符直接拒发。')
 out.append('- `latest-release.json` 的 `formats[ext].magic_actual` 由包体读出并在 `magic_allowed` 允许集内，清单不再只写死声明；SDK 系列（5.4→24.10 / 6.18→25.12）同样硬断言。')
 out.append('- 修复 5.4 固件仓 run #12 的「不是 opkg ipk(ar) 包 / 解包失败」：**固件仓无需改代码**，畸形包现在会在主题仓 CI 当场判红并打印前 64 字节 hex 与 SDK URL。逐条见 `修改日志.md`。')
 out.append('')

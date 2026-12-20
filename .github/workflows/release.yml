@@ -604,6 +604,7 @@ jobs:
           # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
           # R340：expected_magic 仍写出口径，但 magic_actual/magic_ok 必须【从实际包体读出】。
           # R344：apk 允许集含 v3 ADBd（25.12 现行）与 v2 gzip-tar 段；expected_magic 为主口径。
+          # R346：ipk 允许集含 ar 基准与 24.10 opkg gzip-tar 现行真值（按 tar 成员分类）。
           # 旧清单只写死声明字符串、不读字节，等于替一个非 ar 的 .ipk 背书，
           # 固件仓按清单信任下载后才在解包步炸。这里不符直接判红，清单不再说谎。
           formats={}
@@ -614,7 +615,11 @@ jobs:
               # R344：25.12 现行 .apk 是 apk-tools v3 的 ADB 容器（头 ADBd），
               # 不再由 v2 的 gzip-tar 段拼接；两种都是合法 apk，allowed 列出全集，
               # expected_magic 写现行主口径，magic_actual 仍从实际字节读出。
-              allowed={'ipk':{'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'},
+              # R346：24.10 SDK 的 scripts/ipkg-build 产合法 opkg ipk 是
+              # gzip(tar of debian-binary/data.tar.gz/control.tar.gz)，头 1f8b08...；
+              # 不能把所有 gzip 头一律归成 apk v2。ipk 允许集含 ar 基准与 24.10 gzip-tar。
+              allowed={'ipk':{'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz',
+                              'ipk:gzip-tar(24.10 opkg)'},
                        'apk':{'apk:adb-v3(ADBd)','apk:gzip-tar-segments(v2)'}}
               exp='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:adb-v3(ADBd)'
               fs=sorted(glob.glob('*.'+ext))
@@ -627,7 +632,17 @@ jobs:
                       import struct
                       tag=struct.unpack('<I',d[4:8])[0] if len(d)>=8 else 0
                       act='apk:adb-v3(ADBd)' if (tag & 0x3)==0 and (tag>>2)>0 else 'apk:ADBd(块头不全)'
-                  elif d.startswith(b'\x1f\x8b\x08'): act='apk:gzip-tar-segments(v2)'
+                  elif d.startswith(b'\x1f\x8b\x08'):
+                      # R346：按首个 gzip 成员解压后的 tar 成员区分 24.10 opkg ipk 与 apk v2 段
+                      import io,tarfile,gzip
+                      act='apk:gzip-tar-segments(v2)'
+                      try:
+                          raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+                          t=tarfile.open(fileobj=io.BytesIO(raw))
+                          names={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
+                          if {'debian-binary','control.tar.gz','data.tar.gz'} <= names:
+                              act='ipk:gzip-tar(24.10 opkg)'
+                      except Exception: pass
                   else: act='unknown:'+d[:8].hex()
               assert act in allowed[ext], 'R344 清单真值不符: .%s 允许 %s，实际 %s（拒绝生成说谎的清单）'%(ext,allowed[ext],act)
               formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,

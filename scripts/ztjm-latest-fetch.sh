@@ -31,7 +31,7 @@
 # ============================================================
 set -u
 python3 - <<'PY'
-import os,sys,json,urllib.request,hashlib,datetime,shutil,subprocess
+import os,sys,json,urllib.request,hashlib,datetime,shutil,subprocess,io,tarfile,gzip
 REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
 DEST=os.environ.get('ZTJM_DEST','ztjm-latest')
 KERNEL=os.environ.get('ZTJM_KERNEL','')
@@ -171,7 +171,15 @@ for p in PKGS:
     if FMT=='ipk':
         ok=(d[:8]==b'!<arch>\n' and b'debian-binary' in d[:4096]
             and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536])
-        desc='24.10 opkg 格式（!<arch> + debian-binary + control.tar.gz + data.tar.gz）'
+        # R346：24.10 scripts/ipkg-build 产 gzip(tar of debian-binary/data.tar.gz/control.tar.gz)
+        if not ok and d.startswith(b'\x1f\x8b\x08'):
+            try:
+                raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+                t=tarfile.open(fileobj=io.BytesIO(raw))
+                names={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
+                ok={'debian-binary','control.tar.gz','data.tar.gz'} <= names
+            except Exception: ok=False
+        desc='24.10 opkg 格式（!<arch> ar 或 gzip-tar: debian-binary+control.tar.gz+data.tar.gz）'
     else:
         # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）+ 旧 v2 gzip-tar 段兼容
         ok=(d[:4]==b'ADBd') or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'))
@@ -186,6 +194,15 @@ for p in PKGS:
         if exp and exp!='unknown:'+d[:8].hex():
             if d[:8]==b'!<arch>\n': got='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'
             elif d[:4]==b'ADBd': got='apk:adb-v3(ADBd)'
+            elif d.startswith(b'\x1f\x8b\x08'):
+                # R346：gzip 头按 tar 成员区分 24.10 opkg ipk 与 apk v2 段
+                got='apk:gzip-tar-segments(v2)'
+                try:
+                    raw=gzip.GzipFile(fileobj=io.BytesIO(d)).read()
+                    t=tarfile.open(fileobj=io.BytesIO(raw))
+                    nn={m.name.lstrip('./').lstrip('/') for m in t.getmembers()}
+                    if {'debian-binary','control.tar.gz','data.tar.gz'} <= nn: got='ipk:gzip-tar(24.10 opkg)'
+                except Exception: pass
             else: got='apk:gzip-tar-segments(v2)'
             if exp!=got or (allowed and got not in allowed):
                 die('清单 magic_actual=%s 与实得 %s 不符/不在允许集（拒绝信任说谎的清单）'%(exp,got))
