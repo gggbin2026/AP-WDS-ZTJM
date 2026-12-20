@@ -53,7 +53,7 @@ ZTJM_STRICT=1 ZTJM_FILES=openwrt/files sh nwrt/scripts/ci/ztjm-install-suite.sh
 ## 为什么这样就能"刷机后是我们的主题/界面/配置"
 
 1. 不再拼 `TAG=v$VER`、不再认旧三包名 → 主路径真正拉到 `ztjm-suite_<v1.0.<run>>-r1_all.ipk` / `ztjm-suite-…apk`；
-2. 解包进 `files/` 后按 **28 项装机映射**逐项断言（含 R331 `S96ztjm-role` 开机链与 R333 `hotplug` 回退脚本）（12 页 / CSS / JS / 控制器 / uci-defaults / 两个 CGI / `/etc/config/ztjm` / 策略 / keep.d / 登录页 / 自愈脚本），缺一 `ZTJM_STRICT=1` 判红拒编，不再"静默回退 vendor 旧快照还显示编译绿"；
+2. 解包进 `files/` 后按 **34 项装机映射**逐项断言（含 R331 `S96ztjm-role` 开机链与 R333 `hotplug` 回退脚本）（12 页 / CSS / JS / 控制器 / uci-defaults / 两个 CGI / `/etc/config/ztjm` / 策略 / keep.d / 登录页 / 自愈脚本），缺一 `ZTJM_STRICT=1` 判红拒编，不再"静默回退 vendor 旧快照还显示编译绿"；
 3. 硬断言 `--uf-bg:#20242b`（UBNT 灰）、`var API = '/cgi-bin/ztjm-data'`（双路径）、`data-icon=`（侧栏图标），把"装进去的确实是新版"钉死；
 4. `etc/ztjm-release` 追加 `ZTJM_SINGLE_PACKAGE=ztjm-suite` / `ZTJM_FIRMWARE_PROFILE` / 内核，编译日志和刷机后都能追溯来源。
 
@@ -99,7 +99,8 @@ ZTJM_STRICT=1 ZTJM_FILES=openwrt/files sh nwrt/scripts/ci/ztjm-install-suite.sh
 
 - 两仓已覆盖的 4 份接线脚本与 `build.yml` 一步**保持原样**，不再动；
 - 只做上面「两件减法」（删 5.4 旧 `install-ztjm-pkgs.sh` / `harden` 步骤、停 6.18 Theme feed 写出）；
-- 两替换版 R331 起**默认严格**（忘传 `ZTJM_STRICT=1` 也不会静默回退旧皮）；两主件**自己补 `S96ztjm-role`** 并加进 28 项映射断言，停用固件仓 harden 不再断开机收敛；
+- **R339 现行口径**：固件仓已无主题配置/脚本，只是精简稳定固件；`uhttpd.main.index_page` 由主题包 `34_ztjm-entry-guard` 单写，切换/界面/配置/脚本全部由主题包实现。接线只做"拉包 → sha256 → 解包进 files/ → 34 项映射断言 → 版本戳"，不再有两件减法待办、不再依赖固件仓 S18/S99 或 legacy 角色标记。
+- 两替换版 R331 起**默认严格**（忘传 `ZTJM_STRICT=1` 也不会静默回退旧皮）；两主件**自己补 `S96ztjm-role`** 并加进 34 项映射断言，停用固件仓 harden 不再断开机收敛；
 - 两仓裁剪基线 / 长稳停服 / 驱动 NSS / 少量开机脚本 / legacy 标记 / `mediaurlbase` 单写者**一律不许改**；不再写任何第二套 ztjm 配置或脚本；
 - 出厂配置**第一次写死、后续能改能存**（R326 + R328 双分支 + 用户标记），接线主件 R328 四条硬断言保证装进固件的不是旧包。
 

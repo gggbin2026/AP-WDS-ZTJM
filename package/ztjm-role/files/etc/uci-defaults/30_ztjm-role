@@ -44,7 +44,9 @@ EOF
 # 首次安装：标记需要改登录密码（包不碰密码本身，只提示）
 [ -f "$STATE/need-passwd-change" ] || touch "$STATE/need-passwd-change"
 
-# 默认角色：若固件侧已有角色标记（vs010/nwrt），继承它，不擅自定为 ap
+# R339 默认角色：主题包自洽，不依赖固件仓任何配置/脚本。
+# 下面的 legacy 文件只是"可选兼容探测"：存在且能读就沿用旧标记，全部不存在
+# 一律 ap；角色真值此后只由 /etc/ztjm/role 与 ztjm-role 引擎维护。
 if [ ! -f "$STATE/role" ]; then
 	legacy=""
 	for f in /etc/vs010/role /etc/nwrt/profile /etc/nwrt/user.cfg; do
@@ -72,8 +74,8 @@ chmod +x /usr/sbin/ztjm-role 2>/dev/null
 chmod +x /usr/sbin/ztjm-update 2>/dev/null
 chmod +x /usr/libexec/rpcd/ztjm 2>/dev/null
 
-# R332：开机收敛链双保险。编译进 files/ 时由主题仓接线主件补软链，
-# 独立包安装时由 postinst enable；这里再 enable 一次（幂等、不启服务、不写 uci），
+# R339：开机收敛链双保险。编译进 files/ 与独立包安装都由主题包自身接线
+# （postinst/接线主件补软链）；这里再 enable 一次（幂等、不启服务、不写 uci），
 # 保证"装到别人系统"也能在开机跑 ztjm-role boot / refresh。
 [ -x /etc/init.d/ztjm-role ] && /etc/init.d/ztjm-role enable 2>/dev/null
 

@@ -108,8 +108,11 @@
   }
   function txt(el, val) { if (el) el.textContent = v(val); }
 
-  /* ---------- 1. 实时时钟（与设备时间同步） ----------
-   * 只保留一个 1s 定时器；每次成功响应只更新基准，不再反复 setInterval。
+  /* ---------- 1. 单一主心跳（R339 性能收敛） ----------
+   * 旧版时钟 clockTick 与连接时长各占一个 1s setInterval（两个常驻定时器）；
+   * 现合并为唯一 timerBeat：一次 1s 心跳同时刷新时钟与连接时长，
+   * 常驻定时器减半、回调次数减半、隐藏页/pagehide 只需停一个表。
+   * 链式 setTimeout 拉取（timerPoll）与 inflight 闸口径不变，绝不回退成轮询。
    */
   function clockTick() {
     var elT = $('#devTime'), elU = $('#devUp');
@@ -119,10 +122,19 @@
     elT.textContent = fmtClock(now);
     if (elU && clockDev) elU.textContent = fmtDur(now - bootEpoch);
   }
+  function uptimeTick() {   /* 连接时长本地走秒，随主心跳同频 */
+    var d = lastData || {}, W = d.wireless || {}, P = d.peer || {};
+    nodes().uptime.forEach(function (el) {
+      var s = el.dataset.uptime;
+      var ep = (s === 'link') ? W.link_since : (s === 'peer' ? P.link_since : bootEpoch);
+      if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
+    });
+  }
+  function beat() { clockTick(); uptimeTick(); }
   function ensureClock() {
     if (timerClock) return;
-    clockTick();
-    timerClock = setInterval(clockTick, 1000);
+    beat();
+    timerClock = setInterval(beat, 1000);   /* 全页唯一 1s 常驻表 */
   }
   function syncClock(d) {
     var src = $('#timeSrc');
@@ -1322,15 +1334,8 @@
     requireLogin();   /* R324：无 LuCI 会话跳登录页，口令仍由 LuCI 校验 */
     applyMode(null); syncClock(null);      /* 先全部置 --，不闪假值 */
     nodes().meter.forEach(function (b) { paintMeter(b, null); });
-    if (timerTick) clearInterval(timerTick);
-    timerTick = setInterval(function () {   /* 连接时长本地走秒 */
-      var d = lastData || {}, W = d.wireless || {}, P = d.peer || {};
-      nodes().uptime.forEach(function (el) {
-        var s = el.dataset.uptime;
-        var ep = (s === 'link') ? W.link_since : (s === 'peer' ? P.link_since : bootEpoch);
-        if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
-      });
-    }, 1000);
+    /* R339：连接时长并入唯一主心跳（ensureClock 已建表），不再另起 setInterval */
+    ensureClock();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) pause(); else resume();
     });
@@ -1338,7 +1343,6 @@
       window.addEventListener('pagehide', function () {
         pause();
         if (timerClock) { clearInterval(timerClock); timerClock = null; }
-        if (timerTick) { clearInterval(timerTick); timerTick = null; }
       });
     }
     wireTabsAndConfig();

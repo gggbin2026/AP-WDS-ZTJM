@@ -1175,5 +1175,17 @@ echo
 echo "== 53. R335 NTP .254 勘误 + 关闭类逐条（防火墙/IPv6/DHCP/STP/Snooping/31清单/只读报告） =="
 sh scripts/verify-r335-ntp-correction.sh || fail=1
 echo
+echo "== 54. R336 双内核↔格式硬隔离（SDK 分组 / 包体 magic / 清单 formats） =="
+sh scripts/verify-kernel-format-separation.sh || fail=1
+echo
+echo "== 55. R337 普通下载安装正常用（postinst 当场收敛 / 6 uci-defaults / 不阻断安装） =="
+sh scripts/verify-standalone-install.sh || fail=1
+echo
+echo "== 56. R338 首刷进后台 / 切换后自动进 AP 或 WDS / 三界面互访（分流 CGI 实桩） =="
+sh scripts/verify-ui-entry-routing.sh || fail=1
+echo
+echo "== 57. R339 主题包全责 / 首刷与切换后分流 / 去重与低占用（34 实桩 + 主心跳） =="
+sh scripts/verify-r339-ownership-perf.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

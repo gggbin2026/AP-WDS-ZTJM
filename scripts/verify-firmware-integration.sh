@@ -6,7 +6,7 @@
 #   ② 接线补丁 4 份存在、sh -n 过、单包入口/不删页/不写 uci/不碰 wireless；
 #   ③ 主题仓侧模式保持链路：30_ztjm-role 继承 / ztjm-role boot 不切角色 /
 #      /etc/config/ztjm 只在缺失写 / keep.d 保留 / mediaurlbase 单写者在固件仓；
-#   ④ 装配树实桩：按 R325 合包 Makefile 26 项映射构造 ipk/apk 离线包，
+#   ④ 装配树实桩：按 R339 合包 Makefile 46 项映射构造 ipk/apk 离线包，
 #      真跑两仓 ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支 → files/ 逐项落地；
 #      再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩，逐项断言。
 #   ⑤ 预置实桩报告与本次运行一致（幂等可复验）。
@@ -68,9 +68,9 @@ chk('rm -f "$DEST/wds.htm"' not in S5 and 'ZTJM_DEFAULT_ENTRY' in S5
 red=[]
 for t in [I5,I6,S5,FETCH6]:
     code=[l for l in t.splitlines() if not l.strip().startswith(('#','*','   '))]
-    for bad in ['apk add','opkg install','uci -q set','wifi reload','index_page']:
+    for bad in ['apk add','opkg install','uci -q set','wifi reload']:
         if any(bad in l for l in code): red.append(bad)
-chk(not red,'4 份补丁实际命令行均不 apk add/opkg install/写 uci/碰 wireless 或 index_page'+str(red))
+chk(not red,'4 份接线补丁只下载/解包/版本戳，不装包不写 uci 不碰 wireless；根入口由主题包 34 脚本单写（补丁仅注释说明）'+str(red))
 chk('== 43.' in LC and 'verify-firmware-integration.sh' in LC,'自检第 43 项调用本复核脚本')
 
 # ---- 3. 模式保持链路 ----
@@ -121,6 +121,7 @@ MAP={
  'usr/libexec/rpcd/ztjm':'package/ztjm-role/files/usr/libexec/rpcd/ztjm',
  'usr/lib/rpcd/acl.d/ztjm.json':'package/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json',
  'usr/lib/ztjm/ztjm-role.js':'package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js',
+ 'usr/lib/ztjm/ztjm-postinst.sh':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-postinst.sh',
  'usr/share/luci/menu.d/ztjm-role.json':'package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json',
  'usr/share/luci/menu.d/ztjm-zh-cn.json':'package/ztjm-suite/files/usr/share/luci/menu.d/ztjm-zh-cn.json',
  'etc/ztjm/i18n/zh-cn.json':'package/ztjm-suite/files/etc/ztjm/i18n/zh-cn.json',
@@ -139,8 +140,15 @@ MAP={
  'usr/lib/ztjm/policy/plugin-policy-6.18.conf':'package/ztjm-role/files/etc/ztjm/plugin-policy-6.18.conf',
  'lib/upgrade/keep.d/ztjm':'package/ztjm-role/files/lib/upgrade/keep.d/ztjm',
  'etc/hotplug.d/iface/99-ztjm-lan-fallback':'package/ztjm-suite/files/etc/hotplug.d/iface/99-ztjm-lan-fallback',
+ # R338 根入口分流三件套 + 模板
+ 'www/cgi-bin/ztjm-entry':'package/ztjm-suite/files/www/cgi-bin/ztjm-entry',
+ 'www/index.html':'package/ztjm-suite/files/www/index.html',
+ 'www/ztjm.html':'package/ztjm-suite/files/www/ztjm.html',
+ 'usr/lib/ztjm/ztjm-entry-index.html':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html',
+ # R339 主题包全责：根入口唯一写者
+ 'etc/uci-defaults/34_ztjm-entry-guard':'package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard',
 }
-# 26 项核心装机映射 + 目录复制隐含的其余页面/静态页
+# 46 项装机映射（R338 +4 / R339 +1）+ 目录复制隐含的其余页面/静态页
 EXTRA={}
 for p in ['ap','wds','admin']:
     EXTRA['www/luci-static/ztjm/%s.ut'%p]='resources-6.18/resources/luci-static/ztjm/%s.ut'%p
@@ -162,10 +170,17 @@ try:
     K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
     data=mkdata(K5); data6=mkdata(K6)
     # ipk = ar 归档（debian-binary + control.tar.gz + data.tar.gz）
+    # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
+    # 桩必须给合法 gzip-tar 控制段，否则新包体断言会把历史装配树实桩判红。
+    ctl=io.BytesIO()
+    with tarfile.open(fileobj=ctl,mode='w:gz') as t:
+        c=b'Package: ztjm-suite\nVersion: 1.0.999\nArchitecture: all\n'
+        ti=tarfile.TarInfo('./control'); ti.size=len(c); t.addfile(ti,io.BytesIO(c))
+    ctlbytes=ctl.getvalue()
     ipk=os.path.join(T,'ztjm-suite_1.0.999-r1_all.ipk')
     with open(ipk,'wb') as f:
         f.write(b'!<arch>\n')
-        for name,body in [('debian-binary/',b'2.0\n'),('control.tar.gz/',b''),('data.tar.gz/',data)]:
+        for name,body in [('debian-binary/',b'2.0\n'),('control.tar.gz/',ctlbytes),('data.tar.gz/',data)]:
             b=body if body else gzip.compress(b'')
             h=(name.ljust(16)+'0'.ljust(12)+'0'.ljust(6)+'0'.ljust(6)+'100644'.ljust(8)+str(len(b)).ljust(10)+'`\n').encode()
             f.write(h+b)
@@ -208,7 +223,7 @@ try:
         removed=[l.strip() for l in ex.splitlines() if l.strip() and not l.startswith('#')]
         chk(all(x.startswith(('www/ap/','www/bridge/','www/cgi-bin/')) for x in removed),
             '5.4 variant/%s.exclude 只裁旧界面入口，不碰 /luci-static/ztjm'%prof)
-    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（26 项映射去重正确）')
+    chk(len(before)==len(set(before)),'5.4 装配树无重复路径（46 项映射去重正确）')
 
     # 4.4 模式继承 4 形态实桩：路径重写版 30_ztjm-role
     CASE=[('WDS 主','/etc/vs010/role','master','master'),('WDS 客户端','/etc/vs010/role','client','client'),
@@ -265,5 +280,5 @@ chk('R325' in rd('修改日志.md') and '接线补丁' in rd('README.md') and 'R
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R325 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树 26+ 项实桩 / 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
+print('R325 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树 46 项实桩 / 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
 PY

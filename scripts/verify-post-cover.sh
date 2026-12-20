@@ -6,7 +6,7 @@
 #     build.yml 三形态桩（旧步骤残留判红 / fragment 双写判红 / 正确形态通过）；
 #  ② 两替换版默认严格（忘传 ZTJM_STRICT=1 也不静默回退旧皮），可显式 0 关闭；
 #  ③ 真缺口修复：S96ztjm-role 开机收敛链由主件接管（原固件仓 harden 提供，停用即断），
-#     28 项映射含软链、装配树实桩真跑主件 ZTJM_LOCAL_PKG 分支验证软链落地；
+#     34 项映射含软链、装配树实桩真跑主件 ZTJM_LOCAL_PKG 分支验证软链落地；
 #  ④ 满速精简不卡顿不死机 / 注入链路 / 模式保持 / 出厂写死可改可存 / 落点与命名，
 #     三仓快照真值重算、两仓红线快照逐字节未改；
 #  ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R331，护栏数 21。
@@ -62,18 +62,18 @@ chk(e6=='1','实桩：忘传 ZTJM_STRICT 时 6.18 替换版仍严格（不会静
 chk('S96ztjm-role' in HD and 'ln -sfn ../init.d/ztjm-role' in HD,
     '交叉核验确认：原 S96 开机链只由固件仓 harden-ztjm-ui.sh 补（停用第二套脚本即断）')
 chk(all(all(k in f for k in ['---- 2b.','mkdir -p "$FILES/etc/rc.d"','ln -sfn ../init.d/ztjm-role',
-    '[ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die','28 项装机映射','etc/rc.d/S96ztjm-role']) for f in [I5,I6]),
-    '两主件接管开机收敛链：解包后幂等补相对软链 + 28 项映射含软链断言')
+    '[ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die','34 项装机映射','etc/rc.d/S96ztjm-role']) for f in [I5,I6]),
+    '两主件接管开机收敛链：解包后幂等补相对软链 + 34 项映射含软链断言')
 chk('if not m.isfile(): continue' in I5,
     '解包循环确实跳过 symlink → 软链必须由主件补（不是靠包内携带）')
-chk('R331' in FI and 'S96ztjm-role' in FI and '28 项装机映射' in FI,
-    '接线 README 同步开机链与 28 项映射口径')
+chk('R331' in FI and 'S96ztjm-role' in FI and '34 项装机映射' in FI,
+    '接线 README 同步开机链与 34 项映射口径')
 
-# 装配树实桩：复用 R325 已验证的 26 项映射构造（与 verify-firmware-integration.sh 同口径），
-# 真跑两主件 ZTJM_LOCAL_PKG 分支，重点验证 R331 新增的 S96 开机链与版本戳。
+# 装配树实桩：复用 R339 的 46 项映射构造（与 verify-firmware-integration.sh 同口径），
+# 真跑两主件 ZTJM_LOCAL_PKG 分支，重点验证 R331 新增的 S96 开机链、R338 根入口分流与 R339 主题包全责版本戳。
 src=rd('scripts/verify-firmware-integration.sh')
 ns={}
-exec(src[src.index('MAP={'):src.index('# 26 项核心装机映射')],ns)
+exec(src[src.index('MAP={'):src.index('# 46 项装机映射')],ns)
 MAP=ns['MAP']
 for pg in ['ap','wds','admin']:
     MAP['www/luci-static/ztjm/%s.ut'%pg]='resources-6.18/resources/luci-static/ztjm/%s.ut'%pg
@@ -93,10 +93,17 @@ try:
     K6=[d for d in MAP if d not in ['www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/wds.htm','www/luci-static/ztjm/admin.htm']]
     import gzip
     data=mkdata(K5); data6=mkdata(K6)
+    # R336：5.4 主件会读 control.tar.gz 里的 ./control 断言 Architecture: all，
+    # 桩必须给合法 gzip-tar 控制段，否则新包体断言会把历史装配树实桩判红。
+    ctl=io.BytesIO()
+    with tarfile.open(fileobj=ctl,mode='w:gz') as t:
+        c=b'Package: ztjm-suite\nVersion: 1.0.999\nArchitecture: all\n'
+        ti=tarfile.TarInfo('./control'); ti.size=len(c); t.addfile(ti,io.BytesIO(c))
+    ctlbytes=ctl.getvalue()
     ipk=os.path.join(T,'ztjm-suite_1.0.999-r1_all.ipk')
     with open(ipk,'wb') as f:
         f.write(b'!<arch>\n')
-        for name,body in [('debian-binary/',b'2.0\n'),('control.tar.gz/',b''),('data.tar.gz/',data)]:
+        for name,body in [('debian-binary/',b'2.0\n'),('control.tar.gz/',ctlbytes),('data.tar.gz/',data)]:
             b=body if body else gzip.compress(b'')
             hh=(name.ljust(16)+'0'.ljust(12)+'0'.ljust(6)+'0'.ljust(6)+'100644'.ljust(8)+str(len(b)).ljust(10)+'`\n').encode()
             f.write(hh+b)
@@ -108,7 +115,7 @@ try:
         env=dict(os.environ,ZTJM_LOCAL_PKG=pkg,ZTJM_FILES=files,ZTJM_DEST=os.path.join(T,'dest-'+tag),
                  ZTJM_STRICT='1',ZTJM_FIRMWARE_PROFILE='wds')
         r=subprocess.run(['sh',script],env=env,capture_output=True,text=True)
-        chk(r.returncode==0 and '28 项映射齐' in r.stdout,
+        chk(r.returncode==0 and '34 项映射齐' in r.stdout,
             tag+' 主件装配树实桩跑通（'+ (r.stdout.strip().splitlines()[-1][:90] if r.stdout.strip() else r.stderr.strip()[:90]) +'）')
         soft=os.path.join(files,'etc/rc.d/S96ztjm-role')
         chk(os.path.islink(soft) and os.readlink(soft)=='../init.d/ztjm-role',
@@ -151,8 +158,8 @@ chk('## R331 ·' in LCG and '## 61.' in CFG and '五之三十九' in REP
     and 'R331' in rd('交付标准说明.md') and 'R331' in rd('界面更新记录.md')
     and 'R331 附记' in rd('三仓交叉核验与确定答案-R329.md'),
     '修改日志 / 配置清单 / 核验报告 / 六文档 / 门面 / 现行说明 / 确定答案附记同步 R331')
-chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==25,
-    '自检第 49 项调用本复核脚本；25 个复核脚本')
+chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==29,
+    '自检第 49 项调用本复核脚本；29 个复核脚本')
 chk(all(k in ANS for k in ['覆盖后','两件减法','S96ztjm-role','默认严格','不许改','满速','不卡顿不死机','界面丝滑','第一次写死','可改可存']),
     'R331 确定答案主文档：覆盖后状态 / 两件减法 / 开机链 / 默认严格 / 证据链 / 出厂与可改可存')
 print()

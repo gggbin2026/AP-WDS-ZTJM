@@ -88,6 +88,13 @@ define Package/ztjm-suite/install
 	# --- 中文资源（合包内置，只拉这一个也不缺中文；与独立中文包路径不重叠） ---
 	$(INSTALL_DATA) ./files/etc/ztjm/i18n/zh-cn.json $(1)/etc/ztjm/i18n/zh-cn.json
 	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-zh-cn.json $(1)/usr/share/luci/menu.d/ztjm-zh-cn.json
+	# R337：普通下载安装的当场收敛脚本（postinst 调用；也供 apk 侧手动补跑）
+	$(INSTALL_BIN) ./files/usr/lib/ztjm/ztjm-postinst.sh $(1)/usr/lib/ztjm/ztjm-postinst.sh
+	# R338：根入口分流三件套 + 入口页自愈模板（不改 uhttpd 配置/不写 index_page）
+	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-entry $(1)/www/cgi-bin/ztjm-entry
+	$(INSTALL_DATA) ./files/www/index.html $(1)/www/index.html
+	$(INSTALL_DATA) ./files/www/ztjm.html $(1)/www/ztjm.html
+	$(INSTALL_DATA) ./files/usr/lib/ztjm/ztjm-entry-index.html $(1)/usr/lib/ztjm/ztjm-entry-index.html
 
 	# --- R324 真机症状根治（5.4 刷机实测：点什么都没反应 / 数值全 -- / 免密进后台） ---
 	# ① 角色切换 JS 直装静态目录：原先只装 /usr/lib/ztjm/ztjm-role.js，
@@ -99,6 +106,8 @@ define Package/ztjm-suite/install
 	$(INSTALL_DATA) ./files/www/luci-static/ztjm/login.htm $(1)/usr/lib/lua/luci/view/ztjm/login.htm
 	# ③ 资源自愈 uci-defaults（只补缺、不写 uci、不启服务、不碰密码）
 	$(INSTALL_BIN) ./files/etc/uci-defaults/33_ztjm-ui-entry $(1)/etc/uci-defaults/33_ztjm-ui-entry
+	# R339：根入口唯一写者（主题包全责，固件仓零配置零脚本）
+	$(INSTALL_BIN) ./files/etc/uci-defaults/34_ztjm-entry-guard $(1)/etc/uci-defaults/34_ztjm-entry-guard
 	# ④ R333 LAN DHCP 回退快速响应（非常驻，逻辑复用引擎 lan_fallback_check）
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
 	$(INSTALL_BIN) ./files/etc/hotplug.d/iface/99-ztjm-lan-fallback $(1)/etc/hotplug.d/iface/99-ztjm-lan-fallback
@@ -106,15 +115,12 @@ endef
 
 define Package/ztjm-suite/postinst
 #!/bin/sh
+# R337：普通下载安装（opkg install / apk add）当场收敛唯一入口。
+# 编译进固件（解包进 files/）时 IPKG_INSTROOT 非空，直接退出，不执行收敛。
+# 完整逻辑放在随包的 /usr/lib/ztjm/ztjm-postinst.sh，便于护栏实桩与手动补跑；
+# 任何一步失败都由该脚本 exit 0 兜住，绝不把 opkg/apk 安装判成失败。
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
-[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload 2>/dev/null
-# R332：别人用 opkg install / apk add 独立安装时，编译期接线主件补的
-# S96ztjm-role 软链不存在 → 开机不跑 boot → 关 DHCP / snooping / IP 固化全不生效。
-# 这里补 enable（标准 rc.common 会建 /etc/rc.d/S96ztjm-role），并在安装当次跑一次
-# boot 立即收敛；装完管理地址会变 172.10.10.241 / .242，首页已标红提示。
-[ -x /etc/init.d/ztjm-role ] && /etc/init.d/ztjm-role enable 2>/dev/null
-[ -x /usr/sbin/ztjm-role ] && /usr/sbin/ztjm-role boot 2>/dev/null
+[ -x /usr/lib/ztjm/ztjm-postinst.sh ] && /usr/lib/ztjm/ztjm-postinst.sh
 exit 0
 endef
 

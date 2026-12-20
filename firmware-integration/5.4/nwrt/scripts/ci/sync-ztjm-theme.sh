@@ -8,7 +8,7 @@
 #   /etc/vs010/role + 30_ztjm-role 继承 + ztjm-role boot 回灌负责。
 # 默认改走单包接入：ztjm-install-suite.sh（ztjm-latest-fetch 固定清单，不拼 tag）。
 # ZTJM_MODE=live/vendor 仍可设，但只影响版本戳与日志，不再决定"装旧皮还是新主题"。
-# 不写 mediaurlbase / uci / index_page / wireless；不删任何界面页。
+# R339 主题包全责：根入口由包内 34 脚本单写；本脚本不写 uci / wireless，不删任何界面页。
 # ============================================================
 set -u
 DEV=""; PROF=""; STRICT="1"   # R331：默认严格，忘传 --strict 也不静默回退旧皮
@@ -25,8 +25,11 @@ case "$PROF" in wds|ap) : ;; *) PROF=wds ;; esac
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "[ztjm-sync-5.4] device=${DEV:-unset} profile=$PROF strict=$STRICT 单包接入（不删模式页）"
+# R336 修复：旧写法在 # 注释后写 \ ，反斜杠属于注释内容、不续行，
+# 于是 ZTJM_FIRMWARE_PROFILE / ZTJM_STRICT 只赋值不导出，主件收不到（版本戳 profile=unset）。
 ZTJM_FIRMWARE_PROFILE="$PROF" \
-ZTJM_STRICT="${ZTJM_STRICT:-$STRICT}"   # 仍可显式 0 关闭（调试用） \
+ZTJM_STRICT="${ZTJM_STRICT:-$STRICT}" \
+ZTJM_KERNEL=5.4 \
 ZTJM_FILES="${ZTJM_FILES:-$WS/openwrt/files}" \
 ZTJM_DEST="${ZTJM_DEST:-$WS/openwrt/ztjm-latest}" \
 sh "$HERE/ztjm-install-suite.sh" || exit 1

@@ -1089,6 +1089,10 @@ case "${1:-}" in
 		fi
 		: > "$LOCK" 2>/dev/null
 		apply "$1" 1 0
+		# R338：只有"用户主动在后台点了模式切换"才写根入口分流标记；
+		# boot 收敛(wd=0)/回滚(rb=1)/refresh 都不写 → 首刷无标记，输 IP 仍进后台。
+		mkdir -p "$STATE" 2>/dev/null
+		: > "$STATE/ui-entry-chosen" 2>/dev/null
 		rm -f "$LOCK" 2>/dev/null
 		;;
 	--rollback) apply "${2:-}" 0 1 ;;

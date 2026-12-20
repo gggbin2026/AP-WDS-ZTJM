@@ -1,0 +1,30 @@
+#!/bin/sh
+# ============================================================
+# R338 · 输 IP 的根入口分流（唯一判定入口）
+# ------------------------------------------------------------
+# 用户口径：
+#   ① 第一次刷机后输 IP → 系统后台 admin.htm；
+#   ② 用户在后台切换成 AP / WDS 后，下次输 IP → 自动进 ap.htm / wds.htm；
+#   ③ 后台 ↔ 模式页互相能访问，AP 与 WDS 两界面之间零按钮（页面侧栏口径）。
+# 真值：/etc/ztjm/ui-entry-chosen（用户主动切过角色的标记，由 ztjm-role 写）
+#       /etc/ztjm/role（ap / master / client；master|client 都归 WDS 界面）
+# R339：固件仓零配置零脚本，本 CGI 与 34_ztjm-entry-guard 是主题包自洽的
+# 根入口链路；不写 uci、不改 uhttpd 配置、不碰 mode/wireless、不启服务、
+# 不读口令、不联网；只读两个真值文件后发 302，缺值/未知角色一律回后台（保守）。
+# ============================================================
+STATE=/etc/ztjm
+CHOSEN=$STATE/ui-entry-chosen
+ADMIN=/luci-static/ztjm/admin.htm
+TGT=$ADMIN
+if [ -f "$CHOSEN" ]; then
+	R="$(cat "$STATE/role" 2>/dev/null | head -1 | tr -d '\r\n ')"
+	case "$R" in
+		ap)            TGT=/luci-static/ztjm/ap.htm ;;
+		master|client) TGT=/luci-static/ztjm/wds.htm ;;
+		*)             TGT=$ADMIN ;;
+	esac
+fi
+# 302 + meta refresh 双保险（个别 uhttpd 版本对 Status: 支持不同）；no-store 防浏览器缓存旧入口
+printf 'Status: 302 Found\r\nLocation: %s\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' "$TGT"
+printf '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=%s"><title>ZTJM</title></head><body><a href="%s">继续</a></body></html>\n' "$TGT" "$TGT"
+exit 0

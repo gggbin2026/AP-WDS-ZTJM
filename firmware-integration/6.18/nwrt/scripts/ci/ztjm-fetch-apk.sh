@@ -10,7 +10,7 @@
 #   ③ 不拼 tag、不猜版本、不认旧三包名；STRICT=1 缺一拒编（旧版非 STRICT 静默 exit 0）。
 # 保留：6.18 业务 .htm→.ut、根级不许有业务 .htm（login.htm 例外）、
 #   css/js 双份、静态界面页放 /www/ztjm/、不装 theme 的 uci-defaults、不写 mediaurlbase。
-# 不写 uci / 不改 .config / 不碰 wireless/mode/index_page / 不删模式页。
+# R339 主题包全责：不写 uci / 不改 .config / 不碰 wireless/mode / 不删模式页；根入口由包内 34 脚本单写。
 # ============================================================
 set -u
 WS="${GITHUB_WORKSPACE:-$(pwd)}"

@@ -9,7 +9,7 @@
 #   ③ 两主件 R332 硬断言（装进固件的包必须是新引擎）；
 #   ④ 实桩真跑：AP+ebtables 下发无线口 67 规则且有线不拦、WDS 不下发、
 #      无工具降级只关 DHCP、用户标记下 boot 不 force 但仍重下发防护、IP 固化 .241/.242；
-#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；25 个复核脚本；两仓红线快照未改。
+#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；29 个复核脚本；两仓红线快照未改。
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
@@ -55,7 +55,7 @@ chk('phy80211' in E and 'wlan*|phy*-ap*|ath*|wifi*|ra*|wl*' in E
 chk('refresh() {' in E and 'refresh "$r"' in E and 'refresh)' in E
     and 'refresh 防护重下发' in E and 'apply_snooping "$r"' in E,
     '缺口② 新增 refresh：每次开机/无线晚起重下发系统策略与防护，不切角色不 force')
-chk('/etc/init.d/ztjm-role enable' in MK and '/usr/sbin/ztjm-role boot' in MK
+chk('ztjm-postinst.sh' in MK and '/etc/init.d/ztjm-role enable' in rd('package/ztjm-suite/files/usr/lib/ztjm/ztjm-postinst.sh') and '/usr/sbin/ztjm-role boot' in rd('package/ztjm-suite/files/usr/lib/ztjm/ztjm-postinst.sh')
     and '/etc/init.d/ztjm-role enable' in U30 and 'ztjm-role refresh' in INIT and 'sleep 20' in INIT,
     '缺口③ 独立安装 postinst enable+boot、uci-defaults 兜底 enable、init.d 无线晚起一次性 refresh')
 chk('R332 防护重下发引擎缺失' in I5 and 'R332 防护重下发引擎缺失' in I6
@@ -179,8 +179,8 @@ chk('## R332 ·' in rd('修改日志.md') and '## 62.' in rd('配置清单.md') 
     and 'R332' in rd('清空重建说明.md') and 'R332 变更摘要' in rd('R332-变更摘要.md')
     and 'R332 附记' in rd('三仓交叉核验与确定答案-R331.md'),
     '六文档 + 现行说明 + 门面 + 变更摘要 + 确定答案附记同步 R332')
-chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==25,
-    '自检第 50 项调用本复核脚本；25 个复核脚本')
+chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==29,
+    '自检第 50 项调用本复核脚本；29 个复核脚本')
 chk(len(glob.glob('R332-*.md'))>=2 and 'R332' in rd('firmware-integration/职责边界-R327.md'),
     'R332 配置清单/变更摘要交付、职责边界附记同步')
 bad=[]

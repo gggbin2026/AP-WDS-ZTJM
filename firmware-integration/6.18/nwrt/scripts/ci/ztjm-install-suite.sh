@@ -8,7 +8,7 @@
 #   die() 非 STRICT 时 exit 0 仅告警 → 回退 files 层 v1.0.1 静态界面 + vendor 旧包 → 刷机后是旧界面。
 #
 # 铁律：只下载 + sha256 校验 + 解包进 files/；不 apk add / 不 opkg install、
-#   不写 uci、不改 .config、不写 mediaurlbase、不碰 wireless/mode/index_page、
+#   主题包全责（34 脚本单写 index_page）；不改 .config、不写 mediaurlbase、不碰 wireless/mode、
 #   不删任何模式界面页、不启服务。装机映射逐项断言，STRICT=1 缺一拒编。
 # 离线模式 ZTJM_LOCAL_PKG=<包路径>：跳过联网，用于 CI 自检/装配树实桩。
 # 用法（build.yml 在 Assemble files 之后、打包之前）：
@@ -33,14 +33,40 @@ if [ -n "${ZTJM_LOCAL_PKG:-}" ]; then
   say "离线桩包: $PKG"
 else
   if [ -f "$FETCH" ] && [ "${FETCH%.sh}" != "$FETCH" ]; then
-    ZTJM_FMT=$FMT ZTJM_DEST="$DEST" ZTJM_STRICT=1 sh "$FETCH" || die "ztjm-latest-fetch 拉包失败"
+    ZTJM_FMT=$FMT ZTJM_KERNEL=6.18 ZTJM_DEST="$DEST" ZTJM_STRICT=1 sh "$FETCH" || die "ztjm-latest-fetch 拉包失败"
   else
     curl -fsSL --max-time 60 -o "$DEST/ztjm-latest-fetch.sh" "$FETCH" || die "取接入脚本失败"
-    ZTJM_FMT=$FMT ZTJM_DEST="$DEST" ZTJM_STRICT=1 sh "$DEST/ztjm-latest-fetch.sh" || die "ztjm-latest-fetch 拉包失败"
+    ZTJM_FMT=$FMT ZTJM_KERNEL=6.18 ZTJM_DEST="$DEST" ZTJM_STRICT=1 sh "$DEST/ztjm-latest-fetch.sh" || die "ztjm-latest-fetch 拉包失败"
   fi
   PKG="$(find "$DEST" -maxdepth 1 -name 'ztjm-suite*.apk' -size +4k | head -1)"
   [ -n "$PKG" ] || die "未找到 ztjm-suite 单包 apk（不认旧三包名）"
 fi
+
+# ---- R336：包体格式硬断言（内核↔格式，别把 6.18 的 apk 装进 5.4 / 反之）----
+python3 - "$PKG" "$FMT" <<'PY' || die "包体格式与内核不符（拒绝把错格式包装进固件）"
+import sys
+p,fmt=sys.argv[1],sys.argv[2]
+d=open(p,'rb').read()
+if fmt=='ipk':
+    assert d[:8]==b'!<arch>\n', '5.4/24.10 期望 ipk(ar)，实得非 ar 包（很可能拉到了 6.18 的 apk）'
+    assert b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536], '缺 24.10 opkg 控制元数据'
+    # 控制段 Architecture 必须是 all（noarch，x86_64 SDK 产物可装到 ipq50xx）
+    off=8; ctl=b''
+    import io,tarfile
+    while off+60<=len(d):
+        h=d[off:off+60]; name=h[0:16].decode(errors='replace').strip(); size=int(h[48:58].decode(errors='replace').strip() or 0)
+        b=d[off+60:off+60+size]
+        if name.rstrip('/')=='control.tar.gz': ctl=b; break
+        off+=60+size+(size%2)
+    assert ctl, 'ipk 缺 control.tar.gz'
+    t=tarfile.open(fileobj=io.BytesIO(ctl),mode='r:gz')
+    c=t.extractfile('./control' if './control' in t.getnames() else 'control').read().decode(errors='replace')
+    assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
+    print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
+else:
+    assert d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'), '6.18/25.12 期望 apk(gzip-tar 段)，实得非 apk 包（很可能拉到了 5.4 的 ipk：ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
+    print('[ztjm-suite-%s] 包体校验 OK: apk(gzip-tar 段)'%fmt)
+PY
 
 # ---- 2. 解包进 files/（ipk = ar 归档内 data.tar.gz；纯 python，不依赖 ar）----
 python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败"
@@ -102,7 +128,7 @@ mkdir -p "$FILES/etc/rc.d"
 ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
 
-# ---- 3. 28 项装机映射逐项断言（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
+# ---- 3. 34 项装机映射逐项断言（R339 +1：34_ztjm-entry-guard 主题包全责根入口）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
@@ -111,18 +137,19 @@ for p in \
   www/luci-static/ztjm/ap.ut www/luci-static/ztjm/wds.ut www/luci-static/ztjm/admin.ut \
   www/ztjm/ap.htm www/ztjm/wds.htm www/ztjm/admin.htm \
   www/luci-static/ztjm/login.htm \
-  www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role \
+  www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry \
+  www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html \
   usr/lib/lua/luci/controller/ztjm.lua \
   usr/lib/lua/luci/view/ztjm/ap.htm usr/lib/lua/luci/view/ztjm/wds.htm usr/lib/lua/luci/view/ztjm/admin.htm \
   usr/lib/lua/luci/view/ztjm/login.htm \
-  usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
+  usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm usr/lib/ztjm/ztjm-postinst.sh \
   usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
   usr/share/luci/menu.d/ztjm-zh-cn.json etc/ztjm/i18n/zh-cn.json \
   etc/config/ztjm etc/init.d/ztjm-role etc/rc.d/S96ztjm-role \
   etc/hotplug.d/iface/99-ztjm-lan-fallback \
   etc/uci-defaults/30_luci-theme-ap-wds-ztjm etc/uci-defaults/30_ztjm-rpcd etc/uci-defaults/30_ztjm-role \
   etc/uci-defaults/31_ztjm-plugin-policy etc/uci-defaults/32_ztjm-version-adapt \
-  etc/uci-defaults/33_ztjm-ui-entry \
+  etc/uci-defaults/33_ztjm-ui-entry etc/uci-defaults/34_ztjm-entry-guard \
   etc/ztjm/plugin-policy-5.4.conf etc/ztjm/plugin-policy-6.18.conf \
   etc/ztjm/version-adapt-matrix.conf usr/lib/ztjm/policy/plugin-policy-5.4.conf \
   usr/lib/ztjm/policy/plugin-policy-6.18.conf lib/upgrade/keep.d/ztjm; do
@@ -156,7 +183,7 @@ grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || 
 # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
 mkdir -p "$FILES/etc"
 { echo "ZTJM_PKG_FMT=$FMT"; echo "ZTJM_SINGLE_PACKAGE=ztjm-suite";
-  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
+  echo "ZTJM_FIRMWARE_KERNEL=6.18"; echo "ZTJM_PKG_MANAGER=apk"; echo "ZTJM_EXPECTED_MAGIC=apk-gzip-tar"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
   >> "$FILES/etc/ztjm-release"
 # R332：装到别人系统/固件都能生效的引擎硬断言（缺一拒编，防装旧包无防护）
@@ -184,5 +211,27 @@ grep -qF 'network.$d.ipv6=0' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "�
 grep -qF "option firewall '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 防火墙出厂开关未关"; MISS=$((MISS+1)); }
 grep -qF "option ipv6 '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 IPv6 出厂开关未关"; MISS=$((MISS+1)); }
 grep -qF "option dhcpd '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 DHCP 服务端出厂开关未关"; MISS=$((MISS+1)); }
-say "✅ 单包装机完成: 28 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
+# R338：根入口分流与界面互访口径硬断言（缺一拒编，防首刷错跳/防 AP↔WDS 直连按钮）
+grep -q 'ui-entry-chosen' "$FILES/www/cgi-bin/ztjm-entry" 2>/dev/null || { say "❌ R338 入口分流 CGI 缺 ui-entry-chosen 真值判定"; MISS=$((MISS+1)); }
+grep -q 'ui-entry-chosen' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R338 引擎缺用户主动切换标记（首刷/切换后无法分流）"; MISS=$((MISS+1)); }
+grep -q 'ztjm-entry' "$FILES/www/index.html" 2>/dev/null || { say "❌ R338 5.4 入口页 index.html 未指向分流 CGI"; MISS=$((MISS+1)); }
+grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R338 6.18 入口页 ztjm.html 未指向分流 CGI"; MISS=$((MISS+1)); }
+grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-entry-index.html" 2>/dev/null || { say "❌ R338 入口页自愈模板缺失"; MISS=$((MISS+1)); }
+grep -q 'ztjm-entry' "$FILES/etc/uci-defaults/33_ztjm-ui-entry" 2>/dev/null || { say "❌ R338 33 脚本缺入口页自愈"; MISS=$((MISS+1)); }
+grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R338 普通安装收敛脚本缺入口页自愈"; MISS=$((MISS+1)); }
+# 后台 ↔ 模式页互访：后台必须同时有 AP/WDS 入口；两模式页都必须有后台入口
+grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.ut" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
+grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
+grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
+# AP 与 WDS 两界面之间零按钮：AP 页不出现 wds.htm、WDS 页不出现 ap.htm
+grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.ut" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.ut" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
+# R339：主题包全责 / 性能 / 去重硬断言（缺一拒编）
+grep -q '34_ztjm-entry-guard' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 缺 34 根入口唯一写者文件"; MISS=$((MISS+1)); }
+grep -qF 'uhttpd.main.index_page' "$FILES/etc/uci-defaults/34_ztjm-entry-guard" 2>/dev/null || { say "❌ R339 34 脚本未单写 uhttpd 根入口（固件仓零配置）"; MISS=$((MISS+1)); }
+grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 普通安装收敛链缺 34 脚本"; MISS=$((MISS+1)); }
+grep -qF '34_ztjm-entry-guard' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R339 收敛链未含 34（重复/缺项检查）"; MISS=$((MISS+1)); }
+grep -qF 'function beat()' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ R339 单一主心跳缺失（两个 1s 定时器未合并）"; MISS=$((MISS+1)); }
+[ "$(grep -c 'setInterval' "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null)" -le 2 ] || { say "❌ R339 JS 常驻定时器未收敛"; MISS=$((MISS+1)); }
+say "✅ 单包装机完成: 34 项映射齐（含 R337 普通安装收敛脚本 / R338 入口分流三件套 / R339 根入口唯一写者） + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存/R332 防护生效/R333 DHCP 回退与 NTP/R334 角色与频宽适配/R335 NTP .254 勘误与关闭项口径断言过 + R336 内核↔格式包体校验 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0

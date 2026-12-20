@@ -81,8 +81,9 @@ TOOLS=set(); HINT=set()
 for f in PAGES:
     s=rd(f); TOOLS.add(tuple(re.findall(r'data-tool="([^"]+)"',s)))
     m=re.search(r'<div class="uf-hint" data-tool-out>(.*?)</div>',s); HINT.add(m.group(1) if m else '')
-chk(TOOLS=={('survey','ping','speed')} and len(HINT)==1 and '三项均可点击使用' in list(HINT)[0],
-    '工具区 12 页同构：3 个真实工具 + 1 个提示框，无第二套按钮')
+chk(TOOLS=={('survey','ping','speed')} and len(HINT)==1
+    and '三项均可点击使用' not in list(HINT)[0] and '站点扫描 / Ping / 测速' not in list(HINT)[0],
+    '工具区 12 页同构：3 个真实工具 + 1 个短提示框（R339 去重，不再罗列按钮名）')
 chk(not any(k in ''.join(rd(f) for f in PAGES) for k in
     ['data-tool="align"','data-tool="discovery"','data-tool="traceroute"','data-tool="airview"']),
     '4 个 UBNT 专有/无实现假按钮（天线对准/发现/路由追踪/频谱）全清')

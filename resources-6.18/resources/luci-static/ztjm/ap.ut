@@ -48,7 +48,7 @@
       <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="survey" data-icon="◎">站点扫描</button>
       <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="ping" data-icon="⇢">Ping</button>
       <button class="uf-btn uf-btn-ghost uf-btn-sm" type="button" data-tool="speed" data-icon="⇅">测速</button>
-      <div class="uf-hint" data-tool-out>工具：站点扫描 / Ping / 测速 三项均可点击使用；结果在对应窗口或本提示区显示。</div>
+      <div class="uf-hint" data-tool-out>结果在本区显示（不额外发请求）。</div>
     </div>
     <!-- ===== 统一组件② 结束 ===== -->
     <p class="uf-side-fw">固件版本 <b data-k="system.firmware">--</b></p>
@@ -85,7 +85,7 @@
     </section>
     <section class="uf-card dev-flow">
       <div class="dev-flow-h">
-        <h3 class="uf-card-h">实时流量 <span class="uf-hint">每 5 秒真实采样 · 网桥/WAN 累计字节增量</span></h3>
+        <h3 class="uf-card-h">实时流量 <span class="uf-hint">随同一次响应刷新 · 网桥/WAN 累计字节增量</span></h3>
         <div class="dev-legend"><span class="dl">下载</span><span class="ul">上传</span></div>
         <div class="flow-nums">
           <span class="flow-num" data-dir="dl"><b data-traffic="dl">--</b><small>Mbps 下载</small></span>

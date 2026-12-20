@@ -373,7 +373,17 @@ jobs:
           # R318 硬护栏：每个内核口径有且只有一个安装包，多一个就是没合并干净
           CNT=$(ls -1 "$OUT" | grep -cE '\.(ipk|apk)$')
           [ "$CNT" -eq 1 ] || { echo "::error::单包口径被破坏：本口径产出 $CNT 个安装包"; exit 1; }
-          echo "--- 单包口径确认：${{ matrix.label }} 产出 1 个安装包 ---"
+          # R336 内核↔格式硬隔离：5.4/24.10(opkg) 必须出 .ipk；6.18/25.12(apk) 必须出 .apk。
+          # 旧版只数"恰好 1 个"不验扩展名，SDK 探测串了/产物格式串了会静默发布，
+          # 5.4 固件仓拉到的就是 apk → "格式不符合它这个内核"。这里当场判红并打出 SDK。
+          FMT="${{ matrix.fmt }}"
+          BADFMT=$(ls -1 "$OUT" | grep -E '\.(ipk|apk)$' | grep -vE "\.${FMT}$" || true)
+          [ -z "$BADFMT" ] || { echo "::error::内核口径 ${{ matrix.label }} 期望 .${FMT}，实得 ${BADFMT}（SDK=${{ matrix.sdk }}）；拒绝发布错格式包"; exit 1; }
+          case "${{ matrix.label }}" in
+            5.4-ipk)  [ "$FMT" = ipk ] || { echo "::error::5.4 口径 fmt 被改成 $FMT"; exit 1; } ;;
+            6.18-apk) [ "$FMT" = apk ] || { echo "::error::6.18 口径 fmt 被改成 $FMT"; exit 1; } ;;
+          esac
+          echo "--- 内核↔格式确认：${{ matrix.label }} / SDK=${{ matrix.sdk }} / 产出 1 个 .${FMT} ---"
           cd "$OUT"
           for f in *; do
             [ -f "$f" ] || continue
@@ -385,7 +395,10 @@ jobs:
           {
             echo "sdk_url=${{ matrix.sdk }}"
             echo "sdk_dir=$(basename "$D")"
+            echo "label=${{ matrix.label }}"
             echo "fmt=${{ matrix.fmt }}"
+            echo "kernel_series=$(echo '${{ matrix.label }}' | cut -d- -f1)"
+            echo "package_manager=$([ '${{ matrix.fmt }}' = ipk ] && echo opkg || echo apk)"
             echo "version=${{ needs.prepare.outputs.version }}"
             echo "built_at=$(date -u +%FT%TZ)"
             echo "note=noarch 主题包，x86_64 SDK 产物可安装到 aarch64/IPQ5000"
@@ -428,7 +441,26 @@ jobs:
           # buildinfo.txt 直接 cp 会互相覆盖；这里只取安装包与逐包校验文件
           find R266/out -type f \( -name "*.ipk" -o -name "*.apk" -o -name "*.sha256" -o -name "*.md5" \) \
             -exec cp -v {} R266/dist/ \;
+          # R336：把两个 matrix 的 buildinfo 留档，发布汇总据此核验"哪个内核出的哪个格式"
+          for b in $(find R266/out -type f -name buildinfo.txt); do
+            L="$(sed -n 's/^label=//p' "$b" | head -1)"; cp -v "$b" "R266/dist/buildinfo-${L}.txt"
+          done
           cd R266/dist
+          # 内核↔格式第二层硬隔离：dist 必须恰好 1 ipk + 1 apk，且各自的 fmt 与 label 对得上
+          python3 - <<'PYFMT' || { echo "::error::内核↔格式发布前置校验未过"; exit 1; }
+          import glob,re,os,sys
+          ipk=glob.glob('*.ipk'); apk=glob.glob('*.apk')
+          assert len(ipk)==1 and len(apk)==1, 'dist 必须 1 个 ipk + 1 个 apk，实得 ipk=%d apk=%d'%(len(ipk),len(apk))
+          want={'ipk':('5.4-ipk','5.4','opkg','24.10'),'apk':('6.18-apk','6.18','apk','25.12')}
+          for ext,(lab,ks,pm,sdkv) in want.items():
+              b='buildinfo-%s.txt'%lab
+              assert os.path.isfile(b), '缺 '+b
+              t=open(b,encoding='utf-8').read()
+              for k,v in [('label',lab),('fmt',ext),('kernel_series',ks),('package_manager',pm)]:
+                  assert re.search(r'^%s=%s$'%(re.escape(k),re.escape(v)),t,re.M), '%s 缺/错 %s=%s'%(b,k,v)
+              assert sdkv in t, '%s 的 sdk_url 不是 %s 系列（内核与 SDK 串了）'%(b,sdkv)
+              print('[kernel-format] %s → .%s / SDK %s / %s  OK'%(lab,ext,sdkv,pm))
+          PYFMT
 
           echo "--- 收集到的资产（发布前）---"
           ls -l
@@ -486,6 +518,16 @@ jobs:
           recommended={}
           for ext in assets:
               if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
+          # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
+          formats={}
+          for ext,(lab,ks,pm) in {'ipk':('5.4-ipk','5.4','opkg'),'apk':('6.18-apk','6.18','apk')}.items():
+              b='buildinfo-%s.txt'%lab
+              t=open(b,encoding='utf-8').read() if os.path.isfile(b) else ''
+              sdk=next((l.split('=',1)[1] for l in t.splitlines() if l.startswith('sdk_url=')),'')
+              formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,
+                 'expected_magic':'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:gzip-tar-segments',
+                 'architecture':'all(noarch, x86_64 SDK 产物可装到 IPQ5000)'}
+          obj_formats=formats
           # 旧固件仓脚本按 v<VERSION> + 三个固定名拼 URL；R316 起发布号自动递增，
           # 这里给出旧命名 → 本次真实资产 URL 的映射，固件仓改一行就能继续拉到最新。
           # R318：旧固件仓拼的三个固定名，全部映射到【同一个合包】资产。
@@ -501,7 +543,7 @@ jobs:
                'notes':'固定名清单；下载入口 https://github.com/%s/releases/latest/download/<name>'%repo,
                'release_url':'https://github.com/%s/releases/tag/v%s'%(repo,v),
                'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v),
-               'recommended':recommended,'signing':signing,'compat':compat,
+               'recommended':recommended,'signing':signing,'compat':compat,'formats':obj_formats,
                'single_package':True,
                'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')

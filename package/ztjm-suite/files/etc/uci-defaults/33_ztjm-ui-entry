@@ -1,5 +1,6 @@
 #!/bin/sh
-# R324 · UI 入口资源自愈（幂等，不写 uci / 不启服务 / 不碰口令）
+# R339 · UI 入口资源自愈（幂等，不写 uci / 不启服务 / 不碰口令）
+# uhttpd 根入口配置由 34_ztjm-entry-guard 单写，本脚本只管静态资源。
 # 真机 5.4 实测的三个断点，这里只做"只补缺"的资源兜底：
 #  ① js/ztjm-role.js 缺 → 从 /usr/lib/ztjm/ztjm-role.js 复制（模式切换按钮才有监听）；
 #  ② 取数 CGI 不可执行 → chmod（数值全 -- 常见原因）；
@@ -17,5 +18,16 @@ fi
 if [ ! -s /www/luci-static/ztjm/login.htm ] && [ -s /usr/lib/lua/luci/view/ztjm/login.htm ]; then
   cp -f /usr/lib/lua/luci/view/ztjm/login.htm /www/luci-static/ztjm/login.htm 2>/dev/null
 fi
+# ⑤ R338：入口页只补缺/覆盖非本仓入口页；不写 uhttpd 的 index_page 配置、不碰 mode
+SRC=/usr/lib/ztjm/ztjm-entry-index.html
+if [ -s "$SRC" ]; then
+  for p in /www/index.html /www/ztjm.html; do
+    if [ ! -e "$p" ] || ! grep -q 'ztjm-entry' "$p" 2>/dev/null; then
+      mkdir -p "$(dirname "$p")" 2>/dev/null
+      cp -f "$SRC" "$p" 2>/dev/null
+    fi
+  done
+fi
+[ -f /www/cgi-bin/ztjm-entry ] && chmod +x /www/cgi-bin/ztjm-entry 2>/dev/null
 rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
 exit 0

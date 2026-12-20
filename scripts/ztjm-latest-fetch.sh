@@ -34,7 +34,15 @@ python3 - <<'PY'
 import os,sys,json,urllib.request,hashlib,datetime,shutil,subprocess
 REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
 DEST=os.environ.get('ZTJM_DEST','ztjm-latest')
-FMT=os.environ.get('ZTJM_FMT','') or ('apk' if shutil.which('apk') or os.path.exists('/lib/apk/db/installed') else 'ipk')
+KERNEL=os.environ.get('ZTJM_KERNEL','')
+# R336：内核↔格式唯一判定表（5.4/24.10/QSDK=opkg=ipk；6.18/25.12/NSS=apk）。
+# ZTJM_FMT 显式指定优先；未指定但有 ZTJM_KERNEL 时按表选，绝不靠"runner 上有没有 apk 命令"猜，
+# 否则 5.4 固件仓在装了 apk 的 runner 上会把 apk 当 ipk 拉 → "格式不符合它这个内核"。
+KMAP={'5.4':'ipk','5.4.164':'ipk','6.18':'apk','6.18.64':'apk'}
+FMT=os.environ.get('ZTJM_FMT','') or KMAP.get(KERNEL,'') or ('apk' if shutil.which('apk') or os.path.exists('/lib/apk/db/installed') else 'ipk')
+if KERNEL and KERNEL in KMAP and FMT!=KMAP[KERNEL]:
+    print('::error::[ztjm-latest] 内核 %s 期望 %s，却被要求拉 %s（格式与内核不符）'%(KERNEL,KMAP[KERNEL],FMT)); sys.exit(1)
+print('[ztjm-latest] 内核=%s 期望格式=%s（5.4→ipk / 6.18→apk）'%(KERNEL or '未指定',FMT))
 STRICT=os.environ.get('ZTJM_STRICT','')=='1'
 BUNDLE=os.environ.get('ZTJM_BUNDLE','')=='1'   # R318 兼容项：默认已是单包
 PKGS=['ztjm-suite']
@@ -121,6 +129,18 @@ grp=(info.get('assets') or {}).get(FMT)
 if not grp: die('%s 格式在 %s 里没有单包资产（可用格式: %s）'%(FMT,src,','.join((info.get('assets') or {}).keys())))
 miss=[p for p in PKGS if p not in grp]
 if miss: die('缺大包: '+','.join(miss))
+# R336：清单里的 formats 段必须与所选内核/格式一致（发布侧已写，拉到旧清单明确告警不猜）
+fmts=info.get('formats') or {}
+if fmts and FMT in fmts:
+    f=fmts[FMT]
+    if KERNEL and f.get('kernel_series') not in (KERNEL,KERNEL.split('.')[0]+'.'+KERNEL.split('.')[1] if KERNEL.count('.')>1 else KERNEL):
+        die('清单 formats.%s.kernel_series=%s 与本机内核 %s 不符'%(FMT,f.get('kernel_series'),KERNEL))
+    print('[ztjm-latest] 清单确认: label=%s / kernel=%s / SDK=%s / 期望 magic=%s'%(
+        f.get('label'),f.get('kernel_series'),f.get('sdk_url','')[:90],f.get('expected_magic')))
+for p in PKGS:
+    n=grp[p].get('name','')
+    if not n.endswith('.'+FMT):
+        die('清单 %s 组里的资产名 %s 不是 .%s（分组/扩展名错配）'%(FMT,n,FMT))
 # 只列模式（ZTJM_LIST=1）：解析最新清单并打印可直接拼的 URL，不下载；
 # 适合固件仓 CI 先验证契约 / 自检护栏在受限网络下也能跑。
 if os.environ.get('ZTJM_LIST','')=='1':
@@ -146,10 +166,21 @@ for p in PKGS:
         except Exception: want=''
     if want and want!=h: die('sha256 不符: %s (got %s want %s)'%(n,h,want))
     if a.get('size') and int(a['size'])!=sz: die('size 不符: %s'%n)
-    print('[ztjm-latest] ✅ %s (%d B) sha256=%s'%(n,sz,h[:12]))
+    # R336 包体 magic 真校验：拉下来先认格式，错格式立刻报"与内核不符"，绝不把 apk 交给 5.4 解包
+    d=open(dst,'rb').read()
+    if FMT=='ipk':
+        ok=(d[:8]==b'!<arch>\n' and b'debian-binary' in d[:4096]
+            and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536])
+        desc='24.10 opkg 格式（!<arch> + debian-binary + control.tar.gz + data.tar.gz）'
+    else:
+        ok=(d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'))
+        desc='25.12 apk 格式（gzip-tar 段，排除 ipk 的 !<arch> 头）'
+    if not ok: die('包体格式与内核不符: %s 不是 %s（期望 .%s / %s）'%(n,desc,FMT,desc))
+    print('[ztjm-latest] ✅ %s (%d B) sha256=%s magic=%s 与内核口径一致'%(n,sz,h[:12],FMT))
     stamp.append('ZTJM_PKG=%s|%s|%s'%(p,n,h)); ok+=1
 open(os.path.join(DEST,'release-stamp.txt'),'w').write('\n'.join(stamp)+'\n')
-print('[ztjm-latest] 最新 %s / %s / 单包齐（%d/%d），来源=%s'%(tag,FMT,ok,len(PKGS)))
+print('[ztjm-latest] 最新 %s / %s / 单包齐（%d/%d），来源=%s'%(tag,FMT,ok,len(PKGS),src))
 print('[ztjm-latest] 固定入口: '+LATEST_JSON)
+print('[ztjm-latest] 装到已开机系统: opkg install / apk add 会跑 postinst 当场收敛；个别 apk 环境未挂 .post-install 时手动 /usr/lib/ztjm/ztjm-postinst.sh 补跑一次（幂等）')
 print('[ztjm-latest] 版本戳: '+os.path.join(DEST,'release-stamp.txt'))
 PY
