@@ -213,6 +213,26 @@ jobs:
           [ -n "$URL" ] || { echo "::error::SDK 地址为空"; exit 1; }
           echo "SDK URL: $URL"
 
+          # ===== R343 自仓构建物料缓存（tag=build-cache）=====
+          # 官方 downloads.openwrt.org 直连常 403 / 0 字节 / 串版（本次实测 HEAD 即 403）；
+          # 把常用 SDK 大文件放自己仓库固定 Release 资产，CI 用同仓 HTTPS 优先拉，
+          # MANIFEST.sha256 逐字节校验；未命中/校验失败才回退官方三级下载。
+          CACHE_NAME="$(basename "$URL")"
+          CACHE_TAG="build-cache"
+          CACHE_OK=0
+          echo "--- R343 自仓缓存优先：$CACHE_TAG / $CACHE_NAME ---"
+          if sh scripts/fetch-build-asset.sh --name "$CACHE_NAME" --out sdk.bin \
+              --repo "${{ github.repository }}" --tag "$CACHE_TAG"; then
+            CACHE_OK=1
+            DL_OK=1
+            echo "ZTJM_SDK_SOURCE=self-hosted-cache" >> "$GITHUB_ENV"
+            echo "[build-cache] ✅ SDK 命中自仓缓存，跳过官方下载"
+          else
+            echo "::warning::[build-cache] 自仓缓存未命中/校验失败 → 回退官方三级下载（curl×3 → wget×3）"
+            rm -f sdk.bin
+            echo "ZTJM_SDK_SOURCE=official" >> "$GITHUB_ENV"
+          fi
+          if [ "$CACHE_OK" -ne 1 ]; then
           # 先 HEAD 预检：状态码和体积直接进日志，下次一眼能分清 404 / 被拒 / 正常
           echo "--- HEAD 预检 ---"
           curl -sSIL --max-time 60 "$URL" \
@@ -240,7 +260,10 @@ jobs:
           [ "$DL_OK" -eq 1 ] || {
             echo "::error::curl/wget 均下载失败：$URL"
             echo "--- 失败时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
+            echo "::warning::[build-cache] 建议把该 SDK 用 scripts/cache-build-assets.sh 放进自仓 $CACHE_TAG 再重编";
             exit 1; }
+          fi   # R343：官方回退分支结束；缓存命中时以上整段跳过
+          echo "--- R343 SDK 来源：${ZTJM_SDK_SOURCE:-official} ---"
           [ -s sdk.bin ] || {
             echo "::error::下载为空（0 字节）：$URL"
             echo "--- 空文件时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
@@ -319,7 +342,29 @@ jobs:
           done
           grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
           echo "--- R318 单包口径：上面应只有 ztjm-suite=m ---"
+          # ===== R342 根因：SDK 自带 .config 决定打包器，光看 SDK 版本系列不够 =====
+          # OpenWrt 的 CONFIG_USE_APK 是打包器开关：=n 出 .ipk(ar 归档)，
+          # =y 出 .apk(gzip-tar 段)。run #34 实证：SDK 是 24.10.8（正确的 5.4 口径），
+          # 但产出的 ztjm-suite_1.0.34-r1_all.ipk 前 8 字节是 1f 8b 08 00（gzip），
+          # file=gzip compressed data / 137834 B —— SDK 的 .config 把打包器设成了 apk。
+          # 旧流程只写 CONFIG_PACKAGE_ztjm-suite=m、make defconfig 原样继承 SDK 的
+          # CONFIG_USE_APK，于是"5.4 SDK 产出 apk 包体"，R340 的发布侧断言当场拦下。
+          # 这里按 matrix.fmt 显式写死，defconfig 之后再打印实际值确认。
+          case "${{ matrix.fmt }}" in
+            ipk) WANT_USE_APK="n" ;;
+            apk) WANT_USE_APK="y" ;;
+            *)   echo "::error::未知 fmt=${{ matrix.fmt }}，无法锁定打包器"; exit 1 ;;
+          esac
+          sed -i '/^# CONFIG_USE_APK is not set$/d' .config
+          if grep -q '^CONFIG_USE_APK=' .config; then
+            sed -i "s|^CONFIG_USE_APK=.*|CONFIG_USE_APK=${WANT_USE_APK}|" .config
+          else
+            echo "CONFIG_USE_APK=${WANT_USE_APK}" >> .config
+          fi
+          echo "--- R342 打包器锁定：fmt=${{ matrix.fmt }} → CONFIG_USE_APK=${WANT_USE_APK} / SDK=${{ matrix.sdk }} ---"
           make defconfig || echo "::warning::make defconfig 失败，编译步用直接进目录方式兜底"
+          echo "--- defconfig 后打包器实际状态（R342 诊断，不打红交给包体真值断言终裁）---"
+          grep -E 'CONFIG_USE_APK' .config || echo "(defconfig 未保留该符号：SDK 无 USE_APK 选项，按 SDK 默认打包器)"
           echo "--- defconfig 后合包选中状态 ---"
           grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
           echo "--- .packagedeps 里合包路径 ---"
@@ -343,6 +388,8 @@ jobs:
           find package/ztjm -maxdepth 3 -type f | sort | head -60
           echo "--- .config 选中状态（#20 修复点）---"
           grep -E '^CONFIG_PACKAGE_ztjm-suite=' .config || true
+          echo "--- R342 打包器状态（编译前确认，fmt=${{ matrix.fmt }}）---"
+          grep -E 'CONFIG_USE_APK' .config || echo "(无 USE_APK 符号，按 SDK 默认)"
 
           # 统一编译函数：① 路径目标并行 ② 路径目标单线程
           # ③ 直接进包目录（绕开 metadata/subdir.mk，不依赖 .config 选中）
@@ -383,7 +430,12 @@ jobs:
           # 旧收集步只数"恰好 1 个 + 扩展名对"，一个叫 .ipk 但内容是 apk 的包能
           # 一路绿灯发上 Release，直到固件仓解包才炸（5.4 run #12）。
           python3 scripts/verify-package-magic.py "${{ matrix.fmt }}" "$OUT"/*."${{ matrix.fmt }}" \
-            || { echo "::error::收集步包体格式不符，SDK=${{ matrix.sdk }}；拒绝上传制品"; exit 1; }
+            || {
+              echo "::error::收集步包体格式不符，SDK=${{ matrix.sdk }}；拒绝上传制品";
+              echo "::error::R342 诊断 · .config 打包器状态: $(grep -E 'CONFIG_USE_APK' "$D/.config" || echo '(无 USE_APK 符号)')";
+              echo "::error::R342 诊断 · SDK bin 下 ztjm-suite 全部产物:";
+              find "$D/bin" -type f -name '*ztjm-suite*' -printf '%f  %s B\n' | sort || true;
+              exit 1; }
           # R318 硬护栏：每个内核口径有且只有一个安装包，多一个就是没合并干净
           CNT=$(ls -1 "$OUT" | grep -cE '\.(ipk|apk)$')
           [ "$CNT" -eq 1 ] || { echo "::error::单包口径被破坏：本口径产出 $CNT 个安装包"; exit 1; }
@@ -415,6 +467,8 @@ jobs:
             echo "package_manager=$([ '${{ matrix.fmt }}' = ipk ] && echo opkg || echo apk)"
             echo "version=${{ needs.prepare.outputs.version }}"
             echo "built_at=$(date -u +%FT%TZ)"
+            echo "sdk_source=${ZTJM_SDK_SOURCE:-official}"
+            echo "build_cache_tag=build-cache"
             echo "note=noarch 主题包，x86_64 SDK 产物可安装到 aarch64/IPQ5000"
           } > buildinfo.txt
           echo "--- 产物清单 ---"; ls -l; echo "--- SHA256 ---"; cat SHA256SUMS.txt
@@ -594,8 +648,10 @@ jobs:
           echo "已发布 v${V}"
 
           echo "--- 现有 Release（保留最近5条）---"
+          # R343：build-cache 是编译物料缓存的固定 tag，必须排除在"保留最近5条"之外，
+          # 否则第 6 次发布就会把 SDK 缓存连同 tag 一起删掉（--cleanup-tag）。
           gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[5:].[].tagName' > /tmp/old.txt
+            --jq 'sort_by(.createdAt) | reverse | map(select(.tagName != "build-cache")) | .[5:].[].tagName' > /tmp/old.txt
           while IFS= read -r t; do
             [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag --repo "$REPO" || true; }
           done < /tmp/old.txt

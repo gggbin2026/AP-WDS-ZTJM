@@ -128,13 +128,51 @@ try:
         '实桩 真跑 release.yml PYFMT 第二层（buildinfo↔扩展名↔SDK 系列）')
 finally: shutil.rmtree(T,ignore_errors=True)
 
+# ---- 3.5 R342 编译前锁定打包器（静态 + 真跑 release.yml 片段实桩） ----
+LCG342=rd('修改日志.md')
+chk('WANT_USE_APK' in W and 'ipk) WANT_USE_APK="n"' in W and 'apk) WANT_USE_APK="y"' in W
+    and 'CONFIG_USE_APK=${WANT_USE_APK}' in W and 'sed -i \'/^# CONFIG_USE_APK is not set$/d\'' in W,
+    'R342 准备包源码按 fmt 显式锁定 CONFIG_USE_APK（并处理 is not set 形态）')
+chk('defconfig 后打包器实际状态' in W and 'R342 打包器状态（编译前确认' in W
+    and '.config 打包器状态' in W and 'SDK bin 下 ztjm-suite 全部产物' in W,
+    'R342 三处诊断：defconfig 后状态 / 编译前预检 / 断言失败打印 config 与 bin 清单')
+chk('verify-package-magic.py "${{ matrix.fmt }}"' in W
+    and 'verify-package-magic.py auto R266/dist' in W,
+    'R342 不变量：原有双层包体真值断言未删未降级')
+chk('## R342 ·' in LCG342 and 'CONFIG_USE_APK' in LCG342
+    and '| R342 | 现行 |' in LCG342 and '411' in LCG342,
+    'R342 唯一日志增量：本轮要点 / 现行口径补充 / 变更历史 / 实证数字')
+
+# 真跑 release.yml 的打包器锁定片段
+lines=W.splitlines()
+st=next(i for i,l in enumerate(lines) if l.strip()=='case "${{ matrix.fmt }}" in')
+en=next(i for i in range(st,len(lines)) if 'R342 打包器锁定：' in lines[i])
+SEG='\n'.join(l[10:] if l.startswith(' '*10) else l for l in lines[st:en]).replace('${{ matrix.fmt }}','$FMT')
+def lock_probe(cfg, fmt):
+    d=tempfile.mkdtemp(prefix='ztjm-r342-lock-')
+    try:
+        open(d+'/.config','w').write(cfg)
+        r=subprocess.run(['sh','-c',SEG],input='',capture_output=True,text=True,cwd=d,
+                         env=dict(os.environ,FMT=fmt))
+        return open(d+'/.config').read(), r.returncode
+    finally: shutil.rmtree(d,ignore_errors=True)
+c1,rc1=lock_probe('CONFIG_PACKAGE_ztjm-suite=m\nCONFIG_USE_APK=y\n','ipk')
+chk(rc1==0 and 'CONFIG_USE_APK=n' in c1 and 'CONFIG_USE_APK=y' not in c1,
+    'R342 实桩 5.4/ipk：SDK 自带 CONFIG_USE_APK=y 被锁定为 n（真跑 release.yml 片段）')
+c2,rc2=lock_probe('CONFIG_PACKAGE_ztjm-suite=m\nCONFIG_USE_APK=n\n','apk')
+chk(rc2==0 and 'CONFIG_USE_APK=y' in c2,
+    'R342 实桩 6.18/apk：原为 n 被锁定为 y（不误伤 apk 口径）')
+c3,rc3=lock_probe('CONFIG_PACKAGE_ztjm-suite=m\n# CONFIG_USE_APK is not set\n','ipk')
+chk(rc3==0 and 'CONFIG_USE_APK=n' in c3 and 'is not set' not in c3,
+    'R342 实桩 # CONFIG_USE_APK is not set 形态也能被显式覆盖为 n')
+
 # ---- 4. 文档 / 护栏 / 不变量 ----
 chk('## R340 ·' in rd('修改日志.md') and '## 70.' in rd('修改日志.md') and '五之四十八' in rd('修改日志.md')
     and 'R340 详细配置清单' in CL and 'R340 变更摘要' in rd('修改日志.md')
     and all('R340' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
     '六文档 + 清单/摘要/日志/核验报告同步 R340')
 chk('R340' in DOC and '包体真值' in DOC,'现行口径唯一真源同步发布侧包体真值')
-chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==31,
+chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
     '自检第 58 项调用本复核脚本；30 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:
@@ -147,5 +185,5 @@ chk(not bad,'两仓红线快照逐字节未改')
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R340 复核通过：发布侧包体真值双层硬断言 / SDK 系列防串 / 清单不说谎 / 线上坏包形态当场判红 端到端实桩全部可复验')
+print('R342 复核通过：发布侧包体真值双层硬断言 / 编译前打包器锁定实桩 / SDK 系列防串 / 清单不说谎 / 线上坏包形态当场判红 端到端实桩全部可复验')
 PY

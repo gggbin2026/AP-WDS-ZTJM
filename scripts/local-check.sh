@@ -1193,5 +1193,8 @@ echo
 echo "== 59. R341 唯一日志硬护栏（41 份→1 份，以后只在此改增） =="
 sh scripts/verify-single-log.sh || fail=1
 echo
+echo "== 60. R343 自仓构建物料缓存（SDK 优先自仓拉 / 官方回退 / 清单校验实桩） =="
+sh scripts/verify-build-cache.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

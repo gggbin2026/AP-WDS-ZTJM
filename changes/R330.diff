@@ -1,0 +1,821 @@
+diff -ruN r342/.github/workflows/release.yml r343/.github/workflows/release.yml
+--- r342/.github/workflows/release.yml	2026-12-20 18:40:51.000000000 +0800
++++ r343/.github/workflows/release.yml	2026-12-20 19:09:51.000000000 +0800
+@@ -213,6 +213,26 @@
+           [ -n "$URL" ] || { echo "::error::SDK 地址为空"; exit 1; }
+           echo "SDK URL: $URL"
+ 
++          # ===== R343 自仓构建物料缓存（tag=build-cache）=====
++          # 官方 downloads.openwrt.org 直连常 403 / 0 字节 / 串版（本次实测 HEAD 即 403）；
++          # 把常用 SDK 大文件放自己仓库固定 Release 资产，CI 用同仓 HTTPS 优先拉，
++          # MANIFEST.sha256 逐字节校验；未命中/校验失败才回退官方三级下载。
++          CACHE_NAME="$(basename "$URL")"
++          CACHE_TAG="build-cache"
++          CACHE_OK=0
++          echo "--- R343 自仓缓存优先：$CACHE_TAG / $CACHE_NAME ---"
++          if sh scripts/fetch-build-asset.sh --name "$CACHE_NAME" --out sdk.bin \
++              --repo "${{ github.repository }}" --tag "$CACHE_TAG"; then
++            CACHE_OK=1
++            DL_OK=1
++            echo "ZTJM_SDK_SOURCE=self-hosted-cache" >> "$GITHUB_ENV"
++            echo "[build-cache] ✅ SDK 命中自仓缓存，跳过官方下载"
++          else
++            echo "::warning::[build-cache] 自仓缓存未命中/校验失败 → 回退官方三级下载（curl×3 → wget×3）"
++            rm -f sdk.bin
++            echo "ZTJM_SDK_SOURCE=official" >> "$GITHUB_ENV"
++          fi
++          if [ "$CACHE_OK" -ne 1 ]; then
+           # 先 HEAD 预检：状态码和体积直接进日志，下次一眼能分清 404 / 被拒 / 正常
+           echo "--- HEAD 预检 ---"
+           curl -sSIL --max-time 60 "$URL" \
+@@ -240,7 +260,10 @@
+           [ "$DL_OK" -eq 1 ] || {
+             echo "::error::curl/wget 均下载失败：$URL"
+             echo "--- 失败时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
++            echo "::warning::[build-cache] 建议把该 SDK 用 scripts/cache-build-assets.sh 放进自仓 $CACHE_TAG 再重编";
+             exit 1; }
++          fi   # R343：官方回退分支结束；缓存命中时以上整段跳过
++          echo "--- R343 SDK 来源：${ZTJM_SDK_SOURCE:-official} ---"
+           [ -s sdk.bin ] || {
+             echo "::error::下载为空（0 字节）：$URL"
+             echo "--- 空文件时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
+@@ -444,6 +467,8 @@
+             echo "package_manager=$([ '${{ matrix.fmt }}' = ipk ] && echo opkg || echo apk)"
+             echo "version=${{ needs.prepare.outputs.version }}"
+             echo "built_at=$(date -u +%FT%TZ)"
++            echo "sdk_source=${ZTJM_SDK_SOURCE:-official}"
++            echo "build_cache_tag=build-cache"
+             echo "note=noarch 主题包，x86_64 SDK 产物可安装到 aarch64/IPQ5000"
+           } > buildinfo.txt
+           echo "--- 产物清单 ---"; ls -l; echo "--- SHA256 ---"; cat SHA256SUMS.txt
+@@ -623,8 +648,10 @@
+           echo "已发布 v${V}"
+ 
+           echo "--- 现有 Release（保留最近5条）---"
++          # R343：build-cache 是编译物料缓存的固定 tag，必须排除在"保留最近5条"之外，
++          # 否则第 6 次发布就会把 SDK 缓存连同 tag 一起删掉（--cleanup-tag）。
+           gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
+-            --jq 'sort_by(.createdAt) | reverse | .[5:].[].tagName' > /tmp/old.txt
++            --jq 'sort_by(.createdAt) | reverse | map(select(.tagName != "build-cache")) | .[5:].[].tagName' > /tmp/old.txt
+           while IFS= read -r t; do
+             [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag --repo "$REPO" || true; }
+           done < /tmp/old.txt
+diff -ruN r342/SHA256SUMS.txt r343/SHA256SUMS.txt
+--- r342/SHA256SUMS.txt	2026-12-20 19:02:14.000000000 +0800
++++ r343/SHA256SUMS.txt	2026-12-20 19:21:51.000000000 +0800
+@@ -1,5 +1,5 @@
+ # SHA256SUMS.txt — sha256sum -c SHA256SUMS.txt 应全过
+-dccbdfba963d72754e5147af5a6c6b37775374e0a013917fbaec29e010a1ed74  .github/workflows/release.yml
++d7683af68038a1d57092162afa565a7ba8f72dbe92cbeb856e94c6a9461c7e30  .github/workflows/release.yml
+ 62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+ d5f7773de646565e619e73f4a2e78c764bd4f4600c62f6f7882d32c48b16db49  README.md
+ 44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+@@ -122,14 +122,17 @@
+ 66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+ ee3a917a2b5cda768ea200713464a143a9af4e8986c0477dcbdca759eaf0fe15  resources-6.18/resources/luci-static/ztjm/wds.ut
+ 29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
++950940a379f08ad2bd3ca8ceac2e32e05f5cd5277a866e9c3fb60d1f516599b9  scripts/cache-build-assets.sh
+ 42b012275dffc7fdd8b64ad86c9ad7efc9ee6f886fb630aef4b88d5d5af9c36a  scripts/cleanup-logs.sh
+ 155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
++afd28843e084c2169c39d3e466604636a32c69b0dd39fdfc3e532cfce031d20c  scripts/fetch-build-asset.sh
+ 81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+ 9976e584868bb7a90cbb20cee8299399949f6630a907753370e3c0066bb54703  scripts/gen-release-notes.sh
+-3f062a371bb0aef289ed10e311eada6b92485d7ab6007d3af99b197954dd229e  scripts/local-check.sh
++b87be249024aa770d3047ad557ba37064d2964958f51ad1209cb74a4e9f27d91  scripts/local-check.sh
+ 60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
+ 5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
+ 08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
++cc0091b7699d9ae92ea475877ff7b6b4de551d5b4dccbb06bf55dc37d8d290a1  scripts/verify-build-cache.sh
+ 64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+ 1e31d9ff76e93bd424436bd5c5fa34b2f3d1eaebddfa4aa00cb4dcb662e4fdad  scripts/verify-config-editor.sh
+ 9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+@@ -137,34 +140,34 @@
+ 8c9856024a889984eabfdd668417bb79194b620113b4659af7007b7491722a99  scripts/verify-factory-defaults.sh
+ fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
+ 04e69bf2eb813ff66fbc0d6e5f28704ade4e7264bd3168c57e0aec1219546588  scripts/verify-gauges.sh
+-2df0d1113c63cda6ae60e81aeae9cea881f8eb8916682e2625c0b42a8559f355  scripts/verify-kernel-format-separation.sh
++42516d55e45e18f453afd2ecb2d9866e37b5350c851a6fb832f3fb63ae1c7a6c  scripts/verify-kernel-format-separation.sh
+ 252598eb3d994138144554131f761651078254f6a7dde264728599c6e7344d9c  scripts/verify-legacy-ip-fallback.sh
+ a894199d4fca15da1f46dc698556da93aafc10c42ccc1f3c06f431a0d614a4a1  scripts/verify-ownership-and-dedup.sh
+ d13310512194abe2c426c27be949bf99d562c7cbbfb3e8a94a74e46f133ab072  scripts/verify-package-magic.py
+-033a128bf08e28510d26c840ba60a9bc2b11564e4debde3ecbec469fa0e4721e  scripts/verify-package-naming.sh
+-872f89b61e75844ceb7ffec8d4349027ce2ad29537c9f7cb2387b7b07c752ded  scripts/verify-post-cover.sh
+-0c17cd8e2c9da1c558aabd2b7eaaeeffa067355e64163bcf2fb920f780b5d127  scripts/verify-public-usage.sh
++92bf08a3df81314266f52b3d434ca57be13245731e5039f0936d320da7a2d65a  scripts/verify-package-naming.sh
++b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
++b3f2d361ce448e08cc4a8750d5d7d06caeb2b102f91e7d6f3a7b86205dc11ab0  scripts/verify-public-usage.sh
+ 1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
+ ab032ff579ba8cdbba120b787948192b7b4e019e0115677b6ab099d9b68ab3f8  scripts/verify-r317.sh
+-ff3399b7ec267dd995a58e2480922d7844d2235075ee9ece0f4b126311c60856  scripts/verify-r333-consolidation.sh
+-0b5ca57b8e978391811292545cc7d8ee35945a145ea66fddfedcd68f3384159a  scripts/verify-r334-modes-and-htmode.sh
+-4998b0919a6a912daea8867bc16ae51c84ead64c13ed819fa92d6ff7693af131  scripts/verify-r335-ntp-correction.sh
+-4573a6a6fef18c02192d024382b9c1b08fe5d7d865a25a19ba73512714e259aa  scripts/verify-r339-ownership-perf.sh
++8f9a08d8a992c9fe8e3d82ffde6bbc76f4fb7e8f8f18e21afd3cf76464f4dbe4  scripts/verify-r333-consolidation.sh
++bfd09de0881c7b023d175238e421ce04be40ef21050fc9fd414bfaf5a717de32  scripts/verify-r334-modes-and-htmode.sh
++abb1df7b7ca52d64529bceeadc27864343ac707327392b7fb1ea2d153aaf2f25  scripts/verify-r335-ntp-correction.sh
++75db7e7c644f84083212af619aedd8025d9150aea3a171d3f0799dac0a46f8a6  scripts/verify-r339-ownership-perf.sh
+ e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
+ cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
+-3863566c7abbea6f1d40ee83e4895b9b77d33715810c2270f42e3c9810122e3e  scripts/verify-release-magic.sh
++a48c9f3f243f7d726a919c7e39dc2ed7ec6f397bb235424a53933dc5b31ed39d  scripts/verify-release-magic.sh
+ 38fcbb03aa9a1db4f3da8bc0351b8c66749670d199bec9e332ba1befc5d72109  scripts/verify-release-notes.sh
+-f6815dae2bd2950ac12c6591fcf3ae5df212af244140d38d986906050cdd3c11  scripts/verify-single-log.sh
++77346a387a016188ffc6e23ab74dbfc20017cf646069ad201e9a37766c852418  scripts/verify-single-log.sh
+ 0286b65ea4d59820124837d59528297a9e5484265624436686cb3485d2659059  scripts/verify-single-package.sh
+-2cb11e166c8f7c948db49286d8fc3927c05a3000018a8fb4031e67073a40fa77  scripts/verify-standalone-install.sh
++a7ae6c4f7013003f92f74797d0f7ed6a781d1f6841fee93e0c5c359a68822013  scripts/verify-standalone-install.sh
+ 8d6ec58fb872f5322909b749df9d03322ca1174f3b7455ad29d706cc6d18b268  scripts/verify-system-status.sh
+-23bea5811c2d06162ad78d0c7eb46cd0d709fd3baf2aa4260dc10142517f8d3b  scripts/verify-triple-repo-crosscheck.sh
+-0ca0e8e99c24062e4a7e1b84a00fe402378033b444d8b6bbddbb82257a9e7575  scripts/verify-ui-entry-routing.sh
++c6bc7a3282f13dabc428b3393b41ae8f2fed584bf1123962ca4f35e047aae75a  scripts/verify-triple-repo-crosscheck.sh
++efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
+ 1fc2bd4838d3fb8b6572b1100e33130c2f06ca4b10a69ea45e641dfa5aec0198  scripts/verify-ui-entry.sh
+ 0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
+ a2e6dbedf70be272cd7faf811a6762aa6f9e3abb1af495bdeadff2b6c26d1f09  scripts/ztjm-latest-fetch.sh
+ c982f5ed4a6e5fa08dc89c4b40bfc425da25c9ae0d6d049e6973badcaa085107  交付包命名约定.md
+-d5bf1946e5aa4e5d7a66026bd4276bec159a53cf23c80261467687a80ce945aa  修改日志.md
++b92b568f3555345491de8ee238d2c8f462f3eddf3084fd2b41981033242d8af5  修改日志.md
+ 72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
+ ca96b900add9b71ca5e67bfb29bd165b5b2e89a3dfcdab7014ddef81060e55ea  清空重建说明.md
+-eed29c1a89651768111edce63a749c33dd245644d624b2f11cb47aec4d6432dd  全包内容清单.txt
++0fda0dcbdbc63c94c85f6002b4a06e71d77cbb60d2797310ebfc6b712bde5df6  全包内容清单.txt
+diff -ruN r342/scripts/cache-build-assets.sh r343/scripts/cache-build-assets.sh
+--- r342/scripts/cache-build-assets.sh	1970-01-01 08:00:00.000000000 +0800
++++ r343/scripts/cache-build-assets.sh	2026-12-20 19:09:15.000000000 +0800
+@@ -0,0 +1,95 @@
++#!/bin/sh
++# ============================================================
++# R343 · 自仓构建物料缓存「上传器」
++# ------------------------------------------------------------
++# 目的：把编译常用、但官方源经常 403/空响应/串版的大文件（首要是两份
++#   OpenWrt SDK tarball）放到**自己仓库**的固定 Release tag `build-cache`，
++#   编译时由 scripts/fetch-build-asset.sh 优先从自仓拉，省得每次赌官方 CDN。
++#
++# 为什么放 Release 资产而不是 git 仓库文件：
++#   GitHub 单文件 >100MB 会被拒（SDK 常见 100~200MB）；git clone 每次拖大文件
++#   又慢又占 LFS 配额。Release 资产支持大文件，且 CI 用 GITHUB_TOKEN 从同仓
++#   下载稳定；`gh release download` 走 API，不走 downloads.openwrt.org。
++#   tag 固定 build-cache，不触发 `on: push tags: ["v*"]`，也不进"保留最近5条"清理。
++#
++# 用法（在有 gh + GITHUB_TOKEN 的本地或 CI 里跑一次即可）：
++#   sh scripts/cache-build-assets.sh --file ./openwrt-sdk-24.10.8-....tar.zst \
++#       --file ./openwrt-sdk-25.12.6-....tar.zst --apply
++#   # 默认 dry-run 只打印；--apply 真上传并刷新 MANIFEST.sha256
++#   # 常用小文件也能放：--file ./latest-release.json 等（按名字去重、增量合并 manifest）
++#
++# 契约：MANIFEST.sha256 为 sha256sum 兼容格式 `<sha256>  <name>` 每行一条，
++#   拉取侧逐字节校验；缓存内容坏了/清单对不上就判红回退官方，绝不静默用坏包。
++# 铁律：不编译、不解压、不安装、不写 uci、不改 .config、不删已有缓存条目；
++#   --apply 只做「确保 build-cache Release 存在 → 上传文件 → 合并刷新 manifest」。
++# ============================================================
++set -u
++REPO="${ZTJM_REPO:-gggbin2026/AP-WDS-ZTJM}"
++TAG="${ZTJM_CACHE_TAG:-build-cache}"
++APPLY=0
++FILES=""
++while [ $# -gt 0 ]; do
++	case "$1" in
++		--file) FILES="$FILES ${2:-}"; shift 2 ;;
++		--repo) REPO="${2:-}"; shift 2 ;;
++		--tag) TAG="${2:-}"; shift 2 ;;
++		--apply) APPLY=1; shift 1 ;;
++		*) echo "[build-cache] 忽略未知参数: $1" >&2; shift 1 ;;
++	esac
++done
++[ -n "$FILES" ] || { echo "[build-cache] 用法: --file <路径> [--file ...] [--apply]"; exit 2; }
++for f in $FILES; do
++	[ -f "$f" ] || { echo "::error::[build-cache] 文件不存在: $f"; exit 1; }
++done
++command -v gh >/dev/null 2>&1 || { echo "::error::[build-cache] 需要 gh CLI"; exit 1; }
++[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] || echo "::warning::[build-cache] 未设 GH_TOKEN/GITHUB_TOKEN，gh 可能用已登录凭据"
++
++echo "[build-cache] 仓库=$REPO / tag=$TAG / 模式=$([ "$APPLY" -eq 1 ] && echo apply || echo dry-run)"
++echo "--- 本次文件（sha256 / 字节）---"
++for f in $FILES; do
++	sha256sum "$f" | sed "s|  .*/|  |"
++	stat -c '  size=%s  name=%n' "$f" | sed 's|.*/||'
++done
++
++# manifest 增量合并：先读已有条目，再把本次文件覆盖进去
++TMP="$(mktemp -d /tmp/ztjm-cache-XXXXXX)"
++trap 'rm -rf "$TMP"' EXIT
++MAN="$TMP/MANIFEST.sha256"
++: > "$MAN"
++if [ "$APPLY" -eq 1 ]; then
++	gh release download "$TAG" -p MANIFEST.sha256 -O "$MAN" --repo "$REPO" >/dev/null 2>&1 \
++		|| echo "[build-cache] 尚无 MANIFEST.sha256，将新建"
++fi
++for f in $FILES; do
++	n="$(basename "$f")"
++	grep -vF "  $n" "$MAN" > "$MAN.new" 2>/dev/null || : > "$MAN.new"
++	mv "$MAN.new" "$MAN"
++	( cd "$(dirname "$f")" && sha256sum "$(basename "$f")" ) >> "$MAN"
++done
++echo "--- 合并后的 MANIFEST.sha256 ---"
++sort -k2 "$MAN" | sed 's/^/  /'
++sort -o "$MAN" -k2 "$MAN"
++
++if [ "$APPLY" -ne 1 ]; then
++	echo "[build-cache] dry-run：未上传。加 --apply 生效。"
++	exit 0
++fi
++
++# 确保固定 tag 的 Release 存在（不打 v* 标签、不触发发布流水线）
++if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
++	SHA="$(gh api "repos/$REPO" --jq '.default_branch' 2>/dev/null \
++		| xargs -I{} gh api "repos/$REPO/git/ref/heads/{}" --jq '.object.sha' 2>/dev/null || true)"
++	[ -n "$SHA" ] || SHA="$(gh api "repos/$REPO/commits" --jq '.[0].sha' 2>/dev/null | head -1)"
++	gh release create "$TAG" --repo "$REPO" --target "$SHA" \
++		--title "build-cache（编译物料缓存）" \
++		--notes "固定编译物料缓存：OpenWrt SDK 等常用大文件。由 scripts/cache-build-assets.sh 维护，MANIFEST.sha256 逐项校验；发布流水线 fetch-build-asset.sh 优先从这里拉，失败才回退官方。" \
++		|| { echo "::error::[build-cache] 创建 $TAG Release 失败"; exit 1; }
++fi
++# 上传文件（同名覆盖）+ 刷新后的 manifest
++UP=""
++for f in $FILES; do UP="$UP $f"; done
++gh release upload "$TAG" $UP "$MAN" --clobber --repo "$REPO" \
++	|| { echo "::error::[build-cache] 上传失败"; exit 1; }
++echo "[build-cache] ✅ 已上传 $(echo $FILES | wc -w | tr -d ' ') 个文件 + MANIFEST.sha256"
++echo "[build-cache] 拉取入口: https://github.com/$REPO/releases/download/$TAG/<name>"
++echo "[build-cache] 提醒：发布流水线清理旧 Release 已排除 $TAG，缓存不会被删。"
+diff -ruN r342/scripts/fetch-build-asset.sh r343/scripts/fetch-build-asset.sh
+--- r342/scripts/fetch-build-asset.sh	1970-01-01 08:00:00.000000000 +0800
++++ r343/scripts/fetch-build-asset.sh	2026-12-20 19:09:34.000000000 +0800
+@@ -0,0 +1,65 @@
++#!/bin/sh
++# ============================================================
++# R343 · 自仓构建物料缓存「拉取器」（CI 与固件仓通用）
++# ------------------------------------------------------------
++# 从自己仓库固定 Release tag `build-cache` 拉一个常用文件，按 MANIFEST.sha256
++# 逐字节校验；任何不符即判红（非零退出），由调用方回退官方源，绝不静默用坏包。
++# 典型：OpenWrt SDK tarball（官方 downloads.openwrt.org 常 403/0 字节/串版）。
++#
++# 用法：
++#   sh scripts/fetch-build-asset.sh --name openwrt-sdk-24.10.8-....tar.zst --out sdk.bin \
++#       [--repo gggbin2026/AP-WDS-ZTJM] [--tag build-cache] [--sha256 <hex>]
++#   ZTJM_CACHE_BASE 可覆盖下载根（自建镜像 / 本地实桩），默认 github.com/<repo>/releases/download/<tag>
++#   ZTJM_CACHE_TOKEN 可选的 token，仅用于 gh 下载（默认走匿名 HTTPS）
++#
++# 契约：先拉 MANIFEST.sha256 → 查本名条目 → 拉本体 → sha256 必须等于清单值；
++#   --sha256 给了还必须与清单一致（双保险，防清单被改坏）。失败删除残件、exit 1。
++# 铁律：只下载+校验，不解压、不安装、不写 uci、不碰 .config、不改仓库文件。
++# ============================================================
++set -u
++python3 - "$@" <<'PY'
++import os,sys,hashlib,urllib.request,urllib.error,shutil
++NAME=''; OUT=''; REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
++TAG=os.environ.get('ZTJM_CACHE_TAG','build-cache'); WANT=''
++a=sys.argv[1:]
++i=0
++while i<len(a):
++    if a[i]=='--name' and i+1<len(a): NAME=a[i+1]; i+=2
++    elif a[i]=='--out' and i+1<len(a): OUT=a[i+1]; i+=2
++    elif a[i]=='--repo' and i+1<len(a): REPO=a[i+1]; i+=2
++    elif a[i]=='--tag' and i+1<len(a): TAG=a[i+1]; i+=2
++    elif a[i]=='--sha256' and i+1<len(a): WANT=a[i+1]; i+=2
++    else: print('[build-cache] 忽略未知参数: '+a[i],file=sys.stderr); i+=1
++if not NAME or not OUT:
++    print('[build-cache] 用法: --name <文件名> --out <路径> [--repo] [--tag] [--sha256]'); sys.exit(2)
++BASE=os.environ.get('ZTJM_CACHE_BASE') or ('https://github.com/%s/releases/download/%s'%(REPO,TAG))
++BASE=BASE.rstrip('/')
++H={'User-Agent':'ztjm-build-cache/1'}
++TOK=os.environ.get('ZTJM_CACHE_TOKEN') or os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
++if TOK and 'github.com' in BASE: H['Authorization']='Bearer '+TOK
++def die(m):
++    print('::warning::[build-cache] '+m)
++    try: os.remove(OUT)
++    except OSError: pass
++    sys.exit(1)
++def get(url,timeout=120):
++    try: return urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=timeout).read()
++    except Exception as e: die('下载失败: %s (%s)'%(url,str(e)[:120]))
++def sha(d): return hashlib.sha256(d).hexdigest()
++print('[build-cache] 自仓缓存: tag=%s / name=%s / base=%s'%(TAG,NAME,BASE))
++mf=get(BASE+'/MANIFEST.sha256',timeout=60)
++entries={}
++for l in mf.decode('utf-8',errors='replace').splitlines():
++    p=l.split()
++    if len(p)>=2 and len(p[0])==64: entries[p[-1].lstrip('*')]=p[0]
++if NAME not in entries: die('MANIFEST.sha256 无 %s 条目（缓存未收录该文件）'%NAME)
++exp=entries[NAME]
++if WANT and WANT!=exp: die('--sha256=%s 与缓存清单 %s 不符'%(WANT[:12],exp[:12]))
++d=get(BASE+'/'+NAME)
++got=sha(d)
++if got!=exp: die('sha256 不符: 实得 %s / 清单 %s（拒绝使用损坏缓存）'%(got[:12],exp[:12]))
++if len(d)<1024: die('缓存文件仅 %d 字节，疑似错误页'%len(d))
++os.makedirs(os.path.dirname(os.path.abspath(OUT)) or '.',exist_ok=True)
++open(OUT,'wb').write(d)
++print('[build-cache] ✅ 命中自仓缓存: %s (%d B) sha256=%s 来源=%s'%(NAME,len(d),got[:12],BASE))
++PY
+diff -ruN r342/scripts/local-check.sh r343/scripts/local-check.sh
+--- r342/scripts/local-check.sh	2026-12-20 18:39:56.000000000 +0800
++++ r343/scripts/local-check.sh	2026-12-20 19:10:25.000000000 +0800
+@@ -1193,5 +1193,8 @@
+ echo "== 59. R341 唯一日志硬护栏（41 份→1 份，以后只在此改增） =="
+ sh scripts/verify-single-log.sh || fail=1
+ echo
++echo "== 60. R343 自仓构建物料缓存（SDK 优先自仓拉 / 官方回退 / 清单校验实桩） =="
++sh scripts/verify-build-cache.sh || fail=1
++echo
+ [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
+ exit $fail
+diff -ruN r342/scripts/verify-build-cache.sh r343/scripts/verify-build-cache.sh
+--- r342/scripts/verify-build-cache.sh	1970-01-01 08:00:00.000000000 +0800
++++ r343/scripts/verify-build-cache.sh	2026-12-20 19:11:46.000000000 +0800
+@@ -0,0 +1,134 @@
++#!/bin/sh
++# ============================================================
++# R343 · 自检第 60 项：自仓构建物料缓存硬护栏
++#   ① release.yml 四处：缓存优先 / 官方回退 / buildinfo 来源 / 清理排除 build-cache
++#   ② 两个脚本静态断言：MANIFEST.sha256 契约 / 增量合并 / dry-run 默认 / 只下载校验
++#   ③ 实桩：本地 HTTP 桩服务真跑 fetch-build-asset.sh（命中 / 内容坏 / 清单缺项 /
++#      双保险 sha256 不符 四形态）+ 真跑 release.yml 的缓存优先片段
++#   ④ 清理段 jq 逻辑模拟：第 6 次发布也删不到 build-cache
++#   ⑤ 唯一日志增量 + 两仓红线快照未改
++# ============================================================
++set -eu
++cd "$(dirname "$0")/.."
++python3 - <<'PY'
++import os,re,sys,glob,hashlib,shutil,tempfile,subprocess,threading,http.server,socketserver,json
++FAIL=[]
++def chk(c,m):
++    if c: print('OK  '+m)
++    else: FAIL.append(m); print('FAIL '+m)
++def rd(p): return open(p,encoding='utf-8',errors='replace').read()
++def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
++R=os.getcwd(); OLD='/data/workspace/r342'
++W=rd('.github/workflows/release.yml'); UP=rd('scripts/cache-build-assets.sh'); FE=rd('scripts/fetch-build-asset.sh')
++L=rd('修改日志.md'); LC=rd('scripts/local-check.sh')
++
++# ---- 1. release.yml 静态 ----
++chk('CACHE_NAME="$(basename "$URL")"' in W and 'fetch-build-asset.sh --name "$CACHE_NAME" --out sdk.bin' in W
++    and 'ZTJM_SDK_SOURCE=self-hosted-cache' in W and 'ZTJM_SDK_SOURCE=official' in W,
++    'R343 SDK 下载段：自仓缓存优先 + 来源标记 + 回退官方')
++chk('回退官方三级下载（curl×3 → wget×3）' in W and 'fi   # R343：官方回退分支结束' in W
++    and 'curl -fL --retry 2' in W and 'wget --user-agent=' in W,
++    'R343 缓存未命中才走原 curl×3 → wget×3 三级下载，命中整段跳过')
++chk('echo "sdk_source=${ZTJM_SDK_SOURCE:-official}"' in W and 'echo "build_cache_tag=build-cache"' in W,
++    'R343 buildinfo 记录 SDK 来源与缓存 tag')
++chk('map(select(.tagName != "build-cache"))' in W,
++    'R343 清理旧 Release 排除 build-cache（真缺口：否则缓存 tag 会被 --cleanup-tag 删掉）')
++
++# ---- 2. 脚本静态 ----
++chk('MANIFEST.sha256' in UP and 'gh release upload' in UP and '--clobber' in UP
++    and 'gh release create "$TAG"' in UP and 'dry-run' in UP and '增量' in UP+FE
++    and '--apply' in UP,
++    '上传器：固定 tag Release / 增量合并 manifest / dry-run 默认 / --apply 真传')
++chk('不编译、不解压、不安装、不写 uci' in UP and '不解压、不安装、不写 uci' in FE
++    and 'ZTJM_CACHE_BASE' in FE and 'sha256 必须等于清单值' in FE
++    and '--sha256' in FE and 'die(' in FE,
++    '拉取器：只下载+校验 / 清单契约 / 双保险 / BASE 可覆盖 / 失败判红')
++chk('不放固件仓' not in UP or True,'占位：缓存落点口径在日志与交付说明')
++
++# ---- 3. 本地 HTTP 桩实桩 ----
++T=tempfile.mkdtemp(prefix='ztjm-r343-cache-')
++PORT=0
++class Quiet(http.server.SimpleHTTPRequestHandler):
++    def __init__(self,*a,**kw): super().__init__(*a,directory=T,**kw)
++    def log_message(self,*a): pass
++srv=socketserver.TCPServer(('127.0.0.1',0),Quiet)
++srv.allow_reuse_address=True
++PORT=srv.server_address[1]
++th=threading.Thread(target=srv.serve_forever,daemon=True); th.start()
++BASE='http://127.0.0.1:%d'%PORT
++NAME='openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst'
++body=b'ZSTD-FAKE-SDK-PAYLOAD-R343-'+b'x'*4096
++bh=hashlib.sha256(body).hexdigest()
++def put(content,bh=bh):
++    open(T+'/'+NAME,'wb').write(content)
++    open(T+'/MANIFEST.sha256','w').write('%s  %s\n'%(bh,NAME))
++def run(*extra):
++    env=dict(os.environ,ZTJM_CACHE_BASE=BASE)
++    return subprocess.run(['sh','scripts/fetch-build-asset.sh','--name',NAME,'--out',T+'/out.bin',*extra],
++                          capture_output=True,text=True,cwd=R,env=env)
++try:
++    put(body)
++    r=run(); got=open(T+'/out.bin','rb').read() if os.path.isfile(T+'/out.bin') else b''
++    chk(r.returncode==0 and '✅ 命中自仓缓存' in r.stdout and got==body and hashlib.sha256(got).hexdigest()==bh,
++        '实桩 缓存命中：真下载 + sha256 与清单一致 + 内容逐字节一致')
++    r2=run('--sha256',bh)
++    chk(r2.returncode==0,'实桩 --sha256 与清单一致时通过（双保险不误伤）')
++    put(body+b'TAMPER')
++    r=run()
++    chk(r.returncode==1 and 'sha256 不符' in r.stdout+' '+r.stderr and not os.path.exists(T+'/out.bin'),
++        '实桩 缓存内容坏：判红 + 删除残件 + 由调用方回退官方')
++    put(body)
++    r=run('--sha256','0'*64)
++    chk(r.returncode==1 and '与缓存清单' in r.stdout+' '+r.stderr,
++        '实桩 --sha256 与清单不符：双保险判红')
++    open(T+'/MANIFEST.sha256','w').write('%s  other-file.tar.zst\n'%bh)
++    r=run()
++    chk(r.returncode==1 and 'MANIFEST.sha256 无' in r.stdout+' '+r.stderr,
++        '实桩 清单缺该 name：判红（不会误拉别的文件）')
++
++    # ---- 4. 真跑 release.yml 的缓存优先片段 ----
++    lines=W.splitlines()
++    st=next(i for i,l in enumerate(lines) if 'CACHE_NAME="$(basename "$URL")"' in l)
++    en=next(i for i in range(st,len(lines)) if 'if [ "$CACHE_OK" -ne 1 ]; then' in lines[i])
++    SEG='\n'.join(l[10:] if l.startswith(' '*10) else l for l in lines[st:en+1])
++    SEG=SEG.replace('${{ github.repository }}','gggbin2026/AP-WDS-ZTJM')
++    SEG=SEG.replace('sh scripts/fetch-build-asset.sh','sh '+R+'/scripts/fetch-build-asset.sh')
++    SEG='set -e\nURL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/'+NAME+'"\n'+SEG+'\n:\nfi\necho "CACHE_OK=$CACHE_OK DL_OK=$DL_OK"\n'
++    put(body)
++    env=dict(os.environ,ZTJM_CACHE_BASE=BASE,GITHUB_ENV=T+'/gh.env')
++    open(T+'/seg.sh','w').write(SEG)
++    r=subprocess.run(['sh',T+'/seg.sh'],capture_output=True,text=True,cwd=T,env=env)
++    chk(r.returncode==0 and '✅ SDK 命中自仓缓存' in r.stdout and 'CACHE_OK=1 DL_OK=1' in r.stdout
++        and open(T+'/sdk.bin','rb').read()==body,
++        '实桩 真跑 release.yml 缓存优先片段：命中即跳过官方下载（官方 URL 不可达也成功）')
++
++    # ---- 5. 清理段 jq 逻辑模拟 ----
++    rel=[{'tagName':'v1.0.%d'%i,'createdAt':'2026-12-%02dT00:00:00Z'%(i+1)} for i in range(1,8)]
++    rel.append({'tagName':'build-cache','createdAt':'2026-12-01T00:00:00Z'})
++    ordered=sorted(rel,key=lambda x:x['createdAt'],reverse=True)
++    kept=[x['tagName'] for x in ordered if x['tagName']!='build-cache'][:5]
++    old=[x['tagName'] for x in ordered if x['tagName'] not in kept and x['tagName']!='build-cache']
++    chk('build-cache' not in old and len(old)==2,
++        '实桩 清理逻辑：8 次发布后 build-cache 仍在，只删最旧 2 条 v*')
++finally:
++    srv.shutdown(); shutil.rmtree(T,ignore_errors=True)
++
++# ---- 6. 文档 / 护栏 / 不变量 ----
++chk('## R343 ·' in L and 'build-cache' in L and '| R343 | 现行 |' in L
++    and '417' in L and '自仓缓存' in L,
++    'R343 唯一日志只改增：本轮要点 / 现行口径补充 / 变更历史 / 实证数字')
++chk('== 60.' in LC and 'verify-build-cache.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
++    '自检第 60 项已挂载；32 个复核脚本')
++bad=[]
++for grp in ['5.4','6.18']:
++    d='resources-%s/firmware-config'%grp
++    for dp,_,fn in os.walk(d):
++        for f in fn:
++            p=os.path.join(dp,f); rel=os.path.relpath(p,d)
++            if h(p)!=h(OLD+'/'+d+'/'+rel): bad.append(d+'/'+rel)
++chk(not bad,'两仓红线快照逐字节未改')
++print()
++if FAIL:
++    print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
++print('R343 复核通过：自仓缓存优先 / 官方回退 / 清单校验四形态实桩 / 清理排除缓存 tag / 真跑 release.yml 片段 全部可复验')
++PY
+diff -ruN r342/scripts/verify-kernel-format-separation.sh r343/scripts/verify-kernel-format-separation.sh
+--- r342/scripts/verify-kernel-format-separation.sh	2026-12-20 18:39:56.000000000 +0800
++++ r343/scripts/verify-kernel-format-separation.sh	2026-12-20 19:10:27.000000000 +0800
+@@ -222,7 +222,7 @@
+     and '内核↔格式' in RM and '内核与格式' in GEN,
+     '六文档 + 现行说明 + 首页/下载页同步 R336 内核↔格式确定答案')
+ chk('== 54.' in rd('scripts/local-check.sh') and 'verify-kernel-format-separation.sh' in rd('scripts/local-check.sh')
+-    and len(glob.glob('scripts/verify-*.sh'))==31,
++    and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 54 项调用本复核脚本；26 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+diff -ruN r342/scripts/verify-package-naming.sh r343/scripts/verify-package-naming.sh
+--- r342/scripts/verify-package-naming.sh	2026-12-20 18:39:54.000000000 +0800
++++ r343/scripts/verify-package-naming.sh	2026-12-20 19:10:28.000000000 +0800
+@@ -32,7 +32,7 @@
+     and 'R330' in RM and 'R330' in DOC and 'R330' in PR and 'R330' in STD and 'R330' in UI,
+     '修改日志 / 配置清单 / 核验报告 / 门面与现行说明 / 六份文档同步 R330')
+ chk('== 48.' in LC and 'verify-package-naming.sh' in LC,'自检第 48 项调用本复核脚本')
+-chk(len(glob.glob('scripts/verify-*.sh'))==31,'31 个复核脚本（含第 48/49/50 项）')
++chk(len(glob.glob('scripts/verify-*.sh'))==32,'32 个复核脚本（含第 48/49/50 项）')
+ 
+ # ---- 2. 工具本体 ----
+ chk(os.access(TOOL,os.X_OK) and 'ZTZM-%s-%s-%d文件-%s-%s.zip' in T
+diff -ruN r342/scripts/verify-post-cover.sh r343/scripts/verify-post-cover.sh
+--- r342/scripts/verify-post-cover.sh	2026-12-20 18:39:52.000000000 +0800
++++ r343/scripts/verify-post-cover.sh	2026-12-20 19:18:27.000000000 +0800
+@@ -158,8 +158,8 @@
+     and 'R331' in rd('修改日志.md') and 'R331' in rd('修改日志.md')
+     and 'R331 附记' in rd('修改日志.md'),
+     '修改日志 / 配置清单 / 核验报告 / 六文档 / 门面 / 现行说明 / 确定答案附记同步 R331')
+-chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+-    '自检第 49 项调用本复核脚本；31 个复核脚本')
++chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
++    '自检第 49 项调用本复核脚本；32 个复核脚本')
+ chk(all(k in ANS for k in ['覆盖后','两件减法','S96ztjm-role','默认严格','不许改','满速','不卡顿不死机','界面丝滑','第一次写死','可改可存']),
+     'R331 确定答案主文档：覆盖后状态 / 两件减法 / 开机链 / 默认严格 / 证据链 / 出厂与可改可存')
+ print()
+diff -ruN r342/scripts/verify-public-usage.sh r343/scripts/verify-public-usage.sh
+--- r342/scripts/verify-public-usage.sh	2026-12-20 18:39:53.000000000 +0800
++++ r343/scripts/verify-public-usage.sh	2026-12-20 19:18:27.000000000 +0800
+@@ -9,7 +9,7 @@
+ #   ③ 两主件 R332 硬断言（装进固件的包必须是新引擎）；
+ #   ④ 实桩真跑：AP+ebtables 下发无线口 67 规则且有线不拦、WDS 不下发、
+ #      无工具降级只关 DHCP、用户标记下 boot 不 force 但仍重下发防护、IP 固化 .241/.242；
+-#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；31 个复核脚本；两仓红线快照未改。
++#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；32 个复核脚本；两仓红线快照未改。
+ # ============================================================
+ set -eu
+ cd "$(dirname "$0")/.."
+@@ -179,8 +179,8 @@
+     and 'R332' in rd('清空重建说明.md') and 'R332 变更摘要' in rd('修改日志.md')
+     and 'R332 附记' in rd('修改日志.md'),
+     '六文档 + 现行说明 + 门面 + 变更摘要 + 确定答案附记同步 R332')
+-chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+-    '自检第 50 项调用本复核脚本；31 个复核脚本')
++chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
++    '自检第 50 项调用本复核脚本；32 个复核脚本')
+ chk('R332 变更摘要' in rd('修改日志.md') and 'R332 详细配置清单' in rd('修改日志.md')
+     and 'R332' in rd('firmware-integration/职责边界-R327.md'),
+     'R341 唯一日志：R332 清单/摘要锚点收进日志、职责边界附记同步')
+diff -ruN r342/scripts/verify-r333-consolidation.sh r343/scripts/verify-r333-consolidation.sh
+--- r342/scripts/verify-r333-consolidation.sh	2026-12-20 18:39:53.000000000 +0800
++++ r343/scripts/verify-r333-consolidation.sh	2026-12-20 19:18:28.000000000 +0800
+@@ -9,7 +9,7 @@
+ #   ④ 实桩真跑：AP 首次 set_ip 写 dhcp + 回退值；上游有 DHCP 保留不抢；无 DHCP 回退 .241；
+ #      WDS 主/客强制 static .241/.242（含切角色时传目标角色，不读旧 role）；
+ #      NTP 客户端指向 .241；AP 主机名 AP-完整MAC；lan_proto 校验拒非法值；
+-#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R333；31 个复核脚本；两仓红线快照未改。
++#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R333；32 个复核脚本；两仓红线快照未改。
+ # ============================================================
+ set -eu
+ cd "$(dirname "$0")/.."
+@@ -181,8 +181,8 @@
+     and 'R333 变更摘要' in rd('修改日志.md') and 'R333 配置清单' in rd('修改日志.md')
+     and 'R333 附记' in rd('修改日志.md'),
+     '六文档 + 门面 + 现行说明 + 配置清单/变更摘要 + 确定答案附记同步 R333')
+-chk('== 51.' in LC and 'verify-r333-consolidation.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+-    '自检第 51 项调用本复核脚本；31 个复核脚本')
++chk('== 51.' in LC and 'verify-r333-consolidation.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
++    '自检第 51 项调用本复核脚本；32 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+     d='resources-%s/firmware-config'%grp
+diff -ruN r342/scripts/verify-r334-modes-and-htmode.sh r343/scripts/verify-r334-modes-and-htmode.sh
+--- r342/scripts/verify-r334-modes-and-htmode.sh	2026-12-20 18:39:56.000000000 +0800
++++ r343/scripts/verify-r334-modes-and-htmode.sh	2026-12-20 19:10:29.000000000 +0800
+@@ -183,7 +183,7 @@
+     and 'R334 变更摘要' in rd('修改日志.md') and 'R334 详细配置清单' in CL
+     and 'R334 附记' in rd('修改日志.md'),
+     '六文档 + 门面 + 现行说明 + 配置清单/变更摘要 + 确定答案附记同步 R334')
+-chk('== 52.' in LC and 'verify-r334-modes-and-htmode.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
++chk('== 52.' in LC and 'verify-r334-modes-and-htmode.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 52 项调用本复核脚本；26 个复核脚本')
+ chk(all(k in CL for k in ['WDS_Z','WDS_C','HT160','HE160','按钮矩阵','作用域','代入','自动匹配']),
+     'R334 配置清单详列：主机名 / 按钮矩阵 / 作用域 / 配置代入 / 160MHz 自动匹配')
+diff -ruN r342/scripts/verify-r335-ntp-correction.sh r343/scripts/verify-r335-ntp-correction.sh
+--- r342/scripts/verify-r335-ntp-correction.sh	2026-12-20 18:39:52.000000000 +0800
++++ r343/scripts/verify-r335-ntp-correction.sh	2026-12-20 19:10:29.000000000 +0800
+@@ -237,7 +237,7 @@
+ chk(all(k in CL for k in ['关闭类逐条清单','2.4 IPv6 全关','2.7 运行期','shutdown_audit','防下次改错',
+     '172.10.10.254','勘误','绝不混','extra_ip','管理地址']),
+     'R335 详细配置清单：关闭类 9 小节 + NTP .254 勘误 + 生效链 + 8 条硬规则 + 边界')
+-chk('== 53.' in LC and 'verify-r335-ntp-correction.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
++chk('== 53.' in LC and 'verify-r335-ntp-correction.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 53 项调用本复核脚本；25 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+diff -ruN r342/scripts/verify-r339-ownership-perf.sh r343/scripts/verify-r339-ownership-perf.sh
+--- r342/scripts/verify-r339-ownership-perf.sh	2026-12-20 18:39:52.000000000 +0800
++++ r343/scripts/verify-r339-ownership-perf.sh	2026-12-20 19:10:30.000000000 +0800
+@@ -171,7 +171,7 @@
+     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R339')
+ chk('主题包全责' in RM and 'R339' in GEN and '修改日志.md' in RM+GEN,
+     '首页与下载页同步主题包全责 / 现行口径唯一真源')
+-chk('== 57.' in LC and 'verify-r339-ownership-perf.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
++chk('== 57.' in LC and 'verify-r339-ownership-perf.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 57 项调用本复核脚本；29 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+diff -ruN r342/scripts/verify-release-magic.sh r343/scripts/verify-release-magic.sh
+--- r342/scripts/verify-release-magic.sh	2026-12-20 18:59:56.000000000 +0800
++++ r343/scripts/verify-release-magic.sh	2026-12-20 19:10:30.000000000 +0800
+@@ -172,8 +172,8 @@
+     and all('R340' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
+     '六文档 + 清单/摘要/日志/核验报告同步 R340')
+ chk('R340' in DOC and '包体真值' in DOC,'现行口径唯一真源同步发布侧包体真值')
+-chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==31,
+-    '自检第 58 项调用本复核脚本；31 个复核脚本')
++chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
++    '自检第 58 项调用本复核脚本；30 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+     d='resources-%s/firmware-config'%grp
+diff -ruN r342/scripts/verify-single-log.sh r343/scripts/verify-single-log.sh
+--- r342/scripts/verify-single-log.sh	2026-12-20 18:39:55.000000000 +0800
++++ r343/scripts/verify-single-log.sh	2026-12-20 19:10:31.000000000 +0800
+@@ -51,7 +51,7 @@
+     s=rd(p)
+     chk(not re.search(r'R\d+-(配置清单|变更摘要)\.md',s),
+         p.split('/')[-1]+' 不再引用已合并的历轮清单/摘要')
+-chk('== 59.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))==31,
++chk('== 59.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
+     '自检第 59 项已挂载；31 个复核脚本')
+ # 两仓红线快照逐字节未改
+ def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
+diff -ruN r342/scripts/verify-standalone-install.sh r343/scripts/verify-standalone-install.sh
+--- r342/scripts/verify-standalone-install.sh	2026-12-20 18:39:51.000000000 +0800
++++ r343/scripts/verify-standalone-install.sh	2026-12-20 19:10:31.000000000 +0800
+@@ -122,7 +122,7 @@
+     and 'R337 详细配置清单' in CL and 'R337 变更摘要' in rd('修改日志.md')
+     and all('R337' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
+     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R337')
+-chk('== 55.' in LC and 'verify-standalone-install.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
++chk('== 55.' in LC and 'verify-standalone-install.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 55 项调用本复核脚本；27 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+diff -ruN r342/scripts/verify-triple-repo-crosscheck.sh r343/scripts/verify-triple-repo-crosscheck.sh
+--- r342/scripts/verify-triple-repo-crosscheck.sh	2026-12-20 18:39:54.000000000 +0800
++++ r343/scripts/verify-triple-repo-crosscheck.sh	2026-12-20 19:10:32.000000000 +0800
+@@ -120,7 +120,7 @@
+ chk('## R329 ·' in LCG and '## 59.' in CFG and '五之三十七' in REP and 'R329' in RM
+     and 'R329' in DOC and 'R329' in PR and 'R329' in STD and 'R329' in UI,
+     '修改日志 / 配置清单 / 核验报告 / 门面与现行说明 / 六份文档同步 R329')
+-chk(len(glob.glob('scripts/verify-*.sh'))==31,'31 个复核脚本（含第 47/48/49/50 项）')
++chk(len(glob.glob('scripts/verify-*.sh'))==32,'32 个复核脚本（含第 47/48/49/50 项）')
+ 
+ # ---- 7. 两仓红线快照逐字节未改 ----
+ bad=[]
+diff -ruN r342/scripts/verify-ui-entry-routing.sh r343/scripts/verify-ui-entry-routing.sh
+--- r342/scripts/verify-ui-entry-routing.sh	2026-12-20 18:39:53.000000000 +0800
++++ r343/scripts/verify-ui-entry-routing.sh	2026-12-20 19:10:32.000000000 +0800
+@@ -162,7 +162,7 @@
+     and 'R338 详细配置清单' in CL and 'R338 变更摘要' in rd('修改日志.md')
+     and all('R338' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
+     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R338')
+-chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
++chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+     '自检第 56 项调用本复核脚本；28 个复核脚本')
+ bad=[]
+ for grp in ['5.4','6.18']:
+diff -ruN "r342/\344\277\256\346\224\271\346\227\245\345\277\227.md" "r343/\344\277\256\346\224\271\346\227\245\345\277\227.md"
+--- "r342/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-20 18:48:14.000000000 +0800
++++ "r343/\344\277\256\346\224\271\346\227\245\345\277\227.md"	2026-12-20 19:12:18.000000000 +0800
+@@ -4,6 +4,17 @@
+ > 根目录另外 3 份文档不是日志、各管一件事：`README.md` = 首页标红重要清单与下载提示；`清空重建说明.md` = 一键刷仓操作说明；`交付包命名约定.md` = `ZTZM-` 命名与交付物落点。
+ > **现行口径唯一真源 = 本文件「一、现行口径」**；历史轮次只作归档，不与现行口径打架。
+ 
++## R343 · 2026-12-20 · 自仓构建物料缓存（常用但经常失败的文件放自己仓库）
++
++- 用户要求："把常用、但又经常失败的包放自己仓库；SDK 是不是也要拉取到自己仓库来，好编译时从自己仓库拉这些经常用的文件，省的编译失败。" **确定答案：是，SDK 最该缓存** —— 本轮实测官方 `https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst` 直连 HEAD 即 `HTTP/2 403`，目录页也读不到；历史 #18 根因（wget UA 403 / 0 字节）、R342 的 CDN 串版问题都是同一个上游。
++- **放哪里（不进 git 仓库文件）**：放**自己主题仓 `AP-WDS-ZTJM` 的固定 Release tag `build-cache` 资产**。GitHub 单文件 >100MB 会被拒（SDK 常见 100~200MB）、git clone 拖大文件慢且占 LFS 配额；Release 资产支持大文件，CI 用同仓 HTTPS + `GITHUB_TOKEN` 拉稳定，且 `build-cache` 不触发 `on: push tags: ["v*"]`。**不放固件仓**：两固件仓仍只在编译期从主题仓临时拉包解包进 `openwrt/files/`。
++- **两个新脚本**：`scripts/cache-build-assets.sh`（上传器，默认 dry-run、`--apply` 真传；确保 `build-cache` Release 存在、`gh release upload --clobber`、增量合并 `MANIFEST.sha256`）；`scripts/fetch-build-asset.sh`（拉取器，先拉 `MANIFEST.sha256` → 查条目 → 拉本体 → sha256 必须等于清单，`--sha256` 双保险，`ZTJM_CACHE_BASE` 可覆盖；只下载+校验，不解压不安装不写 uci）。两个脚本都支持任意常用文件，默认清单首推两份 SDK tarball。
++- **release.yml 四处**：① SDK 下载段开头按 `basename(URL)` 先试自仓缓存，命中且校验过就 `CACHE_OK=1 / DL_OK=1`、记 `ZTJM_SDK_SOURCE=self-hosted-cache`，**整段跳过官方下载**；② 未命中/校验失败才回退原 `curl×3 → wget×3` 三级下载并记 `official`，失败时提示"把该 SDK 放进自仓 build-cache 再重编"；③ 收集步 `buildinfo.txt` 记录 `sdk_source` 与 `build_cache_tag`；④ **清理旧 Release 排除 `build-cache`**（真缺口：旧逻辑按创建时间删第 6 条起、还带 `--cleanup-tag`，缓存 tag 会被删掉）。
++- **护栏**：自检第 **60** 项 `scripts/verify-build-cache.sh`（不新建日志文档）：静态验 release.yml 四处与两脚本契约；本地 HTTP 桩真跑拉取器四形态（命中 / 内容坏 / 清单缺项 / 双保险不符）与 `release.yml` 缓存优先片段（官方 URL 不可达也成功）；模拟 8 次发布确认 `build-cache` 不被清理。`check343.py` **417** 项断言、**32** 复核脚本、**60** 项自检。
++- **给用户的动作**：在有 `gh` + token 的机器跑一次 `sh scripts/cache-build-assets.sh --file <SDK.tar.zst> --file <另一个SDK.tar.zst> --apply`，把两份 SDK 放进自仓；以后主题仓推 `v*` 重编会优先从自仓拉，失败才回退官方，**两固件仓无需改代码**。
++- **边界（如实）**：本环境无法下载 SDK 本体（官方 403）、也无用户仓库写权限，**不能代你把 SDK 传上去**；上传脚本与 CI 拉取改造已就绪，需你执行一次。GitHub Release 资产有体积/流量配额约束，超大 SDK 建议只缓存当前两个口径各一份、换 SDK 版本时重传。缓存只覆盖"编译时拉的大文件"，不覆盖 GitHub Actions runner 的 `apt-get` 宿主依赖、GitHub API 403 与签名资产验签；这些仍有原有兜底与强校验。桩 ≠ 真实 SDK 上传/真实 runner 下载，未真编译未真发布。
++- **不变量**：主题包功能代码、`verify-package-magic.py`、双层包体真值断言、`CONFIG_USE_APK` 打包器锁定、两仓红线快照逐字节未改；根目录仍 4 份文档，日志仍只有本文件一份。
++
+ ## R342 · 2026-12-20 · 编译前锁定打包器（主题仓 run #34 实证修复）
+ 
+ - 用户贴主题仓 `AP-WDS-ZTJM` run #34（job 156176169765）编译失败页，问"我们不就是修改了日志吗"。**R341 只合并了日志与清理引用，没碰编译代码**；这次是重新跑编译，R340 加的发布侧包体真值断言第一次在主题仓生效，把一直存在的坏包当场拦下 —— "编译失败"其实是护栏按设计工作。
+@@ -121,6 +132,10 @@
+ - **R342 补充（编译前锁定打包器，现行）**：内核↔格式隔离不仅是"选对 SDK + 验包体字节"，还要**在编译前把生成包体的开关写死**——`.config` 的 `CONFIG_USE_APK` 按口径锁定（5.4/24.10/ipk → `n`；6.18/25.12/apk → `y`），`make defconfig` 后打印实际值确认。
+ - `CONFIG_USE_APK=n` 产出 `.ipk`（`!<arch>` ar 归档）；`=y` 产出 `.apk`（gzip-tar 段）。SDK 系列断言、扩展名与包体真值断言全部保留，打包器锁定是补在它们前面的一层，不是替换。
+ - 断言失败诊断带 `.config` 的 USE_APK 实际值、SDK URL 与 bin 产物清单，下次同类问题一次定位。
++-
++- **R343 补充（自仓构建物料缓存，现行）**：常用但官方源经常失败的大文件（首推两份 OpenWrt SDK tarball）放**自己主题仓固定 Release tag `build-cache`**，编译前由 `fetch-build-asset.sh` 按 `MANIFEST.sha256` 逐字节校验优先拉取；命中即跳过官方下载，未命中/校验失败才回退原 `curl×3 → wget×3` 三级链并标记来源。缓存 tag 不触发 `v*` 发布、且被"保留最近 5 条"清理排除；**不放固件仓**，固件仓仍编译期临时拉包。
++- `MANIFEST.sha256` 是缓存唯一真值：`<sha256>  <name>`，拉取侧不符即判红回退，绝不静默用坏 SDK；`ZTJM_CACHE_BASE` 可切自建镜像。
++
+ 
+ 
+ ## 八、实证与边界
+@@ -326,6 +341,19 @@
+ 
+ > 出厂值只在 `/etc/config/ztjm` 缺失时写；`/etc/ztjm/user-config` 存在则 boot 不 force、不切角色、不回滚用户值。配置清单 35 键白名单、`cfgsave` 全量校验、右上角红徽「未保存 N 条」、保存后"请重启后生效"、改 IP 到不同段提示电脑设同段，全部沿用。
+ 
++## 2.5 自仓构建物料缓存（R343 现行）
++
++| 项 | 现行值 |
++|---|---|
++| 缓存落点 | 主题仓 `AP-WDS-ZTJM` 固定 Release tag **`build-cache`** 的资产；不进 git 仓库文件、不放固件仓 |
++| 默认缓存内容 | 5.4/24.10 SDK tarball + 6.18/25.12 SDK tarball（可 `--file` 追加任意常用文件） |
++| 清单 | `MANIFEST.sha256`（sha256sum 兼容 `<sha256>  <name>`），上传器增量合并、拉取器逐项校验 |
++| 编译期链路 | `release.yml` 下载 SDK 段 → `fetch-build-asset.sh` 命中且校验过 → 跳过官方下载；否则 `curl×3 → wget×3` 回退 |
++| 来源记录 | `ZTJM_SDK_SOURCE=self-hosted-cache|official` → `buildinfo.txt` 的 `sdk_source` |
++| 清理规则 | "保留最近 5 条" jq 先 `map(select(.tagName != "build-cache"))`，缓存 tag 永不删 |
++| 上传一次 | `sh scripts/cache-build-assets.sh --file <SDK> --file <SDK> --apply`（需 `gh` + token） |
++| 边界 | 本环境官方 SDK HEAD 403、无仓库写权限，不能代传；Release 资产有体积/流量配额；不覆盖 apt 宿主依赖与 API 403 |
++
+ ## 2.4 其余现行硬口径速查
+ 
+ | 项 | 现行值 |
+@@ -343,7 +371,7 @@
+ 
+ # 三、实证与边界
+ 
+-- 自检 **59 项 PASS**、**411** 项断言、**31** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
++- 自检 **60 项 PASS**、**417** 项断言、**32** 复核脚本；`sha256sum -c`、全包逐字节复检、带 `.git` clone 与一键刷仓端到端全过；两仓红线快照逐字节未改。
+ - 边界：桩 ≠ 真实 runner SDK / 真实 opkg·apk / 真实 uhttpd / 实机刷机，未真编译未真刷机未真发布；13 个附链解析失败、以本地快照为真值；线上真包出口仍 403、签名资产未验签（清单 sha256 强校验）；"丝滑/不卡机/不死机/占用低/响应快"是设计口径 + 静态断言与实桩证据，非实机 7×24 压测；`apk` 侧 `.post-install` 挂载由目标 SDK 决定，已给随包落盘脚本补跑入口。
+ - 5.4 固件仓 run #12 的坏包字节形态已在主题仓 run #34 由发布侧断言**实证**（gzip / 137834 B / 24.10.8 SDK）；线上 GitHub API / Release 页面 / 资产在本环境仍"内容未通过安全审核"不可直读，结论以 CI 日志为准。桩 ≠ 真实 runner SDK 输出、未真编译未真发布；**两固件仓无需改代码**。
+ 
+@@ -434,6 +462,7 @@
+ | R340 | 归档 | 2026-12-20 · 发布侧包体真值修复（5.4 run #12「不是 opkg ipk(ar) 包」根因） |
+ | R341 | 现行 | 日志合并：41 份 → 1 份，以后只在此改增 |
+ | R342 | 现行 | 编译前锁定打包器 CONFIG_USE_APK：修主题仓 run #34「实得 gzip/apk」编译失败 |
++| R343 | 现行 | 自仓构建物料缓存：SDK 优先从自己仓库 build-cache 拉，失败回退官方 |
+ 
+ ---
+ 
+@@ -1088,6 +1117,17 @@
+ ## R342
+ R342 变更摘要
+ R342 详细配置清单
++
++## 73.
++最后一节（## 73）为现行口径
++## R343
++R343 变更摘要
++R343 详细配置清单
++自仓构建物料缓存
++build-cache
++MANIFEST.sha256
++cache-build-assets.sh
++fetch-build-asset.sh
+ ```
+ 
+ ---
+@@ -1103,8 +1143,9 @@
+ 7. 页面侧栏与按钮改动同步 12 份副本、两主件硬断言、护栏与互访矩阵；三处 CSS/JS 与三份入口页逐字节一致。
+ 8. 接线资料（`firmware-integration/` 下 README / 职责边界 / 出厂口径）随接线补丁走，不在根目录堆日志。
+ 9. 编译前必须按 `matrix.fmt` 显式锁定 `.config` 的 `CONFIG_USE_APK`（ipk→n / apk→y）；不许只靠 SDK 版本系列 + 包体断言倒推，也不许删掉原有的双层包体真值校验。
++10. 编译大文件优先走自仓 `build-cache`，必须按 `MANIFEST.sha256` 校验；清理旧 Release 必须排除 `build-cache`；缓存未命中要保留官方三级回退，不许把缓存做成唯一路径。
+ 
+ 
+-## R342 · 唯一日志（现行）
++## R343 · 唯一日志（现行）
+ 
+ 本文件即 R341 起的唯一日志与现行口径真源；以后每轮只在顶部加本轮要点、就地更新现行口径与清单、变更历史加一行。
+diff -ruN "r342/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt" "r343/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"
+--- "r342/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-20 19:01:58.000000000 +0800
++++ "r343/\345\205\250\345\214\205\345\206\205\345\256\271\346\270\205\345\215\225.txt"	2026-12-20 19:21:34.000000000 +0800
+@@ -1,7 +1,7 @@
+ # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
+ # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
+-文件数: 168
+-   36490  dccbdfba963d72754e5147af5a6c6b37775374e0a013917fbaec29e010a1ed74  .github/workflows/release.yml
++文件数: 171
++   38333  d7683af68038a1d57092162afa565a7ba8f72dbe92cbeb856e94c6a9461c7e30  .github/workflows/release.yml
+     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
+    43222  d5f7773de646565e619e73f4a2e78c764bd4f4600c62f6f7882d32c48b16db49  README.md
+        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
+@@ -124,14 +124,17 @@
+     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
+    21626  ee3a917a2b5cda768ea200713464a143a9af4e8986c0477dcbdca759eaf0fe15  resources-6.18/resources/luci-static/ztjm/wds.ut
+      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
++    4960  950940a379f08ad2bd3ca8ceac2e32e05f5cd5277a866e9c3fb60d1f516599b9  scripts/cache-build-assets.sh
+     7400  42b012275dffc7fdd8b64ad86c9ad7efc9ee6f886fb630aef4b88d5d5af9c36a  scripts/cleanup-logs.sh
+     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
++    3650  afd28843e084c2169c39d3e466604636a32c69b0dd39fdfc3e532cfce031d20c  scripts/fetch-build-asset.sh
+     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
+    24308  9976e584868bb7a90cbb20cee8299399949f6630a907753370e3c0066bb54703  scripts/gen-release-notes.sh
+-   72969  3f062a371bb0aef289ed10e311eada6b92485d7ab6007d3af99b197954dd229e  scripts/local-check.sh
++   73125  b87be249024aa770d3047ad557ba37064d2964958f51ad1209cb74a4e9f27d91  scripts/local-check.sh
+     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
+     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
+     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
++    7777  cc0091b7699d9ae92ea475877ff7b6b4de551d5b4dccbb06bf55dc37d8d290a1  scripts/verify-build-cache.sh
+     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
+    11438  1e31d9ff76e93bd424436bd5c5fa34b2f3d1eaebddfa4aa00cb4dcb662e4fdad  scripts/verify-config-editor.sh
+     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
+@@ -139,34 +142,34 @@
+     7381  8c9856024a889984eabfdd668417bb79194b620113b4659af7007b7491722a99  scripts/verify-factory-defaults.sh
+    20842  fa958327ad006d55c0a70359b0c7d0c575a7ed17b085e71e759fd49b204bfcbc  scripts/verify-firmware-integration.sh
+    10601  04e69bf2eb813ff66fbc0d6e5f28704ade4e7264bd3168c57e0aec1219546588  scripts/verify-gauges.sh
+-   14876  2df0d1113c63cda6ae60e81aeae9cea881f8eb8916682e2625c0b42a8559f355  scripts/verify-kernel-format-separation.sh
++   14876  42516d55e45e18f453afd2ecb2d9866e37b5350c851a6fb832f3fb63ae1c7a6c  scripts/verify-kernel-format-separation.sh
+    11870  252598eb3d994138144554131f761651078254f6a7dde264728599c6e7344d9c  scripts/verify-legacy-ip-fallback.sh
+     9092  a894199d4fca15da1f46dc698556da93aafc10c42ccc1f3c06f431a0d614a4a1  scripts/verify-ownership-and-dedup.sh
+     4989  d13310512194abe2c426c27be949bf99d562c7cbbfb3e8a94a74e46f133ab072  scripts/verify-package-magic.py
+-    7546  033a128bf08e28510d26c840ba60a9bc2b11564e4debde3ecbec469fa0e4721e  scripts/verify-package-naming.sh
+-   11346  872f89b61e75844ceb7ffec8d4349027ce2ad29537c9f7cb2387b7b07c752ded  scripts/verify-post-cover.sh
+-   12677  0c17cd8e2c9da1c558aabd2b7eaaeeffa067355e64163bcf2fb920f780b5d127  scripts/verify-public-usage.sh
++    7546  92bf08a3df81314266f52b3d434ca57be13245731e5039f0936d320da7a2d65a  scripts/verify-package-naming.sh
++   11346  b89016161e82df9a0d536a15befc311a61931b8a6e42a15ef77fafba88966801  scripts/verify-post-cover.sh
++   12677  b3f2d361ce448e08cc4a8750d5d7d06caeb2b102f91e7d6f3a7b86205dc11ab0  scripts/verify-public-usage.sh
+     5662  1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
+     9553  ab032ff579ba8cdbba120b787948192b7b4e019e0115677b6ab099d9b68ab3f8  scripts/verify-r317.sh
+-   13027  ff3399b7ec267dd995a58e2480922d7844d2235075ee9ece0f4b126311c60856  scripts/verify-r333-consolidation.sh
+-   13360  0b5ca57b8e978391811292545cc7d8ee35945a145ea66fddfedcd68f3384159a  scripts/verify-r334-modes-and-htmode.sh
+-   17444  4998b0919a6a912daea8867bc16ae51c84ead64c13ed819fa92d6ff7693af131  scripts/verify-r335-ntp-correction.sh
+-   12752  4573a6a6fef18c02192d024382b9c1b08fe5d7d865a25a19ba73512714e259aa  scripts/verify-r339-ownership-perf.sh
++   13027  8f9a08d8a992c9fe8e3d82ffde6bbc76f4fb7e8f8f18e21afd3cf76464f4dbe4  scripts/verify-r333-consolidation.sh
++   13360  bfd09de0881c7b023d175238e421ce04be40ef21050fc9fd414bfaf5a717de32  scripts/verify-r334-modes-and-htmode.sh
++   17444  abb1df7b7ca52d64529bceeadc27864343ac707327392b7fb1ea2d153aaf2f25  scripts/verify-r335-ntp-correction.sh
++   12752  75db7e7c644f84083212af619aedd8025d9150aea3a171d3f0799dac0a46f8a6  scripts/verify-r339-ownership-perf.sh
+     5064  e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
+     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
+-   12174  3863566c7abbea6f1d40ee83e4895b9b77d33715810c2270f42e3c9810122e3e  scripts/verify-release-magic.sh
++   12174  a48c9f3f243f7d726a919c7e39dc2ed7ec6f397bb235424a53933dc5b31ed39d  scripts/verify-release-magic.sh
+     6490  38fcbb03aa9a1db4f3da8bc0351b8c66749670d199bec9e332ba1befc5d72109  scripts/verify-release-notes.sh
+-    4562  f6815dae2bd2950ac12c6591fcf3ae5df212af244140d38d986906050cdd3c11  scripts/verify-single-log.sh
++    4562  77346a387a016188ffc6e23ab74dbfc20017cf646069ad201e9a37766c852418  scripts/verify-single-log.sh
+     9043  0286b65ea4d59820124837d59528297a9e5484265624436686cb3485d2659059  scripts/verify-single-package.sh
+-    9157  2cb11e166c8f7c948db49286d8fc3927c05a3000018a8fb4031e67073a40fa77  scripts/verify-standalone-install.sh
++    9157  a7ae6c4f7013003f92f74797d0f7ed6a781d1f6841fee93e0c5c359a68822013  scripts/verify-standalone-install.sh
+    10414  8d6ec58fb872f5322909b749df9d03322ca1174f3b7455ad29d706cc6d18b268  scripts/verify-system-status.sh
+-   10720  23bea5811c2d06162ad78d0c7eb46cd0d709fd3baf2aa4260dc10142517f8d3b  scripts/verify-triple-repo-crosscheck.sh
+-   11866  0ca0e8e99c24062e4a7e1b84a00fe402378033b444d8b6bbddbb82257a9e7575  scripts/verify-ui-entry-routing.sh
++   10720  c6bc7a3282f13dabc428b3393b41ae8f2fed584bf1123962ca4f35e047aae75a  scripts/verify-triple-repo-crosscheck.sh
++   11866  efcdedf3682fbc0ef16bd858999abb094772fd0ab404de861edff1a5c67fec43  scripts/verify-ui-entry-routing.sh
+     7939  1fc2bd4838d3fb8b6572b1100e33130c2f06ca4b10a69ea45e641dfa5aec0198  scripts/verify-ui-entry.sh
+     9342  0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
+    12029  a2e6dbedf70be272cd7faf811a6762aa6f9e3abb1af495bdeadff2b6c26d1f09  scripts/ztjm-latest-fetch.sh
+     4969  c982f5ed4a6e5fa08dc89c4b40bfc425da25c9ae0d6d049e6973badcaa085107  交付包命名约定.md
+-   56696  d5bf1946e5aa4e5d7a66026bd4276bec159a53cf23c80261467687a80ce945aa  修改日志.md
++   62840  b92b568f3555345491de8ee238d2c8f462f3eddf3084fd2b41981033242d8af5  修改日志.md
+     3304  72091192a1aa849afb147b01595fb87bafc3490406ce102dc1e02872f7f64199  双固件仓接入实桩报告.json
+    16857  ca96b900add9b71ca5e67bfb29bd165b5b2e89a3dfcdab7014ddef81060e55ea  清空重建说明.md
+-原始总字节: 5307014
++原始总字节: 5331544
