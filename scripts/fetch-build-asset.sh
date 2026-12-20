@@ -1,26 +1,36 @@
 #!/bin/sh
 # ============================================================
 # R343 · 自仓构建物料缓存「拉取器」（CI 与固件仓通用）
+# R345 · 缓存宿主改为用户实际上传的 Release：v1.0.33（并保留 build-cache 兼容）；
+#        无 MANIFEST.sha256 时可用同名 <name>.sha256 伴随资产 / --sha256 /
+#        ZTJM_CACHE_SHA256 作为校验真值，绝不"没有校验就静默用"。
 # ------------------------------------------------------------
-# 从自己仓库固定 Release tag `build-cache` 拉一个常用文件，按 MANIFEST.sha256
-# 逐字节校验；任何不符即判红（非零退出），由调用方回退官方源，绝不静默用坏包。
-# 典型：OpenWrt SDK tarball（官方 downloads.openwrt.org 常 403/0 字节/串版）。
+# 从自己仓库的 Release 资产拉一个常用文件（典型：OpenWrt SDK tarball，
+# 官方 downloads.openwrt.org 常 403/0 字节/串版），逐字节校验；
+# 任何不符即判红（非零退出），由调用方回退官方源，绝不静默用坏包。
 #
 # 用法：
 #   sh scripts/fetch-build-asset.sh --name openwrt-sdk-24.10.8-....tar.zst --out sdk.bin \
-#       [--repo gggbin2026/AP-WDS-ZTJM] [--tag build-cache] [--sha256 <hex>]
-#   ZTJM_CACHE_BASE 可覆盖下载根（自建镜像 / 本地实桩），默认 github.com/<repo>/releases/download/<tag>
-#   ZTJM_CACHE_TOKEN 可选的 token，仅用于 gh 下载（默认走匿名 HTTPS）
+#       [--repo gggbin2026/AP-WDS-ZTJM] [--tag v1.0.33] [--sha256 <hex>]
+#   ZTJM_CACHE_TAGS  空格分隔的候选 tag（默认 "v1.0.33 build-cache"，按序尝试）
+#   ZTJM_CACHE_TAG   单 tag 覆盖；--tag 优先级最高
+#   ZTJM_CACHE_BASE  覆盖单个下载根（自建镜像 / 本地实桩），给定时忽略多 tag
+#   ZTJM_CACHE_BASES 空格分隔的多个下载根（按序尝试，优先级最高）
+#   ZTJM_CACHE_SHA256 / --sha256  调用方已掌握的期望 sha256（清单缺失时的真值来源）
+#   ZTJM_CACHE_TOKEN 可选 token，仅用于 gh 下载（默认走匿名 HTTPS）
 #
-# 契约：先拉 MANIFEST.sha256 → 查本名条目 → 拉本体 → sha256 必须等于清单值；
-#   --sha256 给了还必须与清单一致（双保险，防清单被改坏）。失败删除残件、exit 1。
-# 铁律：只下载+校验，不解压、不安装、不写 uci、不碰 .config、不改仓库文件。
+# 校验真值优先级（每个候选 tag 内）：
+#   MANIFEST.sha256 条目 → <name>.sha256 伴随资产 → --sha256/ZTJM_CACHE_SHA256
+#   三者皆无 → 该候选不采用（继续下一候选）；全部候选皆无 → 判红并提示补齐办法。
+#   --sha256 给了还必须与清单一致（双保险，防清单被改坏）。
+# 铁律：只下载+校验，不解压、不安装、不写 uci、不碰 .config、不改仓库文件；
+#       失败删除残件、exit 1，由调用方回退官方。
 # ============================================================
 set -u
 python3 - "$@" <<'PY'
-import os,sys,hashlib,urllib.request,urllib.error,shutil
+import os,sys,hashlib,urllib.request
 NAME=''; OUT=''; REPO=os.environ.get('ZTJM_REPO','gggbin2026/AP-WDS-ZTJM')
-TAG=os.environ.get('ZTJM_CACHE_TAG','build-cache'); WANT=''
+TAG=''; WANT=os.environ.get('ZTJM_CACHE_SHA256','')
 a=sys.argv[1:]
 i=0
 while i<len(a):
@@ -32,34 +42,69 @@ while i<len(a):
     else: print('[build-cache] 忽略未知参数: '+a[i],file=sys.stderr); i+=1
 if not NAME or not OUT:
     print('[build-cache] 用法: --name <文件名> --out <路径> [--repo] [--tag] [--sha256]'); sys.exit(2)
-BASE=os.environ.get('ZTJM_CACHE_BASE') or ('https://github.com/%s/releases/download/%s'%(REPO,TAG))
-BASE=BASE.rstrip('/')
-H={'User-Agent':'ztjm-build-cache/1'}
+TAGS=(TAG or os.environ.get('ZTJM_CACHE_TAGS') or os.environ.get('ZTJM_CACHE_TAG')
+      or 'v1.0.33 build-cache').split()
+BASE_OVER=os.environ.get('ZTJM_CACHE_BASE','').rstrip('/')
+H={'User-Agent':'ztjm-build-cache/2'}
 TOK=os.environ.get('ZTJM_CACHE_TOKEN') or os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
-if TOK and 'github.com' in BASE: H['Authorization']='Bearer '+TOK
+def hdr(base):
+    h=dict(H)
+    if TOK and 'github.com' in base: h['Authorization']='Bearer '+TOK
+    return h
 def die(m):
     print('::warning::[build-cache] '+m)
     try: os.remove(OUT)
     except OSError: pass
     sys.exit(1)
-def get(url,timeout=120):
-    try: return urllib.request.urlopen(urllib.request.Request(url,headers=H),timeout=timeout).read()
-    except Exception as e: die('下载失败: %s (%s)'%(url,str(e)[:120]))
+def try_get(url,timeout=60):
+    try: return urllib.request.urlopen(urllib.request.Request(url,headers=hdr(url)),timeout=timeout).read()
+    except Exception: return None
 def sha(d): return hashlib.sha256(d).hexdigest()
-print('[build-cache] 自仓缓存: tag=%s / name=%s / base=%s'%(TAG,NAME,BASE))
-mf=get(BASE+'/MANIFEST.sha256',timeout=60)
-entries={}
-for l in mf.decode('utf-8',errors='replace').splitlines():
-    p=l.split()
-    if len(p)>=2 and len(p[0])==64: entries[p[-1].lstrip('*')]=p[0]
-if NAME not in entries: die('MANIFEST.sha256 无 %s 条目（缓存未收录该文件）'%NAME)
-exp=entries[NAME]
-if WANT and WANT!=exp: die('--sha256=%s 与缓存清单 %s 不符'%(WANT[:12],exp[:12]))
-d=get(BASE+'/'+NAME)
-got=sha(d)
-if got!=exp: die('sha256 不符: 实得 %s / 清单 %s（拒绝使用损坏缓存）'%(got[:12],exp[:12]))
-if len(d)<1024: die('缓存文件仅 %d 字节，疑似错误页'%len(d))
-os.makedirs(os.path.dirname(os.path.abspath(OUT)) or '.',exist_ok=True)
-open(OUT,'wb').write(d)
-print('[build-cache] ✅ 命中自仓缓存: %s (%d B) sha256=%s 来源=%s'%(NAME,len(d),got[:12],BASE))
+def parse_manifest(b):
+    e={}
+    for l in b.decode('utf-8',errors='replace').splitlines():
+        p=l.split()
+        if len(p)>=2 and len(p[0])==64: e[p[-1].lstrip('*')]=p[0]
+    return e
+
+BASES=os.environ.get('ZTJM_CACHE_BASES','').split()
+bases=BASES or ([BASE_OVER] if BASE_OVER else ['https://github.com/%s/releases/download/%s'%(REPO,t) for t in TAGS])
+print('[build-cache] 自仓缓存候选: %s / name=%s'%(', '.join(TAGS) if not (BASES or BASE_OVER) else ' '.join(bases), NAME))
+tried=[]
+for BASE in bases:
+    tag=BASE.rsplit('/',1)[-1]
+    # ① 清单条目
+    mf=try_get(BASE+'/MANIFEST.sha256')
+    exp=(parse_manifest(mf).get(NAME) if mf else None)
+    src='MANIFEST.sha256'
+    # ② 同名伴随 .sha256 资产
+    if not exp:
+        b=try_get(BASE+'/'+NAME+'.sha256')
+        if b:
+            p=b.decode('utf-8',errors='replace').split()
+            if p and len(p[0])==64: exp=p[0]; src=NAME+'.sha256'
+    # ③ 调用方给定的期望值
+    if not exp and WANT and len(WANT)==64:
+        exp=WANT; src='--sha256/ZTJM_CACHE_SHA256'
+    if not exp:
+        tried.append('%s: 无 MANIFEST.sha256 条目 / %s.sha256 / ZTJM_CACHE_SHA256，跳过'%(tag,NAME))
+        continue
+    if WANT and WANT!=exp:
+        die('tag=%s --sha256=%s 与缓存真值 %s 不符（拒绝信任说谎的清单）'%(tag,WANT[:12],exp[:12]))
+    d=try_get(BASE+'/'+NAME,timeout=300)
+    if d is None:
+        tried.append('%s: %s 下载失败/不存在，继续下一候选'%(tag,NAME)); continue
+    got=sha(d)
+    if got!=exp:
+        die('tag=%s sha256 不符: 实得 %s / %s %s（拒绝使用损坏缓存）'%(tag,got[:12],src,exp[:12]))
+    if len(d)<1024: die('tag=%s 缓存文件仅 %d 字节，疑似错误页'%(tag,len(d)))
+    os.makedirs(os.path.dirname(os.path.abspath(OUT)) or '.',exist_ok=True)
+    open(OUT,'wb').write(d)
+    print('[build-cache] ✅ 命中自仓缓存: tag=%s / %s (%d B) sha256=%s 校验真值=%s 来源=%s'%(
+        tag,NAME,len(d),got[:12],src,BASE))
+    raise SystemExit(0)
+for t in tried: print('[build-cache] ⚠ '+t)
+die('全部候选均无可用缓存/校验真值；回退官方源。'
+    ' 补齐办法：在 v1.0.33（或 build-cache）上传 MANIFEST.sha256 或 <name>.sha256，'
+    '或设 ZTJM_CACHE_SHA256=<期望sha256>；绝不无校验使用。')
 PY

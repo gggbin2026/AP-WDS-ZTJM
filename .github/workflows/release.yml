@@ -213,24 +213,32 @@ jobs:
           [ -n "$URL" ] || { echo "::error::SDK 地址为空"; exit 1; }
           echo "SDK URL: $URL"
 
-          # ===== R343 自仓构建物料缓存（tag=build-cache）=====
-          # 官方 downloads.openwrt.org 直连常 403 / 0 字节 / 串版（本次实测 HEAD 即 403）；
-          # 把常用 SDK 大文件放自己仓库固定 Release 资产，CI 用同仓 HTTPS 优先拉，
-          # MANIFEST.sha256 逐字节校验；未命中/校验失败才回退官方三级下载。
+          # ===== R345 自仓构建物料缓存（宿主 = 用户实际上传 SDK 的 v1.0.33 Release）=====
+          # 官方 downloads.openwrt.org 直连常 403 / 0 字节 / 串版（实测 HEAD 即 403）；
+          # 用户已把 SDK 上传到本仓 v1.0.33 Release 资产页，CI 用同仓 HTTPS 优先拉，
+          # 按 MANIFEST.sha256 / <name>.sha256 / ZTJM_CACHE_SHA256 逐字节校验；
+          # v1.0.33 未命中再试 R343 的 build-cache，仍失败才回退官方三级下载。
+          # 清理逻辑已排除这两个 tag（R345），SDK 资产不会被自动删除。
           CACHE_NAME="$(basename "$URL")"
-          CACHE_TAG="build-cache"
+          CACHE_TAGS="v1.0.33 build-cache"
           CACHE_OK=0
-          echo "--- R343 自仓缓存优先：$CACHE_TAG / $CACHE_NAME ---"
-          if sh scripts/fetch-build-asset.sh --name "$CACHE_NAME" --out sdk.bin \
-              --repo "${{ github.repository }}" --tag "$CACHE_TAG"; then
+          echo "--- R345 自仓缓存优先：候选 $CACHE_TAGS / $CACHE_NAME ---"
+          if ZTJM_CACHE_TAGS="$CACHE_TAGS" sh scripts/fetch-build-asset.sh \
+              --name "$CACHE_NAME" --out sdk.bin --repo "${{ github.repository }}" \
+              > /tmp/ztjm-cache.log 2>&1; then
+            cat /tmp/ztjm-cache.log
             CACHE_OK=1
             DL_OK=1
             echo "ZTJM_SDK_SOURCE=self-hosted-cache" >> "$GITHUB_ENV"
-            echo "[build-cache] ✅ SDK 命中自仓缓存，跳过官方下载"
+            HIT="$(sed -n 's/.*命中自仓缓存: tag=\([^ ]*\).*/\1/p' /tmp/ztjm-cache.log | head -1)"
+            echo "ZTJM_CACHE_HIT_TAG=${HIT:-v1.0.33}" >> "$GITHUB_ENV"
+            echo "[build-cache] ✅ SDK 命中自仓缓存（tag=${HIT:-v1.0.33}），跳过官方下载"
           else
+            cat /tmp/ztjm-cache.log || true
             echo "::warning::[build-cache] 自仓缓存未命中/校验失败 → 回退官方三级下载（curl×3 → wget×3）"
             rm -f sdk.bin
             echo "ZTJM_SDK_SOURCE=official" >> "$GITHUB_ENV"
+            echo "ZTJM_CACHE_HIT_TAG=none" >> "$GITHUB_ENV"
           fi
           if [ "$CACHE_OK" -ne 1 ]; then
           # 先 HEAD 预检：状态码和体积直接进日志，下次一眼能分清 404 / 被拒 / 正常
@@ -260,10 +268,10 @@ jobs:
           [ "$DL_OK" -eq 1 ] || {
             echo "::error::curl/wget 均下载失败：$URL"
             echo "--- 失败时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
-            echo "::warning::[build-cache] 建议把该 SDK 用 scripts/cache-build-assets.sh 放进自仓 $CACHE_TAG 再重编";
+            echo "::warning::[build-cache] 建议把该 SDK 放进自仓 v1.0.33 / build-cache Release，并跑 scripts/cache-build-assets.sh 补 MANIFEST.sha256 与 <name>.sha256";
             exit 1; }
           fi   # R343：官方回退分支结束；缓存命中时以上整段跳过
-          echo "--- R343 SDK 来源：${ZTJM_SDK_SOURCE:-official} ---"
+          echo "--- R345 SDK 来源：${ZTJM_SDK_SOURCE:-official} / 命中 tag=${ZTJM_CACHE_HIT_TAG:-none} / 候选 v1.0.33 build-cache ---"
           [ -s sdk.bin ] || {
             echo "::error::下载为空（0 字节）：$URL"
             echo "--- 空文件时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
@@ -468,7 +476,8 @@ jobs:
             echo "version=${{ needs.prepare.outputs.version }}"
             echo "built_at=$(date -u +%FT%TZ)"
             echo "sdk_source=${ZTJM_SDK_SOURCE:-official}"
-            echo "build_cache_tag=build-cache"
+            echo "build_cache_tags=v1.0.33 build-cache"
+            echo "build_cache_hit_tag=${ZTJM_CACHE_HIT_TAG:-none}"
             echo "note=noarch 主题包，x86_64 SDK 产物可安装到 aarch64/IPQ5000"
           } > buildinfo.txt
           echo "--- 产物清单 ---"; ls -l; echo "--- SHA256 ---"; cat SHA256SUMS.txt
@@ -651,6 +660,11 @@ jobs:
 
           # 显式 --repo / --target：不依赖当前目录是不是 git 仓库，也不猜 tag 指向
           echo "--- 发布内容 ---"; ls -l
+          # R345：v1.0.33 是用户上传 SDK 的缓存宿主、build-cache 是兼容缓存 tag，
+          # 两者都不许被"发布前清理同名 tag"误删（连带删掉 SDK 资产）。
+          case "v${V}" in
+            v1.0.33|build-cache) echo "::error::v${V} 是 SDK 缓存宿主，禁止删除/重建"; exit 1 ;;
+          esac
           gh release delete "v${V}" -y --cleanup-tag --repo "$REPO" 2>/dev/null || true
           # 兜底：旧 release 不存在但同名 tag 残留时，显式删 tag，避免 create 撞 tag
           gh api -X DELETE "repos/$REPO/git/refs/tags/v${V}" >/dev/null 2>&1 || true
@@ -658,11 +672,12 @@ jobs:
             --title "v${V}" --notes-file RELEASE_NOTES.md ./*
           echo "已发布 v${V}"
 
-          echo "--- 现有 Release（保留最近5条）---"
-          # R343：build-cache 是编译物料缓存的固定 tag，必须排除在"保留最近5条"之外，
-          # 否则第 6 次发布就会把 SDK 缓存连同 tag 一起删掉（--cleanup-tag）。
+          echo "--- 现有 Release（保留最近5条，排除 SDK 缓存宿主 v1.0.33 / build-cache）---"
+          # R345：v1.0.33 是用户上传 SDK 的 Release（22 个资产，含 SDK），
+          # build-cache 是 R343 兼容缓存 tag；两者都必须排除在"保留最近5条"之外，
+          # 否则第 6 次发布就把 SDK 缓存连同 tag 一起删掉（--cleanup-tag）。
           gh release list --repo "$REPO" --limit 100 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | map(select(.tagName != "build-cache")) | .[5:].[].tagName' > /tmp/old.txt
+            --jq 'sort_by(.createdAt) | reverse | map(select(.tagName != "v1.0.33" and .tagName != "build-cache")) | .[5:].[].tagName' > /tmp/old.txt
           while IFS= read -r t; do
             [ -n "$t" ] && { echo "删除旧 Release：$t"; gh release delete "$t" -y --cleanup-tag --repo "$REPO" || true; }
           done < /tmp/old.txt
