@@ -70,12 +70,20 @@
 
 ---
 
+## 🔴 发布侧包体真值修复（R340）
+
+- 主题仓发布侧**不再只信扩展名与 buildinfo 文本**：`scripts/verify-package-magic.py` 读实际字节（5.4 `.ipk` 必须 `!<arch>` ar + `Architecture: all`；6.18 `.apk` 必须 gzip-tar 且排除 ar），收集步与发布汇总双层断言，`latest-release.json` 的 `magic_actual` 由包体读出、与 `expected_magic` 不符即判红。
+- `prepare` 加 SDK 系列硬断言（5.4→24.10、6.18→25.12），收集步 `find` 结尾锚定；拉包侧与清单真值对接，两主件解包失败打印前 16 字节 hex + `file`。
+- 修的是 5.4 run #12「不是 opkg ipk(ar) 包」：**坏包由主题仓发布，固件仓无需改代码**；主题仓推一次 `v*` 重编，畸形包在主题仓 CI 当场被拦并给出 hex/SDK 诊断。逐条见 `R340-配置清单.md`。
+
+---
+
 ## 🔴 主题包全责 · 固件只是精简稳定底座（R339）
 
 - **固件仓零主题配置、零主题脚本、零界面文件、零角色标记**：切换、界面、配置、脚本全部由 `ztjm-suite` 主题包实现；接线只做「拉包 → sha256 → 解包进 files/ → 34 项映射断言 → 版本戳」，**不再有两件减法待办**。
 - 根入口 `uhttpd.main.index_page` 由包内 `34_ztjm-entry-guard` **单写**（只在值不对时写一次 uci + 一次 reload），判定分流只在 `cgi-bin/ztjm-entry`；不再依赖固件仓 S18/S99 或 `/etc/vs010/role`（仅作可选兼容探测）。
 - **性能与去重**：单一 1s 主心跳（两个定时器合并）、链式拉取 + 隐藏页停表不变；uhttpd reload 去重；WDS 顶栏重复徽章、工具区按钮名重复罗列、采样口径两种说法全部收口；零新增常驻/定时器/请求。装完丝滑、不卡机不死机、占用低、响应快。
-- 现行唯一真源：**`现行口径-R339.md`**；逐条清单：`R339-配置清单.md`。
+- 现行唯一真源：**`现行口径-R339.md`**；逐条清单：`R339-配置清单.md`、发布侧修复：`R340-配置清单.md`。
 
 ---
 
@@ -159,7 +167,7 @@
 | 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（5.4 `HT160` / 6.18 `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
 | 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 两仓接线补丁（28 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`现行口径-R339.md` 唯一真源、`R339-配置清单.md` 现行、`修改日志.md`、`配置清单.md`、`核验报告.md`、`界面更新记录.md`、六文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 29 个复核脚本、`local-check.sh` 57 项自检 |
+| 文档与护栏 | `README.md` 门面、`现行口径-R339.md` 唯一真源、`R339-配置清单.md` 现行、`修改日志.md`、`配置清单.md`、`核验报告.md`、`界面更新记录.md`、六文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 30 个复核脚本、`local-check.sh` 58 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
 **一次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` noarch 大包；装一个就全有（主题+界面+配置+中文+引擎+接线），无需安装其它包。

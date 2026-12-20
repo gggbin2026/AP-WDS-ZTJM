@@ -1187,5 +1187,8 @@ echo
 echo "== 57. R339 主题包全责 / 首刷与切换后分流 / 去重与低占用（34 实桩 + 主心跳） =="
 sh scripts/verify-r339-ownership-perf.sh || fail=1
 echo
+echo "== 58. R340 发布侧包体真值硬断言（线上坏包形态实桩 + 真跑 release.yml 段） =="
+sh scripts/verify-release-magic.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

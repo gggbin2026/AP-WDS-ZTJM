@@ -156,6 +156,13 @@ jobs:
               http://*|https://*) : ;;
               *) echo "::error::$K 不是 URL：$V"; exit 1 ;;
             esac
+            # R340：SDK 系列硬断言。旧 emit_out 只验"是 URL / 单行 / 非空"，
+            # 一旦探测/兜底串了 SDK，5.4 口径可能落到 25.12(apk 打包器) 的 SDK，
+            # 产出的包体是 gzip-tar 却仍被收集成 .ipk → 固件仓解包报"不是 opkg ipk(ar) 包"。
+            case "$K" in
+              sdk54)  echo "$V" | grep -qE '/releases/24\.10\.' || { echo "::error::5.4 口径 SDK 不是 24.10 系列（会出 apk 包体）：$V"; exit 1; } ;;
+              sdk618) echo "$V" | grep -qE '/releases/25\.12\.' || { echo "::error::6.18 口径 SDK 不是 25.12 系列：$V"; exit 1; } ;;
+            esac
             printf '%s=%s\n' "$K" "$V" >> "$GITHUB_OUTPUT"
           }
           emit_out sdk54  "$S54"
@@ -367,9 +374,16 @@ jobs:
           D="${{ steps.getsdk.outputs.dir }}"
           OUT="R266/out/${{ matrix.label }}"
           rm -rf R266 && mkdir -p "$OUT"
-          find "$D/bin" -type f -name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}" \
+          # R340：结尾锚定 .${FMT}（旧写法 "*ztjm-suite*ipk" 无结尾锚，
+          # 会连 *.ipk.sha256 / 旁文件一起捞进 OUT，CNT/BADFMT 只筛后缀看不出来）
+          find "$D/bin" -type f -name "*${{ env.SUITE_PKG }}*.${{ matrix.fmt }}" \
             -exec cp -v {} "$OUT/" \;
           [ -n "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "::error::没有产出安装包"; exit 1; }
+          # R340 发布侧【第一层】包体真值断言：读实际前 8 字节，不再只信扩展名。
+          # 旧收集步只数"恰好 1 个 + 扩展名对"，一个叫 .ipk 但内容是 apk 的包能
+          # 一路绿灯发上 Release，直到固件仓解包才炸（5.4 run #12）。
+          python3 scripts/verify-package-magic.py "${{ matrix.fmt }}" "$OUT"/*."${{ matrix.fmt }}" \
+            || { echo "::error::收集步包体格式不符，SDK=${{ matrix.sdk }}；拒绝上传制品"; exit 1; }
           # R318 硬护栏：每个内核口径有且只有一个安装包，多一个就是没合并干净
           CNT=$(ls -1 "$OUT" | grep -cE '\.(ipk|apk)$')
           [ "$CNT" -eq 1 ] || { echo "::error::单包口径被破坏：本口径产出 $CNT 个安装包"; exit 1; }
@@ -461,6 +475,12 @@ jobs:
               assert sdkv in t, '%s 的 sdk_url 不是 %s 系列（内核与 SDK 串了）'%(b,sdkv)
               print('[kernel-format] %s → .%s / SDK %s / %s  OK'%(lab,ext,sdkv,pm))
           PYFMT
+          # R340 发布侧【第二层】包体真值断言：artifact 下载到 dist 后再读一次字节，
+          # 防上传/下载环节串包或损坏；失败即停止，绝不 gh release create。
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/verify-package-magic.py auto R266/dist/*.ipk R266/dist/*.apk \
+            || { echo "::error::dist 包体格式不符（发布前硬断言），拒绝发 Release"; exit 1; }
+          cd R266/dist
 
           echo "--- 收集到的资产（发布前）---"
           ls -l
@@ -519,14 +539,28 @@ jobs:
           for ext in assets:
               if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
           # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
+          # R340：expected_magic 仍写出口径，但 magic_actual/magic_ok 必须【从实际包体读出】。
+          # 旧清单只写死声明字符串、不读字节，等于替一个非 ar 的 .ipk 背书，
+          # 固件仓按清单信任下载后才在解包步炸。这里不符直接判红，清单不再说谎。
           formats={}
           for ext,(lab,ks,pm) in {'ipk':('5.4-ipk','5.4','opkg'),'apk':('6.18-apk','6.18','apk')}.items():
               b='buildinfo-%s.txt'%lab
               t=open(b,encoding='utf-8').read() if os.path.isfile(b) else ''
               sdk=next((l.split('=',1)[1] for l in t.splitlines() if l.startswith('sdk_url=')),'')
+              exp='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:gzip-tar-segments'
+              fs=sorted(glob.glob('*.'+ext))
+              act='missing'
+              if fs:
+                  d=open(fs[0],'rb').read()
+                  if d[:8]==b'!<arch>\n': act='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if (
+                      b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536]) else 'ar:!<arch>(控制段不全)'
+                  elif d.startswith(b'\x1f\x8b\x08'): act='apk:gzip-tar-segments'
+                  else: act='unknown:'+d[:8].hex()
+              assert act==exp, 'R340 清单真值不符: .%s 期望 %s，实际 %s（拒绝生成说谎的清单）'%(ext,exp,act)
               formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,
-                 'expected_magic':'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:gzip-tar-segments',
+                 'expected_magic':exp,'magic_actual':act,'magic_ok':True,
                  'architecture':'all(noarch, x86_64 SDK 产物可装到 IPQ5000)'}
+              print('[manifest-magic] %s → %s OK（真值读自包体）'%(ext,act))
           obj_formats=formats
           # 旧固件仓脚本按 v<VERSION> + 三个固定名拼 URL；R316 起发布号自动递增，
           # 这里给出旧命名 → 本次真实资产 URL 的映射，固件仓改一行就能继续拉到最新。

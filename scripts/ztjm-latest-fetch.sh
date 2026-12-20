@@ -175,7 +175,16 @@ for p in PKGS:
     else:
         ok=(d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'))
         desc='25.12 apk 格式（gzip-tar 段，排除 ipk 的 !<arch> 头）'
-    if not ok: die('包体格式与内核不符: %s 不是 %s（期望 .%s / %s）'%(n,desc,FMT,desc))
+    if not ok: die('包体格式与内核不符: %s 不是 %s（期望 .%s / %s，前 8 字节 hex=%s）'%(n,desc,FMT,desc,d[:8].hex()))
+    # R340：与清单 formats[ext].magic_actual 真值对照（R340 起由包体读出，不再只是写死声明）；
+    # 老清单没该字段时跳过，本地 magic 判定仍是硬闸。
+    try:
+        exp=(MF.get('formats',{}).get(FMT,{}) or {}).get('magic_actual','')
+        if exp and exp!='unknown:'+d[:8].hex():
+            got='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if d[:8]==b'!<arch>\n' else 'apk:gzip-tar-segments'
+            if exp!=got: die('清单 magic_actual=%s 与实得 %s 不符（拒绝信任说谎的清单）'%(exp,got))
+    except SystemExit: raise
+    except Exception: pass
     print('[ztjm-latest] ✅ %s (%d B) sha256=%s magic=%s 与内核口径一致'%(n,sz,h[:12],FMT))
     stamp.append('ZTJM_PKG=%s|%s|%s'%(p,n,h)); ok+=1
 open(os.path.join(DEST,'release-stamp.txt'),'w').write('\n'.join(stamp)+'\n')

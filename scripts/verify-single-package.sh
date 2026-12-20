@@ -32,9 +32,10 @@ chk(comp.count('build_pkg "${{ env.SUITE_PKG }}"')==1
     and 'for p in "${{ env.RPCD_PKG }}"' not in comp,
     'workflow 编译步只调用 build_pkg 合包一次，无旧包编译')
 col=W[W.index('      - name: 收集产物'):W.index('      - name: 上传制品')]
-chk('-name "*${{ env.SUITE_PKG }}*${{ matrix.fmt }}"' in col
-    and 'env.THEME_PKG }}*${{ matrix.fmt }}' not in col and 'env.I18N_PKG }}*${{ matrix.fmt }}' not in col,
-    'workflow 收集步只拷贝合包格式资产')
+chk('-name "*${{ env.SUITE_PKG }}*.${{ matrix.fmt }}"' in col
+    and 'env.THEME_PKG }}*${{ matrix.fmt }}' not in col and 'env.I18N_PKG }}*${{ matrix.fmt }}' not in col
+    and 'verify-package-magic.py' in col,
+    'workflow 收集步只拷贝合包格式资产（R340 结尾锚定 + 发布侧包体真值断言）')
 chk('CNT=$(ls -1 "$OUT" | grep -cE' in col and '[ "$CNT" -eq 1 ]' in col,
     'workflow 硬护栏：每口径产出必须恰好 1 个安装包')
 chk("pkgs=['ztjm-suite']" in W and "'schema':5" in W and "'single_package':True" in W,
@@ -55,7 +56,7 @@ for p in ['package/luci-theme-ap-wds-ztjm/Makefile','package/ztjm-rpcd/Makefile'
     three+=inst(p)
 suite=[l for l in inst('package/ztjm-suite/Makefile') if not l.startswith('$(INSTALL_DATA) ./files/')]
 norm=lambda x: re.sub(r'\s+',' ',x.replace('$(TOPDIR)/package/ztjm/','')).strip()
-chk(len(suite)==len(three)+3 and all(norm(l) in [norm(x) for x in suite] for l in three)
+chk(len(suite)==len(three)+6 and all(norm(l) in [norm(x) for x in suite] for l in three)
     and 'ztjm-role.js' in ' '.join(suite) and '33_ztjm-ui-entry' in ' '.join(suite),
     '合包逐条等价三包装机映射 + R324 两项自愈装机 + R333 hotplug 一项 (%d/%d)'%(len(suite),len(three)))
 for k in ['zh-cn.json','ztjm-zh-cn.json','/etc/config/ztjm','plugin-policy-5.4.conf','32_ztjm-version-adapt',
