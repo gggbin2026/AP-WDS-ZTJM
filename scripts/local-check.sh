@@ -1071,12 +1071,12 @@ def bad(m): print('FAIL '+m); sys.exit(1)
 def rd(p): return open(p,encoding='utf-8').read()
 DOC=rd('清空重建说明.md'); RM=rd('README.md')
 m=re.search(r'^## (R\d+)',rd('修改日志.md'),re.M); RN=m.group(1) if m else ''
-PACK=RN+'-清空重建全包-*.zip'   # R320：不写死轮次，跟修改日志最新 R 号走
+PACK='ZTZM-清空重建全包-*.zip'   # R330：统一命名前缀，不写死轮次
 for k in [PACK,'每次发布只有 2 个安装包','check3xx.py','仓外','现行口径速览']:
     if k not in DOC: bad('清空重建说明缺 '+k)
 if 'R314-清空重建全包' in DOC or '118 个文件' in DOC or 'ZTJM_BUNDLE=1' in DOC: bad('清空重建说明仍含过期口径')
 if PACK not in RM: bad('README 全包名未同步 '+PACK)
-print('OK  现行说明与门面口径一致（全包轮次 '+RN+' 动态取）')
+print('OK  现行说明与门面口径一致（全包统一命名 '+PACK+'；最新 '+RN+'）')
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 49.' 配置清单.md && grep -q '## R319' 修改日志.md && grep -q '五之二十七' 核验报告.md \
@@ -1152,6 +1152,12 @@ sh scripts/verify-ownership-and-dedup.sh || fail=1
 echo
 echo "== 46. R328 配置可改可存 / 未保存红徽 / 同段提示 / 不回滚 =="
 sh scripts/verify-config-editor.sh || fail=1
+echo
+echo "== 47. R329 三仓交叉核验（5.4 / 6.18 / 主题仓） =="
+sh scripts/verify-triple-repo-crosscheck.sh || fail=1
+echo
+echo "== 48. R330 交付包命名（ZTZM 前缀 / MB 大小标识） =="
+sh scripts/verify-package-naming.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

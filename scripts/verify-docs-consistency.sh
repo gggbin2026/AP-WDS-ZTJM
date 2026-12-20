@@ -48,11 +48,10 @@ for f,keys in STALE.items():
 # ---- 2. 交付全包名一致且不指向已不存在的包 ----
 # R320 防漂移：全包名不写死轮次，改为"两处轮次一致 / 唯一 / 等于修改日志最新 R 号"动态口径
 LG=rd('修改日志.md'); m=re.search(r'^## (R\d+)',LG,re.M); CUR=m.group(1) if m else ''
-PACK={f:set(re.findall(r'(R\d+)-清空重建全包-\*\.zip',S[f])) for f in ['README.md','清空重建说明.md']}
-for f,v in PACK.items():
-    chk(v=={CUR} if CUR else bool(v), f+' 全包轮次 = 修改日志最新 '+str(CUR)+(str(v) if v!={CUR} else ''))
-    chk(not (v-set([CUR])) and not re.search(r'R\d+-清空重建全包-\*\.zip',S[f].replace(CUR+'-清空重建全包-*.zip','')),
-        f+' 不残留旧轮次全包名')
+# R330：交付包命名统一 ZTZM- 前缀 + MB 标识，全包示例不再带轮次；仍禁止旧 Rxxx 形式复活。
+for f in ['README.md','清空重建说明.md']:
+    chk(S[f].count('ZTZM-清空重建全包-*.zip')>=1, f+' 现行全包示例为 ZTZM 统一命名')
+    chk(not re.search(r'R\d+-清空重建全包-\*\.zip',S[f]), f+' 不残留旧轮次全包名')
 chk(RB.count('<清空重建全包>.zip')>=3, '刷仓脚本用法示例为通用占位（不写死轮次）')
 chk('## 编译链路' in DOC and '## 五重安全护栏' in DOC, '重写后的说明保留自检第 34 项所需章节标题')
 

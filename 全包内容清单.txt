@@ -1,13 +1,16 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 156
+文件数: 164
    27921  12563ae23b2882aaa0950763f898769ea7e25ba0355d73f2495f2ff11a97decc  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
     4071  3d3634058ed3b1ecb380a037c3a3ca6be1d8015685a28de3c4d6fad68b1089c2  R326-修改日志.md
     7011  98ce86ab2bc5fb0aead879f14d57e322e9d4a5f408fd6b8c76ad1d6b2a3f8fac  R326-配置清单.md
     3124  98b1bc59edc42348fa15894e3e5e0b8e335fca740b416cf0c96e8ff40c610095  R327-变更摘要.md
     2796  4779694065d73dc7ea20a43e9eba0a0d685a6443a2eff6f2e40e18dc56fd61b8  R328-变更摘要.md
-   21997  016f16ad41f734a4abe5f59841450b3ddecfe0e9d420e25d7303bf0e3e1d25c0  README.md
+    2656  ce8ffb4948a088fc0933d14c387383c39018e949471083e2f9bb299359126d8d  R329-变更摘要.md
+    6626  f5f64986d319c2201e35f8be3916d95b74bb09dc6bf3c8330b5e50efd2f860f7  R329-配置清单.md
+    2538  03da3cb2c4a0b6fbb29f81b70f019a1e5876d3e2948ddfdda84ef0f980fdd4d5  R330-变更摘要.md
+   22731  f0b31bc4205507bec59cfd22c4ed7051713846936087a7de1ccdde7304bd9c71  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
@@ -18,12 +21,12 @@
   121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
   256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
     1955  513d5a1517635da7e529a6e583b18c87dbd3a4f327ecc0dcf28f61c12c6b7e97  firmware-integration/5.4/nwrt/scripts/ci/sync-ztjm-theme.sh
-    7416  f00f26ced5b5f7aaf0de9cea6453aac9361e809cfc29d5011f654b804c9fcf06  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
+    8251  567f5ca537cd7329bc3dcd8d356b8a7f8e11cff503df71c1abff99fe0358e1da  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
     1647  9eb1641c45199e6932c438315ffcfed588b759946d1c685fe046eea7173da6be  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
-    8526  a158f2608c0906eea19b953d481e12c4c8ad00eb728e8880641b22757a849424  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
-    6347  7542a27993885f62fa73cd60d2af37cf739fecd2706050cf13fa6a78aae3c25c  firmware-integration/README.md
-    4528  ea3421fc79a5c4bd5ce96ceb14199b8c6fb372b0dee4ebe08dfd479d83f2d9e5  firmware-integration/出厂配置口径-R326.md
-    6631  6c65fb6030da86491db72f0a51c973e74619f5e929d94b545d80533f99fad4b4  firmware-integration/职责边界-R327.md
+    9360  9184b70d225dfc61f53be68615e45dab27c44479eef25523fae769fbf5a53a69  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
+    8222  720fdb556837933aafdcf6bcf4a44c6a3183d4ab97158cbafcd117118f1ef92b  firmware-integration/README.md
+    5054  07c39747320f838c5e69b6a7f3101f795190d537ff072b2c1689b8f9f95b7428  firmware-integration/出厂配置口径-R326.md
+    7454  51e9677baa1077b21ae402ec7cd574cbe95876cfdbccb957a02f3132ec7cccc8  firmware-integration/职责边界-R327.md
     2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
      742  7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
      457  53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
@@ -125,18 +128,20 @@
     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
    14861  9473d4a3846216bebd9d7186478c599cefcbbbf506a4f4523f47d4a31c4e65f2  scripts/gen-release-notes.sh
-   71109  af665cee92a7427e0adffafb8b28fe98f971bee1a104c124222b6b36b27655fe  scripts/local-check.sh
+   71364  90c4f5a1210f6017f0d87609b124d49f2690f2aea47a6547d23b9768eea98f62  scripts/local-check.sh
+    2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
     5597  70febe320dc38184531034bd20be3c9ea80ffaac458462487d8e32b87d0dc736  scripts/rebuild-from-package.sh
     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
    11405  b027391884c06bf65a31c88eec3f7edb77b825672fa77f690d8cb4f1da2165a7  scripts/verify-config-editor.sh
     7312  9fcef4a42c7318998be64f30183fabd587b5860ff6af6344971597b1077aff06  scripts/verify-config-snapshot.sh
-   12012  542a15b60fc7b226526d4a9a8b8223f7406d68c385336b378146be7a41b0afc7  scripts/verify-docs-consistency.sh
+   11952  15aa5ec3f49e932c0a3a3b7da2fa592007e7bc80bf9a9db3457f39b19ca8c1d0  scripts/verify-docs-consistency.sh
     7315  050e7c534bd09b7ffcdb416de8fb818daad42b4879488d5be11cf07e5e73e600  scripts/verify-factory-defaults.sh
    19654  ed39fb384f4e476a7d1f7d1af0639f2826f211d0ab2ce9003dbe51a8b9983c52  scripts/verify-firmware-integration.sh
    10613  a48cf3ac16402b9dcad3db3cb50d20b91009dba9e95b0aeaea2699527c1c455b  scripts/verify-gauges.sh
    11882  4b46d90f9cd083c63ed99b5632f8ee48f97b2e3200317eeb691bb238f83ece25  scripts/verify-legacy-ip-fallback.sh
     9038  7ec00a826b9b084c86bb600a25eb5119ea6cbf78a35a62d317a5d7195d124c8c  scripts/verify-ownership-and-dedup.sh
+    7583  7e72e6253eed495ff0595904729c584329c2cf8465a85b5e37957bd78939941b  scripts/verify-package-naming.sh
     5557  ecf0050cee0433805db67f643df6d92d64be779be59dfed73edae5b23eaa79ba  scripts/verify-r312.sh
     9543  e20223d742c6660c0a3fa98ff782918abf694f20a1f3e248dd4c371354c790c2  scripts/verify-r317.sh
     5117  d6c3eb7b33eaa9d4a1c72d710b2034387e522393790d2fb23748ab41a3ad42f8  scripts/verify-readme-front.sh
@@ -144,17 +149,20 @@
     6508  05324f1a7e5c839650d98ae072b249db5d544acbb98f0090363e070edb648de3  scripts/verify-release-notes.sh
     8938  133bc4608e33c2277ee0c18b4509c94a5619917b7dd5370b621288ef9684dc47  scripts/verify-single-package.sh
    10426  c7a7520e3e365f1a754113db6f917d05c0e71d60084bbe096d61cfacc9bd1ce1  scripts/verify-system-status.sh
+   10328  3f8b0ada4d19b75284fb0d549a46ece1abfd4779416bd1a242b007940b23ee59  scripts/verify-triple-repo-crosscheck.sh
     7951  9864ca99fe5990ff90f9392dd986ae166e7bb97b664f6c0ab1adbf289ec577d6  scripts/verify-ui-entry.sh
     9365  e06e97214a37f54707d03fdd5d51fdaf0c601cb61b5d55192dc14e08c5aad568  scripts/verify-version-adapt.sh
     8880  f85108e5a144f046b5df201dfd7b230280173a9ee1f92758ec94278b1974529c  scripts/ztjm-latest-fetch.sh
+   15400  849c896390635a39e2c5a14d2e0ad04a45651991d576c5bdf5390a185da177fd  三仓交叉核验与确定答案-R329.md
     7157  a59d0495fe121d8e88a0d182ed535cb7c31d9c37b5cf02684c229dee7dc116bc  上游主题版本适配核验-R311.md
-   21431  fa9b0b547073f9def20552d2908914f8d8ef5e2f0c3579a220ecdac324238a11  交付标准说明.md
-   33778  8d237ab00064d761ba02bd9196c60a23bb7055ae1c4fd04d1887e3241e0d5312  修改原则.md
-  202376  2abf2f818149972fa6505af9682a151897094714dfe6dc4c2f832b5c8e977705  修改日志.md
+    4692  a8edb351e27f5f5b31e1a8b8619b769306ca70400d941aba23baee4873b75152  交付包命名约定.md
+   22267  2ce3ca0bbcfe96acfc007d9f484828292d7f040c33833a7f9997da2141b5611b  交付标准说明.md
+   35225  aa3e61b54ace2944754dda954686fe58bf329ecdc86bf43c39692223ca03aba6  修改原则.md
+  210435  326522ad9740aa0b22681a4a38819f4b3b33b28fce0f6c75e65ac945caccc02f  修改日志.md
     2697  1732df27870e2721a14a4d0e3b874623b8d368ecb242432ba4b8db0fb53f4dbe  双固件仓接入实桩报告.json
    13961  becde2e6ee079571e4fd67c1188fc318b1d6764447a7444dbc92f5cfbdb25717  双固件仓接入核验与模式状态保持.md
-   99424  992430999653fc246e14ccddb547e7bacbb2fdb1f2a1fe36d14c3a1c0b017187  核验报告.md
-   13058  ef6f9e80d978af63830a13ba5e948f0f01a0247377d67f8dfe808e08d325b2b4  清空重建说明.md
-   30176  a62e25bc313c9c1ba47f4908b4b2e2d894b6eb72f905bfd60694ceabd4ee448b  界面更新记录.md
-  101608  00054f4c0e288228e47718612effe2e8ddf3f663aa97713d393f503fc461bd14  配置清单.md
-原始总字节: 5507333
+  103363  ec6ebeaae6050b75d6bd65a68f83dc81a404dbf317ad794510be54ecaa755ffb  核验报告.md
+   14155  8410105e8966070fb9e7a9edaab59ff24330efae2c45ccc28d9e059aa133b8f8  清空重建说明.md
+   31232  fc61fae08532cb1092098374474badd87e3c490252a8511ed05b68b381782d52  界面更新记录.md
+  105984  bb88a3410cdae7e590427f273daaf9bd3acfce73927c3d0d0acda250f7fd8b95  配置清单.md
+原始总字节: 5586145

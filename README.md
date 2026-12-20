@@ -32,6 +32,9 @@
 |---|---|
 | **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全集成。**装一个就全有，无需安装其它包** |
 | 固件仓接入、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），**默认只拉这一个大包**且 sha256 校验 |
+| 交付物落点（R330） | **包只放主题仓**：单包 ipk/apk 由主题仓 CI 发到主题仓 Release；`ZTZM-*` 全包/补丁包与接线补丁都在主题仓；两固件仓只在编译期临时拉包解包进 `openwrt/files/`，不存包、不发 Release |
+| 交付包命名（R330） | 以后全包/补丁/接线补丁/效果图/汇总包一律 `ZTZM-…+MB大小标识` 开头，命名与校验规则见 `交付包命名约定.md` |
+| 三仓交叉核验（R329） | **两固件仓只三步**：覆盖接线补丁 → `build.yml` 加一步 → 不再写第二套 ztjm 配置/脚本；其余全由主题仓处理。确定答案见 `三仓交叉核验与确定答案-R329.md`，三仓现行口径见 `R329-配置清单.md` |
 | 配置编辑（R328） | 出厂值写死但**可改可存**：后台「配置」页 14 项，右上角红色「未保存 N 条」徽标，改 IP 到不同段给同段示例提示，点保存后重启生效；改过不被默认值回滚 |
 | 职责边界（R327） | 主题仓 = 全部主题/界面/配置/脚本唯一真源；固件仓 = 精简满速稳定不死机固件 + 少量开机脚本 + `build.yml` 一行接入。详见 `firmware-integration/职责边界-R327.md` |
 | 界面精简（R327） | 资源仪表盘 2 表（删存储 + 剩余内存去重为一行真值）；左侧只 3 个真实可点工具（站点扫描/Ping/测速）且上下铺开；同页 data-k 零重复 |
@@ -242,11 +245,11 @@ ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
 
 ## 一键清空重建
 
-拿到 **`R328-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
+拿到 **`ZTZM-清空重建全包-*.zip`**（本轮交付，文档口径校准后的干净快照），想把一个已有工作区彻底刷成这份：
 
 ```sh
-sh scripts/rebuild-from-package.sh --zip R328-清空重建全包-*.zip              # 默认 dry-run，只列不删
-sh scripts/rebuild-from-package.sh --zip R328-清空重建全包-*.zip --apply --check
+sh scripts/rebuild-from-package.sh --zip ZTZM-清空重建全包-*.zip              # 默认 dry-run，只列不删
+sh scripts/rebuild-from-package.sh --zip ZTZM-清空重建全包-*.zip --apply --check
 ```
 
 默认 **保留 `.git`**（分支/历史/远端不动），只清工作区文件；目标必须含 `.git` 或 `VERSION` 才允许清空；

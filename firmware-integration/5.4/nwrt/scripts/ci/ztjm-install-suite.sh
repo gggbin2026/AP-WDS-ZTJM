@@ -108,6 +108,12 @@ grep -qF "option ssid_5g 'WDS_AP'" "$FILES/etc/config/ztjm" 2>/dev/null || { say
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 NTP 服务端未生效"; MISS=$((MISS+1)); }
 grep -qF "option htmode_5g 'HE160'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 5G 160M 未生效"; MISS=$((MISS+1)); }
 grep -qF "option ntp_mode 'client'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326 NTP 客户端模式未生效"; MISS=$((MISS+1)); }
+# R329 交叉核验新增：装进固件的单包必须支持"出厂写死 + 后续可改可存"（R328），
+# 否则旧包能过上面所有断言，刷机后配置改了保存不了、开机还会被 force 回滚。
+grep -qF 'cfgget) cfgget' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置读取入口缺失"; MISS=$((MISS+1)); }
+grep -qF 'cfgsave) cfgsave' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置保存入口缺失"; MISS=$((MISS+1)); }
+grep -qF 'if [ -f "$USERCFG" ]; then' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 boot 双分支缺失（用户改过会被回滚）"; MISS=$((MISS+1)); }
+grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
 [ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳）"
 
 # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
@@ -116,5 +122,5 @@ mkdir -p "$FILES/etc"
   echo "ZTJM_FIRMWARE_KERNEL=5.4"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
   >> "$FILES/etc/ztjm-release"
-say "✅ 单包装机完成: 26 项映射齐 + UBNT 灰/双路径/图标断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
+say "✅ 单包装机完成: 26 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0
