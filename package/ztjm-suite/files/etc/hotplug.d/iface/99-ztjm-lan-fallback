@@ -1,0 +1,10 @@
+#!/bin/sh
+# R333 · LAN DHCP 回退快速响应（不是常驻进程）
+# 上游 DHCP 服务器出现/消失、接口 up/down 时交给 ztjm-role refresh 内的
+# lan_fallback_check() 统一判定：有有效 IPv4 就保留自动获得的地址，
+# 无 DHCP 服务器就回退静态 172.10.10.241。逻辑只在引擎里一份，不重复实现。
+[ "$INTERFACE" = "lan" ] || exit 0
+case "${ACTION:-}" in ifup|ifupdate|ifdown) ;; *) exit 0 ;; esac
+[ -x /usr/sbin/ztjm-role ] || exit 0
+/usr/sbin/ztjm-role refresh >/dev/null 2>&1
+exit 0

@@ -1,0 +1,34 @@
+#!/bin/sh
+# ============================================================
+# R339 · 根入口唯一写者（主题包全责）
+# ------------------------------------------------------------
+# 用户口径：固件仓已无主题配置/脚本，只是精简稳定固件；切换、界面、配置、
+#   脚本全部由主题包实现。故 uhttpd.main.index_page 的写权从"固件仓 S18/S99
+#   单写者"收归主题包：本脚本是**唯一**写 index_page 的地方。
+# 只做三件事（幂等、极轻、不重启整机）：
+#   ① 仅当值不是 index.html 才 uci set + commit（一次写，不反复写 flash）；
+#   ② 仅当本次真的改了才 uhttpd reload（reload 不是 restart，不断会话）；
+#   ③ 保证 /www/cgi-bin/ztjm-entry 可执行、两入口页存在（缺则从模板补）。
+# 静态入口页只指向 /cgi-bin/ztjm-entry；分流逻辑全在 CGI 一处（R338）。
+# 不碰 mode / wireless / 口令 / mediaurlbase / .config；不启服务、不装包、
+# 不建 cron、不常驻、零请求；首次开机跑一次，普通下载安装由 postinst 当场跑。
+# ============================================================
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+TARGET=index.html
+NEED=0
+CUR="$(uci -q get uhttpd.main.index_page 2>/dev/null)"
+if [ "$CUR" != "$TARGET" ]; then
+	uci -q set uhttpd.main.index_page="$TARGET" 2>/dev/null && uci -q commit uhttpd 2>/dev/null && NEED=1
+fi
+[ "$NEED" = "1" ] && [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+[ -f /www/cgi-bin/ztjm-entry ] && chmod +x /www/cgi-bin/ztjm-entry 2>/dev/null
+SRC=/usr/lib/ztjm/ztjm-entry-index.html
+if [ -s "$SRC" ]; then
+	for p in /www/index.html /www/ztjm.html; do
+		if [ ! -e "$p" ] || ! grep -q 'ztjm-entry' "$p" 2>/dev/null; then
+			mkdir -p "$(dirname "$p")" 2>/dev/null
+			cp -f "$SRC" "$p" 2>/dev/null
+		fi
+	done
+fi
+exit 0
