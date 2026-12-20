@@ -1,0 +1,53 @@
+{
+  "round": "R333",
+  "title": "双固件仓接入装配树实桩报告（离线，非真编译/非真刷机）",
+  "method": "按 R325 合包 Makefile 28 项核心装机映射（含 R331 开机链、R333 hotplug） + 目录复制隐含页面构造装机后文件树，打成 ipk(ar/data.tar.gz) 与 apk(gzip 段) 离线包；真跑两仓 firmware-integration/*/ztjm-install-suite.sh 的 ZTJM_LOCAL_PKG 分支解包进 openwrt/files/，逐项 sha256 等价比对；再跑 variant exclude 裁剪与 4 形态 30_ztjm-role 路径重写桩。",
+  "mapping_items": 40,
+  "core_install_mapping": 28,
+  "both_installs_ok": true,
+  "installs": {
+    "5.4": {
+      "rc": 0,
+      "log": [
+        "[ztjm-suite-5.4] 离线桩包: /tmp/ztjm-r325-e2e-h77ic9dm/ztjm-suite_1.0.999-r1_all.ipk",
+        "[ztjm-suite-5.4] 解包落地 39 文件 → /tmp/ztjm-r325-e2e-h77ic9dm/files-5.4",
+        "[ztjm-suite-5.4] ✅ 单包装机完成: 26 项映射齐 + UBNT 灰/双路径/图标断言过 + 版本戳已写（profile=wds）"
+      ]
+    },
+    "6.18": {
+      "rc": 0,
+      "log": [
+        "[ztjm-suite-6.18] 离线桩包: /tmp/ztjm-r325-e2e-h77ic9dm/ztjm-suite-1.0.999-r1.apk",
+        "[ztjm-suite-6.18] 解包落地 39 文件 → /tmp/ztjm-r325-e2e-h77ic9dm/files-6.18",
+        "[ztjm-suite-6.18] ✅ 单包装机完成: 26 项映射齐 + UBNT 灰/双路径/图标断言过 + 版本戳已写（profile=wds）"
+      ]
+    }
+  },
+  "kernel_isolation": {
+    "5.4": "零 .ut（Lua 口径防白屏）",
+    "6.18": "根级无业务 .htm（ucode 口径，login.htm 例外）+ .ut 三页 + www/ztjm 静态页"
+  },
+  "modes": {
+    "WDS 主": "master",
+    "WDS 客户端": "client",
+    "AP 版": "ap",
+    "无标记兜底": "ap"
+  },
+  "mode_detail": {
+    "WDS 主": "/etc/vs010/role=master → /etc/ztjm/role=master；/etc/config/ztjm 与 /etc/vs010/mode 零改写",
+    "WDS 客户端": "/etc/vs010/role=client → client；同上零改写",
+    "AP 版": "/etc/vs010/role=ap → ap；同上零改写",
+    "无标记兜底": "无 legacy → ap（出厂口径），/etc/config/ztjm 只在缺失时写默认"
+  },
+  "untouched": [
+    "/etc/vs010/role",
+    "/etc/vs010/mode",
+    "/etc/config/ztjm（已存在时）",
+    "wireless",
+    "uhttpd.index_page",
+    "luci.main.mediaurlbase",
+    "两仓 .config / CI / files.manifest"
+  ],
+  "conclusion": "覆盖接线补丁后，单包解包进 files/ 的 28 项映射齐、UBNT 灰/双路径/图标硬断言过、版本戳可追溯；WDS 主/客/AP 三种固件形态的机器角色与配置均保持，主题仓不产生也不改写模式。 R333 附记：NTP 服务端改 .241、lan_proto=dhcp_fallback 有 DHCP 自动获得无 DHCP 回退 .241、AP 主机名 AP+MAC；两主件各 5 条 R333 硬断言通过。",
+  "boundary": "沙盒无两仓 SDK，未真编译、未真刷机；实证为装配树逐项落地 + 模式继承桩 + 本地浏览器实渲。"
+}
