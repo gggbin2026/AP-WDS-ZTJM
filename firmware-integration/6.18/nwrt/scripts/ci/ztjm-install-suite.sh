@@ -64,15 +64,40 @@ if fmt=='ipk':
     assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
     print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
 else:
-    assert d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'), '6.18/25.12 期望 apk(gzip-tar 段)，实得非 apk 包（很可能拉到了 5.4 的 ipk：ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
-    print('[ztjm-suite-%s] 包体校验 OK: apk(gzip-tar 段)'%fmt)
+    # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）；旧 v2 gzip-tar 段仍兼容
+    assert d[:4]==b'ADBd' or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n')), \
+        '6.18/25.12 期望 apk v3 ADB 容器(ADBd) 或 v2 gzip-tar 段，实得非 apk 包（ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
+    print('[ztjm-suite-%s] 包体校验 OK: apk %s'%(fmt,'v3 ADB 容器(ADBd)' if d[:4]==b'ADBd' else 'v2 gzip-tar 段'))
 PY
 
 # ---- 2. 解包进 files/（ipk = ar 归档内 data.tar.gz；纯 python，不依赖 ar）----
-python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=gzip-tar）"
+python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=ADBd(v3) 或 gzip-tar(v2)）"
 import sys,tarfile,io,os
 pkg,files,fmt=sys.argv[1],sys.argv[2],sys.argv[3]
 d=open(pkg,'rb').read(); bodies=[]
+# ---- R344：apk-tools v3 ADB 容器（ADBd）不能用 gzip-tar 段扫描解包 ----
+# 25.12 的 .apk 是 adb 块序列（apk mkpkg 产出），官方口径用 apk extract 解；
+# 优先 25.12 SDK 自带的 staging_dir/host/bin/apk，其次 PATH / ZTJM_APK_BIN。
+if fmt=='apk' and d[:4]==b'ADBd':
+    import subprocess,shutil
+    cand=[os.environ.get('ZTJM_APK_BIN','')]
+    sdk=os.environ.get('ZTJM_SDK_DIR','')
+    if sdk: cand.append(os.path.join(sdk,'staging_dir','host','bin','apk'))
+    cand += [shutil.which('apk') or '', shutil.which('apk.static') or '']
+    exe=next((c for c in cand if c and os.path.isfile(c) and os.access(c,os.X_OK)),None)
+    if not exe: raise SystemExit('apk v3 ADB 容器需 apk-tools 3 的 apk extract：设 ZTJM_APK_BIN 或 ZTJM_SDK_DIR（25.12 SDK 自带 staging_dir/host/bin/apk）')
+    os.makedirs(files,exist_ok=True)
+    r=subprocess.run([exe,'extract','--allow-untrusted','--destination',files,pkg],capture_output=True,text=True)
+    if r.returncode!=0: raise SystemExit('apk extract 失败: '+(r.stderr or r.stdout)[:300])
+    n=0
+    for dp,_,fn in os.walk(files):
+        for f in fn:
+            q=os.path.join(dp,f); rel=os.path.relpath(q,files)
+            if rel.startswith(('www/cgi-bin/','etc/init.d/','etc/uci-defaults/','usr/sbin/','usr/bin/','usr/libexec/','lib/upgrade/keep.d/')) or f.endswith(('.sh','ztjm-data','ztjm-role','ztjm-update','ztjm')):
+                os.chmod(q,0o755)
+            n+=1
+    print('[ztjm-suite-6.18] apk v3 ADB 容器 extract 落地 %d 文件 → %s（%s）'%(n,files,exe))
+    raise SystemExit(0 if n else 'apk extract 解包为空')
 if fmt=='ipk':
     assert d[:8]==b'!<arch>\n','不是 ipk(ar) 包'
     off=8

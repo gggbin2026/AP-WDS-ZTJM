@@ -121,7 +121,7 @@ try:
     chk(J['formats']['ipk']['kernel_series']=='5.4' and J['formats']['ipk']['package_manager']=='opkg'
         and '24.10.8' in J['formats']['ipk']['sdk_url'] and 'ar:!<arch>' in J['formats']['ipk']['expected_magic']
         and J['formats']['apk']['kernel_series']=='6.18' and J['formats']['apk']['package_manager']=='apk'
-        and '25.12.6' in J['formats']['apk']['sdk_url'] and 'gzip-tar' in J['formats']['apk']['expected_magic']
+        and '25.12.6' in J['formats']['apk']['sdk_url'] and ('adb-v3' in J['formats']['apk']['expected_magic'] or 'gzip-tar' in J['formats']['apk']['expected_magic'])
         and J['assets']['ipk']['ztjm-suite']['name'].endswith('.ipk')
         and J['assets']['apk']['ztjm-suite']['name'].endswith('.apk'),
         '实桩 清单 formats：ipk=5.4/24.10/opkg/ar magic，apk=6.18/25.12/apk/gzip magic，资产分组正确')
@@ -222,7 +222,7 @@ chk('## R336 ·' in rd('修改日志.md') and '## 66.' in rd('修改日志.md') 
     and '内核↔格式' in RM and '内核与格式' in GEN,
     '六文档 + 现行说明 + 首页/下载页同步 R336 内核↔格式确定答案')
 chk('== 54.' in rd('scripts/local-check.sh') and 'verify-kernel-format-separation.sh' in rd('scripts/local-check.sh')
-    and len(glob.glob('scripts/verify-*.sh'))==31,
+    and len(glob.glob('scripts/verify-*.sh'))==32,
     '自检第 54 项调用本复核脚本；26 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

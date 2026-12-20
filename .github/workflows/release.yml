@@ -594,6 +594,7 @@ jobs:
               if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
           # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
           # R340：expected_magic 仍写出口径，但 magic_actual/magic_ok 必须【从实际包体读出】。
+          # R344：apk 允许集含 v3 ADBd（25.12 现行）与 v2 gzip-tar 段；expected_magic 为主口径。
           # 旧清单只写死声明字符串、不读字节，等于替一个非 ar 的 .ipk 背书，
           # 固件仓按清单信任下载后才在解包步炸。这里不符直接判红，清单不再说谎。
           formats={}
@@ -601,18 +602,28 @@ jobs:
               b='buildinfo-%s.txt'%lab
               t=open(b,encoding='utf-8').read() if os.path.isfile(b) else ''
               sdk=next((l.split('=',1)[1] for l in t.splitlines() if l.startswith('sdk_url=')),'')
-              exp='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:gzip-tar-segments'
+              # R344：25.12 现行 .apk 是 apk-tools v3 的 ADB 容器（头 ADBd），
+              # 不再由 v2 的 gzip-tar 段拼接；两种都是合法 apk，allowed 列出全集，
+              # expected_magic 写现行主口径，magic_actual 仍从实际字节读出。
+              allowed={'ipk':{'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'},
+                       'apk':{'apk:adb-v3(ADBd)','apk:gzip-tar-segments(v2)'}}
+              exp='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if ext=='ipk' else 'apk:adb-v3(ADBd)'
               fs=sorted(glob.glob('*.'+ext))
               act='missing'
               if fs:
                   d=open(fs[0],'rb').read()
                   if d[:8]==b'!<arch>\n': act='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz' if (
                       b'debian-binary' in d[:4096] and b'control.tar.gz' in d[:4096] and b'data.tar.gz' in d[:65536]) else 'ar:!<arch>(控制段不全)'
-                  elif d.startswith(b'\x1f\x8b\x08'): act='apk:gzip-tar-segments'
+                  elif d[:4]==b'ADBd':
+                      import struct
+                      tag=struct.unpack('<I',d[4:8])[0] if len(d)>=8 else 0
+                      act='apk:adb-v3(ADBd)' if (tag & 0x3)==0 and (tag>>2)>0 else 'apk:ADBd(块头不全)'
+                  elif d.startswith(b'\x1f\x8b\x08'): act='apk:gzip-tar-segments(v2)'
                   else: act='unknown:'+d[:8].hex()
-              assert act==exp, 'R340 清单真值不符: .%s 期望 %s，实际 %s（拒绝生成说谎的清单）'%(ext,exp,act)
+              assert act in allowed[ext], 'R344 清单真值不符: .%s 允许 %s，实际 %s（拒绝生成说谎的清单）'%(ext,allowed[ext],act)
               formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,
-                 'expected_magic':exp,'magic_actual':act,'magic_ok':True,
+                 'expected_magic':exp,'magic_allowed':sorted(allowed[ext]),
+                 'magic_actual':act,'magic_ok':True,
                  'architecture':'all(noarch, x86_64 SDK 产物可装到 IPQ5000)'}
               print('[manifest-magic] %s → %s OK（真值读自包体）'%(ext,act))
           obj_formats=formats

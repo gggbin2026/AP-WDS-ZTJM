@@ -64,12 +64,14 @@ if fmt=='ipk':
     assert 'Architecture: all' in c, '控制元数据不是 Architecture: all（noarch 口径被破坏）'
     print('[ztjm-suite-%s] 包体校验 OK: ipk(ar) / debian-binary / control.tar.gz / Architecture: all'%fmt)
 else:
-    assert d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n'), '6.18/25.12 期望 apk(gzip-tar 段)，实得非 apk 包（很可能拉到了 5.4 的 ipk：ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
-    print('[ztjm-suite-%s] 包体校验 OK: apk(gzip-tar 段)'%fmt)
+    # R344：25.12 现行 apk-tools v3 ADB 容器（ADBd）；旧 v2 gzip-tar 段仍兼容
+    assert d[:4]==b'ADBd' or (d.startswith(b'\x1f\x8b\x08') and not d.startswith(b'!<arch>\n')), \
+        '6.18/25.12 期望 apk v3 ADB 容器(ADBd) 或 v2 gzip-tar 段，实得非 apk 包（ipk 内 control.tar.gz 也带 gzip 头，必须排除 ar 头）'
+    print('[ztjm-suite-%s] 包体校验 OK: apk %s'%(fmt,'v3 ADB 容器(ADBd)' if d[:4]==b'ADBd' else 'v2 gzip-tar 段'))
 PY
 
 # ---- 2. 解包进 files/（ipk = ar 归档内 data.tar.gz；纯 python，不依赖 ar）----
-python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=gzip-tar）"
+python3 - "$PKG" "$FILES" "$FMT" <<'PY' || die "解包失败/格式不支持: $(basename "$PKG")（前 16 字节 hex=$(head -c 16 "$PKG" | od -An -tx1 | tr -d ' \n')；file=$(file -b "$PKG")；期望 ipk=!<arch> ar / apk=ADBd(v3) 或 gzip-tar(v2)）"
 import sys,tarfile,io,os
 pkg,files,fmt=sys.argv[1],sys.argv[2],sys.argv[3]
 d=open(pkg,'rb').read(); bodies=[]
