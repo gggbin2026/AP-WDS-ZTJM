@@ -1196,5 +1196,8 @@ echo
 echo "== 60. R343 自仓构建物料缓存（SDK 优先自仓拉 / 官方回退 / 清单校验实桩） =="
 sh scripts/verify-build-cache.sh || fail=1
 echo
+echo "== 61. R349 两仓接线补丁路径硬护栏（线上 CHECKSUMS 实读固化 / 5.4 零覆盖 / 6.18 路径命中） =="
+sh scripts/verify-integration-paths.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

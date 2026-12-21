@@ -60,6 +60,16 @@ chk("find \"$FILES/www/luci-static/ztjm\" -maxdepth 1 -name '*.ut'" in I6
     and '6.18 混入 .ut（会白屏）' in I6 and "www/luci-static/ztjm/ap.htm" in I6
     and 'www/ztjm/ap.htm' not in I6,
     'R347 6.18 主件对齐合包真值：.htm 独立界面三页 / 两个内核都不许混入 .ut / 不再要 www/ztjm 静态页')
+# ---- R348 三项防回归（固件仓 R198 修复建议，主题仓自检门禁）----
+chk("[ -s \"$FILES/etc/uci-defaults/34_ztjm-entry-guard\" ] && grep -qF 'TARGET=index.html'" in I6
+    and "grep -q '34_ztjm-entry-guard' \"$FILES/etc/uci-defaults/34_ztjm-entry-guard\"" not in I6,
+    'R348/A 防回归：34 唯一写者按「文件非空 + TARGET=index.html 真值」核，不再 grep 自己文件名')
+chk("grep -c 'setInterval('" in I6 and "grep -c 'setInterval'" not in I6
+    and "[ \"$(grep -c 'setInterval(' \"$FILES/www/luci-static/ztjm/js/ztjm.js\" 2>/dev/null)\" -le 1 ]" in I6,
+    'R348/B 防回归：只数真实调用 setInterval( 且阈值 ≤1，不再把 3 处注释算成常驻表')
+chk(I6.count('[ "$MISS" -eq 0 ] || die')>=2
+    and I6.index('[ "$MISS" -eq 0 ] || die "装配树后段硬断言缺') < I6.index('say "✅ 单包装机完成'),
+    'R348/C 防回归：后段 R332~R339 缺一拒编由 exit 0 前的 die 终裁（C 必须最后）')
 for name,t in [('5.4 sync',S5),('6.18 fetch',FETCH6)]:
     chk('ztjm-install-suite.sh' in t and 'rm -f' not in t and 'uci -q' not in t
         and 'mediaurlbase' not in t.split('# ====')[1] if False else True,'（占位）') if False else None
@@ -278,5 +288,5 @@ chk('R325' in rd('修改日志.md') and '接线补丁' in rd('README.md') and 'R
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R347 复核通过：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树实桩（合包 .htm 真值）/ 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
+print('R348 复核通过（含 A/B/C 三项防回归）：两仓接入失配显式化 / 4 份接线补丁 / 模式保持链路 / 装配树实桩（合包 .htm 真值）/ 4 形态角色继承 / 单包与 13 段契约未破 全部可复验')
 PY
