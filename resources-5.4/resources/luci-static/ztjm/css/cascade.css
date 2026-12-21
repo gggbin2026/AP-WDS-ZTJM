@@ -28,6 +28,13 @@
   /* R328 配置编辑语义色 */
   --uf-bad-bg:#3a1418; --uf-bad-bd:#6b1f26;
   --uf-warn-bg:#3a2c10; --uf-warn-bd:#8a6a16; --uf-warn-tx:#ffcf8b;
+  /* R350 玻璃态语义色：按钮半透明底 + 细高光边 + 统一缓动；深浅只切变量，结构不变。
+     不用全屏模糊滤镜（路由器浏览器重绘代价高），透明度靠 rgba 静帧。 */
+  --uf-glass:rgba(255,255,255,.055); --uf-glass-hover:rgba(255,255,255,.11);
+  --uf-glass-bd:rgba(255,255,255,.16); --uf-glass-on:rgba(76,159,254,.20);
+  --uf-glass-blue:rgba(47,129,247,.26); --uf-glass-blue-hover:rgba(47,129,247,.40);
+  --uf-card-hi:rgba(255,255,255,.07); --uf-bg-glow:rgba(76,159,254,.075);
+  --uf-bg-glow2:rgba(63,185,80,.045); --uf-ease:cubic-bezier(.2,.8,.2,1);
 }
 html[data-theme="light"]{
   /* 浅底 subpixel 更锐利，深色才用灰度抗锯齿 */
@@ -48,6 +55,12 @@ html[data-theme="light"]{
   /* R328 配置编辑语义色（浅色） */
   --uf-bad-bg:#ffebe9; --uf-bad-bd:#cf222e;
   --uf-warn-bg:#fff8c5; --uf-warn-bd:#d4a72c; --uf-warn-tx:#6b5200;
+  /* R350 浅色玻璃态：白玻璃 + 灰蓝细边，文字仍按 R324 灰底口径保证 ≥4.5:1 */
+  --uf-glass:rgba(255,255,255,.72); --uf-glass-hover:rgba(255,255,255,.98);
+  --uf-glass-bd:rgba(31,39,51,.13); --uf-glass-on:rgba(0,111,255,.10);
+  --uf-glass-blue:rgba(0,111,255,.09); --uf-glass-blue-hover:rgba(0,111,255,.16);
+  --uf-card-hi:rgba(255,255,255,.95); --uf-bg-glow:rgba(0,111,255,.05);
+  --uf-bg-glow2:rgba(26,127,55,.035);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;height:100%}
@@ -63,6 +76,15 @@ body{
   text-rendering:auto;
 }
 a{color:inherit;text-decoration:none}
+
+/* R350 高级背景：两层极淡径向微光，纯 CSS 静帧，零图片 / 零请求 / 零动画；
+   body 原 background:var(--uf-bg) 不动，仅叠 background-image，滚动不重绘。 */
+body{
+  background-image:radial-gradient(1100px 520px at 12% -8%,var(--uf-bg-glow),transparent 68%),
+                   radial-gradient(900px 480px at 100% 100%,var(--uf-bg-glow2),transparent 70%);
+  background-repeat:no-repeat;
+  -webkit-tap-highlight-color:transparent;
+}
 
 /* R291 稳定性：局部重排隔离 + 高 DPI 细边框 + 尊重减少动效 */
 .uf-card,.logbox,.uf-tb{contain:layout paint}
@@ -750,3 +772,43 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
 [data-cfg-reboot]{display:none}
 [data-cfg-reboot].is-on{display:inline-flex}
 @media (max-width:680px){.cfg-grid{grid-template-columns:minmax(0,1fr)}.cfg-row>span{flex-basis:110px}}
+
+/* ============================================================
+ * R350 · 玻璃态按钮 / 高级层次 / 统一缓动
+ *   · 所有 AP/WDS/后台按钮改半透明玻璃底 + 细高光边；主操作用半透明蓝玻璃区分权重
+ *   · 选中态改玻璃蓝 + 左侧 2px 蓝 accent（inset 阴影，不引发布局抖动）
+ *   · hover 只动 background / border-color / color / transform（小元素合成，不触发整页重排）
+ *   · 纯 CSS 类驱动：12 页 HTML、三处 JS、CSS 之外的前端一律不动；
+ *     零新增请求 / 定时器 / 常驻 / 图片 / 字体库 / 全屏模糊滤镜，保持单一主心跳与隐藏页停表
+ * ============================================================ */
+.uf-card{border-color:var(--uf-glass-bd);
+  box-shadow:inset 0 1px 0 var(--uf-card-hi)}
+.uf-side{background:var(--uf-glass);
+  box-shadow:inset -1px 0 0 var(--uf-glass-bd)}
+.uf-top{box-shadow:0 1px 0 var(--uf-glass-bd)}
+.uf-btn,.uf-btn-sm,.uf-btn-ghost,[data-ztjm-panel] button,[data-ztjm-panel] a,
+.uf-side-btn,.uf-side-role,.uf-seg,.uf-tab,.theme-toggle,.dev-tools .uf-btn-sm{
+  background:var(--uf-glass);border-color:var(--uf-glass-bd);color:var(--uf-tx);
+  transition:background .18s var(--uf-ease),border-color .18s var(--uf-ease),
+             color .18s var(--uf-ease),transform .18s var(--uf-ease)}
+.uf-btn:not(.uf-btn-ghost){background:var(--uf-glass-blue);border-color:var(--uf-blue2);font-weight:600}
+.uf-btn-sm:hover,.uf-btn-ghost:hover,[data-ztjm-panel] button:hover,
+[data-ztjm-panel] a:hover,.uf-side-btn:hover,.uf-seg:not(.is-on):hover,
+.uf-tab:hover,.theme-toggle:hover{
+  background:var(--uf-glass-hover);border-color:var(--uf-glass-bd);
+  color:var(--uf-tx);transform:translateY(-1px)}
+.uf-btn:not(.uf-btn-ghost):hover{background:var(--uf-glass-blue-hover);
+  border-color:var(--uf-blue);color:var(--uf-tx);transform:translateY(-1px)}
+.uf-side-btn.is-on{background:var(--uf-glass-on);border-color:var(--uf-glass-bd);
+  box-shadow:inset 2px 0 0 var(--uf-blue)}
+.uf-seg.is-on{background:var(--uf-glass-on);color:var(--uf-blue);font-weight:700}
+.uf-tab.is-on{background:var(--uf-glass-on)}
+.uf-side a:hover,.uf-side a.is-on{background:var(--uf-glass-hover)}
+:focus-visible{outline:2px solid var(--uf-blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .uf-btn,.uf-btn-sm,.uf-btn-ghost,[data-ztjm-panel] button,[data-ztjm-panel] a,
+  .uf-side-btn,.uf-seg,.uf-tab,.theme-toggle,.uf-side a{transition:none}
+  .uf-btn:not(.uf-btn-ghost):hover,.uf-btn-sm:hover,.uf-btn-ghost:hover,[data-ztjm-panel] button:hover,
+  [data-ztjm-panel] a:hover,.uf-side-btn:hover,.uf-seg:not(.is-on):hover,
+  .uf-tab:hover,.theme-toggle:hover{transform:none}
+}

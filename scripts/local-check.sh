@@ -1199,5 +1199,8 @@ echo
 echo "== 61. R349 两仓接线补丁路径硬护栏（线上 CHECKSUMS 实读固化 / 5.4 零覆盖 / 6.18 路径命中） =="
 sh scripts/verify-integration-paths.sh || fail=1
 echo
+echo "== 62. R350 玻璃态按钮 / 高级背景 / 丝滑缓动（纯 CSS 零新增常驻） =="
+sh scripts/verify-glass-ui.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
