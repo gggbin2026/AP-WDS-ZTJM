@@ -18,12 +18,29 @@ REPORT="$STATE/version-adapt"
 mkdir -p "$STATE" 2>/dev/null
 
 K="$(uname -r 2>/dev/null)"
+# R351 版本带归类：5.4/6.18 是「带键」（opkg/ipk 老线带 / apk 新线带），不是字面内核。
+# 21.02~24.10 内核跨度 4.14/4.19/5.4/5.10/5.15/6.1/6.6；25.12+ 为 6.12/6.18/6.x。
+# 先看发行版真值 + 包管理器，再按内核主版本归带；判不准留空走保守降级，不硬猜版本。
+KV=""
 case "$K" in
-  5.4.*)  KV=5.4 ;;
-  6.18.*) KV=6.18 ;;
-  *)      KV="" ;;
+  4.14.*|4.19.*|5.4.*|5.10.*|5.15.*|6.1.*|6.6.*) KV=5.4 ;;
+  6.12.*|6.18.*|6.19.*|7.*) KV=6.18 ;;
+  6.*) KV="" ;;   # 6.x 过渡段交给下面的发行版/包管理器真值判定，不猜
+  *)   KV="" ;;
 esac
+if [ -r /etc/openwrt_release ]; then
+  . /etc/openwrt_release 2>/dev/null
+  _REL="${DISTRIB_RELEASE:-}"
+  case "$_REL" in
+    21.02*|22.03*|23.05*|24.10*) KV=5.4 ;;
+    25.12*|26.*|27.*|SNAPSHOT*|snapshot*) KV=6.18 ;;
+  esac
+fi
+# 包管理器真值是最终仲裁：apk=新线带、opkg=老线带（与 R336/R340 格式隔离同口径）
+if command -v apk >/dev/null 2>&1 && [ -d /lib/apk/db ]; then KV=6.18
+elif command -v opkg >/dev/null 2>&1 && [ -f /usr/lib/opkg/status ]; then KV=5.4; fi
 [ -z "$KV" ] && [ -s "$STATE/kernel" ] && KV="$(cat "$STATE/kernel" 2>/dev/null | head -1 | tr -d '\r\n ')"
+case "$KV" in 5.4|6.18) : ;; *) KV="" ;; esac
 
 # 发行版真值（/etc/openwrt_release 是固件自身给出的，不猜版本）
 REL=""; TGT=""; DESC=""
@@ -51,9 +68,11 @@ if [ -s "$MATRIX" ] && [ -n "$KV" ]; then
     if [ "$k" = "$KV" ]; then
       ROW="kernel=$k version=$v pm=$pm fmt=$fmt engine=$eng template=$tpl resources=$res mediaurlbase=$mub"
       # 引擎与模板不匹配即告警（不擅自改文件、不写 uci）
-      case "$k:$eng:$ENG" in
-        5.4:lua:lua|6.18:ucode:ucode) : ;;
-        *) [ "$ENG" = unknown ] || MISMATCH="engine=$ENG 与矩阵 $eng 不一致(需固件仓复核, 本脚本不改文件)" ;;
+      # R351：老线带(5.4)允许 lua 或 ucode（23.05/24.10 过渡），新线带(6.18)允许 ucode；
+      # 引擎只作能力探测告警，不改文件、不写 uci、不阻断启动。
+      case "$k:$ENG" in
+        5.4:lua|5.4:ucode|6.18:ucode) : ;;
+        *) [ "$ENG" = unknown ] || MISMATCH="engine=$ENG 与 $k 带允许集不一致(需固件仓复核, 本脚本不改文件)" ;;
       esac
       [ "$PM" = unknown ] || { [ "$PM" = "$pm" ] || MISMATCH="$MISMATCH pm=$PM 与矩阵 $pm 不一致"; }
       break
@@ -101,6 +120,12 @@ fi
   echo "luci_engine=$ENG"
   echo "matrix_row=$ROW"
   echo "mismatch=${MISMATCH:- none}"
+  echo "version_band=${KV:-unknown}"
+  echo "driver_family=$( [ -f /lib/wifi/qca-wifi.sh ] && echo qca || { [ -f /lib/wifi/mac80211.sh ] && echo mac80211 || echo unknown; } )"
+  echo "distro_series=$( [ -r /etc/openwrt_release ] && { . /etc/openwrt_release 2>/dev/null; case "${DISTRIB_RELEASE:-}" in 21.02*) echo 21.02;; 22.03*) echo 22.03;; 23.05*) echo 23.05;; 24.10*) echo 24.10;; 25.12*) echo 25.12;; SNAPSHOT*|snapshot*) echo snapshot;; *) echo unknown;; esac; } || echo unknown )"
+  echo "chip_family=$( [ -f /lib/wifi/qca-wifi.sh ] && echo qca-qsdk || { [ -d /sys/class/ieee80211 ] && echo mac80211-generic || echo unknown; } )"
+  echo "htmode_policy=radio真值(能力上限) > htfam(版本系+驱动族) > 带键行 > 出厂基线+日志（R353）"
+  echo "supported=21.02 22.03 23.05 24.10 (5.4带/.ipk) | 25.12+ snapshot (6.18带/.apk)"
   echo "mediaurlbase=$MUB (只读, 主题包不写)"
   echo "luci_themes_ZTJM=$THEME"
   echo "assets=${ASSETS# }"

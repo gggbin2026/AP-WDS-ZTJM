@@ -38,11 +38,16 @@ KERNEL=os.environ.get('ZTJM_KERNEL','')
 # R336：内核↔格式唯一判定表（5.4/24.10/QSDK=opkg=ipk；6.18/25.12/NSS=apk）。
 # ZTJM_FMT 显式指定优先；未指定但有 ZTJM_KERNEL 时按表选，绝不靠"runner 上有没有 apk 命令"猜，
 # 否则 5.4 固件仓在装了 apk 的 runner 上会把 apk 当 ipk 拉 → "格式不符合它这个内核"。
-KMAP={'5.4':'ipk','5.4.164':'ipk','6.18':'apk','6.18.64':'apk'}
+# R351：KMAP 扩到 21.02~24.10 老线内核（4.14/4.19/5.4/5.10/5.15/6.1/6.6 → ipk），
+# 25.12+ 新线（6.12/6.18/6.x → apk）。仍以 ZTJM_FMT 显式指定优先，不靠 runner 猜。
+KMAP={'5.4':'ipk','5.4.164':'ipk','6.18':'apk','6.18.64':'apk',
+      '4.14':'ipk','4.19':'ipk','5.10':'ipk','5.15':'ipk','6.1':'ipk','6.6':'ipk',
+      '6.12':'apk','6.19':'apk','21.02':'ipk','22.03':'ipk','23.05':'ipk','24.10':'ipk',
+      '25.12':'apk','snapshot':'apk'}
 FMT=os.environ.get('ZTJM_FMT','') or KMAP.get(KERNEL,'') or ('apk' if shutil.which('apk') or os.path.exists('/lib/apk/db/installed') else 'ipk')
 if KERNEL and KERNEL in KMAP and FMT!=KMAP[KERNEL]:
     print('::error::[ztjm-latest] 内核 %s 期望 %s，却被要求拉 %s（格式与内核不符）'%(KERNEL,KMAP[KERNEL],FMT)); sys.exit(1)
-print('[ztjm-latest] 内核=%s 期望格式=%s（5.4→ipk / 6.18→apk）'%(KERNEL or '未指定',FMT))
+print('[ztjm-latest] 内核/版本=%s 期望格式=%s（21.02~24.10→ipk / 25.12+→apk）'%(KERNEL or '未指定',FMT))
 STRICT=os.environ.get('ZTJM_STRICT','')=='1'
 BUNDLE=os.environ.get('ZTJM_BUNDLE','')=='1'   # R318 兼容项：默认已是单包
 PKGS=['ztjm-suite']

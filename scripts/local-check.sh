@@ -1202,5 +1202,8 @@ echo
 echo "== 62. R350 玻璃态按钮 / 高级背景 / 丝滑缓动（纯 CSS 零新增常驻） =="
 sh scripts/verify-glass-ui.sh || fail=1
 echo
+echo "== 63. R351 21.02~25.12+ 版本带支持（多版本离线实桩 / 仍 2 包） =="
+sh scripts/verify-version-band.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

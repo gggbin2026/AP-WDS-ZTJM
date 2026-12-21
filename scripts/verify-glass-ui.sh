@@ -79,7 +79,7 @@ chk(m and len([x for x in m.group(1).splitlines() if x.strip()])==5,
     'R350 接线补丁仍 5 条目唯一真值，包体与落点不变')
 # 6. 自检接线与不变量
 chk('== 62.' in LC and 'verify-glass-ui.sh' in LC,'自检第 62 项挂载本复核脚本')
-chk(len(glob.glob(R+'/scripts/verify-*.sh'))==34,'34 个复核脚本（新增第 62 项）')
+chk(len(glob.glob(R+'/scripts/verify-*.sh'))>=34,'≥34 个复核脚本（R350 第 62 项；R351 起继续累加）')
 chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     'R350 根目录仍 4 份文档，唯一日志不变')

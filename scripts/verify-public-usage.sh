@@ -9,7 +9,7 @@
 #   ③ 两主件 R332 硬断言（装进固件的包必须是新引擎）；
 #   ④ 实桩真跑：AP+ebtables 下发无线口 67 规则且有线不拦、WDS 不下发、
 #      无工具降级只关 DHCP、用户标记下 boot 不 force 但仍重下发防护、IP 固化 .241/.242；
-#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；31 个复核脚本；两仓红线快照未改。
+#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；32 个复核脚本；两仓红线快照未改。
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
@@ -38,8 +38,8 @@ chk('🔴 给别人使用必读' in RM and '本包 = 主题 + 界面 + 配置' i
 chk('### 🔴 重要配置清单（标红速览，装前逐条确认）' in RM,
     '首页有独立的「重要配置清单（标红速览）」表')
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
-chk(len(rows)==8 and all('🔴' in l and '**' in l for l in rows),
-    '标红清单 8 行（R333）：管理 IP / 关 DHCP / snooping / 防火墙 IPv6 / SSID / 射频时钟 / 改配不回滚')
+chk(len(rows)==9 and all('🔴' in l and '**' in l for l in rows),
+    '标红清单 9 行（R351 增版本带行）：管理 IP / 关 DHCP / snooping / 防火墙 IPv6 / SSID / 射频时钟 / 改配不回滚 / 支持版本带')
 chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','关 DHCP','DHCP Snooping','WDS_AP','WDS123456',
     '12345678','AP 模式会开启','WDS 模式不下发','请用新地址重新登录','Ctrl+F5','noarch']),
     '警示与清单含全部真值：地址变 .241/.242 / 关 DHCP / AP 开 snooping / WDS 不受影响 / 给别人装法')
@@ -179,8 +179,8 @@ chk('## R332 ·' in rd('修改日志.md') and '## 62.' in rd('修改日志.md') 
     and 'R332' in rd('清空重建说明.md') and 'R332 变更摘要' in rd('修改日志.md')
     and 'R332 附记' in rd('修改日志.md'),
     '六文档 + 现行说明 + 门面 + 变更摘要 + 确定答案附记同步 R332')
-chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
-    '自检第 50 项调用本复核脚本；31 个复核脚本')
+chk('== 50.' in LC and 'verify-public-usage.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
+    '自检第 50 项调用本复核脚本；32 个复核脚本')
 chk('R332 变更摘要' in rd('修改日志.md') and 'R332 详细配置清单' in rd('修改日志.md')
     and 'R332' in rd('firmware-integration/职责边界-R327.md'),
     'R341 唯一日志：R332 清单/摘要锚点收进日志、职责边界附记同步')

@@ -109,6 +109,13 @@ exit 0
     open(T+'/cfg/ztjm','w').write('# stub\n')
     def reset(kern='6.18.64',extra=''):
         open(T+'/uci.db','w').write(''.join('%s=%s\n'%(k,v) for k,v in base.items())+extra)
+        # R352：按内核口径造 /lib/wifi 驱动真值（5.4=QSDK qca-wifi / 6.18=mainline mac80211）
+        os.makedirs(T+'/lib/wifi',exist_ok=True)
+        for f in ['qca-wifi.sh','mac80211.sh']:
+            q=T+'/lib/wifi/'+f
+            if os.path.exists(q): os.remove(q)
+        if kern.startswith('5.4'): open(T+'/lib/wifi/qca-wifi.sh','w').write('# stub qca\n')
+        elif kern.startswith('6.18'): open(T+'/lib/wifi/mac80211.sh','w').write('# stub mac80211\n')
         for p in ['/uci.log']:
             try: os.remove(T+p)
             except OSError: pass
@@ -120,6 +127,9 @@ exit 0
     s=s.replace('BACKUP=$STATE/backup','BACKUP=%s/state/backup'%T)
     s=s.replace('HISTORY=$STATE/history.log','HISTORY=%s/state/history.log'%T)
     s=s.replace('/sys/class/net/',T+'/net/')
+    s=s.replace('/lib/wifi/qca-wifi.sh',T+'/lib/wifi/qca-wifi.sh')
+    s=s.replace('/lib/wifi/mac80211.sh',T+'/lib/wifi/mac80211.sh')
+    s=s.replace('/sys/class/ieee80211/',T+'/ieee80211/')
     head=s[:s.index('# ---------- 入口 ----------')]
     stub=head+'''\ncase "${1:-}" in
   alias) htmode_alias "$2" "$3" ;;
@@ -183,7 +193,7 @@ chk('## R334 ·' in rd('修改日志.md') and '## 64.' in rd('修改日志.md') 
     and 'R334 变更摘要' in rd('修改日志.md') and 'R334 详细配置清单' in CL
     and 'R334 附记' in rd('修改日志.md'),
     '六文档 + 门面 + 现行说明 + 配置清单/变更摘要 + 确定答案附记同步 R334')
-chk('== 52.' in LC and 'verify-r334-modes-and-htmode.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+chk('== 52.' in LC and 'verify-r334-modes-and-htmode.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
     '自检第 52 项调用本复核脚本；26 个复核脚本')
 chk(all(k in CL for k in ['WDS_Z','WDS_C','HT160','HE160','按钮矩阵','作用域','代入','自动匹配']),
     'R334 配置清单详列：主机名 / 按钮矩阵 / 作用域 / 配置代入 / 160MHz 自动匹配')

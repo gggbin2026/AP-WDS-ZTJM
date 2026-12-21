@@ -252,35 +252,150 @@ wireless_ap() {
 #   ② /etc/ztjm/version-adapt-matrix.conf 的 htmode|<内核>|<160值>|<40值> 行
 #   ③ 出厂基线原值（矩阵缺失/内核未知时，记日志不猜能力）
 # 只互换 HE<->HT 前缀并保留数字（20/40/80/160），不改数值、不编造能力、不常驻。
+# R351：返回「版本带键」5.4(opkg/ipk 老线 21.02~24.10) / 6.18(apk 新线 25.12+)，
+# 不是字面内核版本。内核跨度靠发行版真值 + 包管理器交叉归类，判不准留空走保守降级。
 kernel_series() {
-	local k; k=$(uname -r 2>/dev/null)
+	local k v=""
+	k=$(uname -r 2>/dev/null)
 	case "$k" in
-		5.4*)      echo 5.4 ;;
-		6.18*|6.*) echo 6.18 ;;
-		*)         echo "" ;;
+		4.14*|4.19*|5.4*|5.10*|5.15*|6.1.*|6.6.*) v=5.4 ;;
+		6.12*|6.18*|6.19*|7.*) v=6.18 ;;
+		*) v="" ;;
+	esac
+	if [ -r /etc/openwrt_release ]; then
+		. /etc/openwrt_release 2>/dev/null
+		case "${DISTRIB_RELEASE:-}" in
+			21.02*|22.03*|23.05*|24.10*) v=5.4 ;;
+			25.12*|26.*|27.*|SNAPSHOT*|snapshot*) v=6.18 ;;
+		esac
+	fi
+	if command -v apk >/dev/null 2>&1 && [ -d /lib/apk/db ]; then v=6.18
+	elif command -v opkg >/dev/null 2>&1 && [ -f /usr/lib/opkg/status ]; then v=5.4; fi
+	case "$v" in 5.4|6.18) echo "$v" ;; *) echo "" ;; esac
+}
+htmode_family() { case "$1" in HE*) echo HE ;; HT*) echo HT ;; VHT*) echo VHT ;; *) echo "" ;; esac; }
+htmode_num() { echo "$1" | sed -e 's/^VHT//' -e 's/^HE//' -e 's/^HT//'; }
+
+# ---------- R352：驱动族 / 版本系 / 表述矩阵细分 ----------
+# 同一个 160MHz，QSDK qca-wifi 写 HT160、mainline mac80211 11ax 写 HE160、
+# 11ac 老驱动写 VHT160；hwmode 同理 11axa vs 11a。绝不再按"24 以下一刀切"。
+# 全部靠本机真值探测：uci 段 type/driver、/lib/wifi 驱动脚本、ieee80211 sysfs、
+# /etc/openwrt_release。判不准留空走带键行/基线 + 日志，不编造能力、不常驻。
+driver_family() {
+	local r=${1:-} t d
+	if [ -n "$r" ]; then
+		t=$(uci -q get wireless.$r.type 2>/dev/null)
+		[ -z "$t" ] && t=$(uci -q get wireless.$r.driver 2>/dev/null)
+		case "$t" in
+			# R353 关键修复：ath11k / ath10k 是 mainline mac80211 驱动，不是 QSDK 私有驱动；
+			# 旧 *ath* 会把 IPQ5018/IPQ5000 的 mainline 线误归 qca → 错写 HT160/11axa。
+			*ath11k*|*ath10k*|*mt76*|*mediatek*|*mac80211*|*nl80211*) echo mac80211; return 0 ;;
+			*qcawifi*|*qca_wifi*|*qca-wifi*|*QCA*|*qca*|*qcom*) echo qca; return 0 ;;
+		esac
+	fi
+	# 驱动脚本（QSDK 自带 qca-wifi.sh；mainline 自带 mac80211.sh）
+	[ -f /lib/wifi/qca-wifi.sh ] && { echo qca; return 0; }
+	[ -f /lib/wifi/mac80211.sh ] && { echo mac80211; return 0; }
+	# ieee80211 sysfs 是 mac80211 的真值标志
+	if [ -d /sys/class/ieee80211 ]; then
+		for d in /sys/class/ieee80211/*; do [ -e "$d" ] && { echo mac80211; return 0; }; done
+	fi
+	# 11ac 老驱动：radio 真值是 VHT* 且无 ax 能力
+	[ -n "$r" ] && { d=$(uci -q get wireless.$r.htmode 2>/dev/null)
+		case "$d" in VHT*) echo mac80211-ac; return 0 ;; esac; }
+	echo ""
+}
+# R353：芯片/驱动栈只读识别（只写报告，不参与判断，避免按芯片厂商猜能力）
+# IPQ5000 用 QSDK qca-wifi 归 qca-qsdk；用 mainline ath11k 归 ath11k-mainline；
+# MT7981/MT7986 用 mt76 归 mt76-mainline；其余走 mac80211 通用。
+chip_family() {
+	local r=${1:-} t=""
+	[ -n "$r" ] && { t=$(uci -q get wireless.$r.type 2>/dev/null)
+		[ -z "$t" ] && t=$(uci -q get wireless.$r.driver 2>/dev/null); }
+	case "$t" in
+		*ath11k*) echo ath11k-mainline ;; *ath10k*) echo ath10k-mainline ;;
+		*mt76*|*mediatek*|*MT798*) echo mt76-mainline ;;
+		*mac80211*|*nl80211*) echo mac80211-generic ;;
+		*qcawifi*|*qca_wifi*|*qca-wifi*|*QCA*|*qca*|*qcom*) echo qca-qsdk ;;
+		*) [ -f /lib/wifi/qca-wifi.sh ] && { echo qca-qsdk; return 0; }
+		   [ -d /sys/class/ieee80211 ] && echo mac80211-generic || echo unknown ;;
 	esac
 }
-htmode_family() { case "$1" in HE*) echo HE ;; HT*) echo HT ;; *) echo "" ;; esac; }
-htmode_num() { echo "${1#HE}" | sed 's/^HT//'; }
+distro_series() {
+	[ -r /etc/openwrt_release ] || { echo ""; return 0; }
+	. /etc/openwrt_release 2>/dev/null
+	case "${DISTRIB_RELEASE:-}" in
+		21.02*) echo 21.02 ;; 22.03*) echo 22.03 ;; 23.05*) echo 23.05 ;;
+		24.10*) echo 24.10 ;; 25.12*) echo 25.12 ;;
+		SNAPSHOT*|snapshot*) echo snapshot ;; *) echo "" ;;
+	esac
+}
+# htfam_lookup <带键> <版本系> <驱动族> <160|40>：逐行匹配，版本系/驱动族 * 通配
+htfam_lookup() {
+	local k=$1 v=$2 f=$3 num=$4 t kk vv ff a b rest out=""
+	[ -f "$STATE/version-adapt-matrix.conf" ] || { echo ""; return 0; }
+	while IFS='|' read -r t kk vv ff a b rest; do
+		[ "$t" = htfam ] || continue
+		[ "$kk" = "$k" ] || [ "$kk" = '*' ] || continue
+		[ "$vv" = "$v" ] || [ "$vv" = '*' ] || continue
+		[ "$ff" = "$f" ] || [ "$ff" = '*' ] || continue
+		case "$num" in 160) out="$a" ;; 40) out="$b" ;; esac
+		[ -n "$out" ] && break
+	done < "$STATE/version-adapt-matrix.conf"
+	echo "$out"
+}
+# hwmode_alias <基线值> <radio>：按驱动族把 11axa/11axg 归一成 11a/11g 或保持
+hwmode_alias() {
+	local want=$1 radio=${2:-} k v f t kk vv ff a b rest out=""
+	k=$(kernel_series); v=$(distro_series); f=$(driver_family "$radio")
+	[ -n "$v" ] || v='*'; [ -n "$f" ] || f='*'
+	[ -f "$STATE/version-adapt-matrix.conf" ] || { echo "$want"; return 0; }
+	while IFS='|' read -r t kk vv ff a b rest; do
+		[ "$t" = hwmode ] || continue
+		[ "$kk" = "${k:-*}" ] || [ "$kk" = '*' ] || continue
+		[ "$vv" = "$v" ] || [ "$vv" = '*' ] || continue
+		[ "$ff" = "$f" ] || [ "$ff" = '*' ] || continue
+		case "$want" in *5g*|11axa|11a) out="$a" ;; 11axg|11g) out="$b" ;; esac
+		[ -n "$out" ] && break
+	done < "$STATE/version-adapt-matrix.conf"
+	[ -n "$out" ] || { log "hwmode 自动匹配降级：带=${k:-unknown} 系=$v 族=$f，沿用出厂基线 $want（不猜能力）"; out="$want"; }
+	echo "$out"
+}
 htmode_alias() {
 	local want=$1 radio=${2:-} fam num cur cap k row v160 v40 out
 	fam=$(htmode_family "$want"); num=$(htmode_num "$want")
 	[ -n "$fam" ] && [ -n "$num" ] || { echo "$want"; return 0; }
-	# ① 现有 radio 段真值：同频宽、认 HE/HT 家族则沿用本机家族
+	# ① 现有 radio 段真值：同频宽沿本机家族；真值频宽更低则作为芯片能力上限
+	#    R353：MT7981 / IPQ5018(ath11k) 等只支持 80M 的芯片，radio 常是 HE80/VHT80，
+	#    绝不硬灌 HE160；保留真值家族 + 真值数字并记"能力上限"日志，不编造 160M。
 	if [ -n "$radio" ]; then
 		cur=$(uci -q get wireless.$radio.htmode 2>/dev/null)
-		cap=$(htmode_family "$cur")
-		[ -n "$cap" ] && [ "$(htmode_num "$cur")" = "$num" ] && { echo "$cap$num"; return 0; }
+		cap=$(htmode_family "$cur"); cnum=$(htmode_num "$cur")
+		if [ -n "$cap" ] && [ -n "$cnum" ]; then
+			[ "$cnum" = "$num" ] && { echo "$cap$num"; return 0; }
+			case "$cnum:$num" in
+				20:40|20:80|20:160|40:80|40:160|80:160)
+					log "htmode 能力上限：radio=$radio 真值 $cur < 目标 $want，沿用 $cur 不硬灌（芯片/驱动上限，不猜能力）"
+					echo "$cur"; return 0 ;;
+			esac
+		fi
 	fi
-	# ② 内核适配矩阵
-	k=$(kernel_series)
+	# ② R352 驱动族细分矩阵（版本系 + 驱动族，优先于带键行）
+	k=$(kernel_series); v=$(distro_series); f=$(driver_family "$radio")
+	[ -n "$v" ] || v='*'; [ -n "$f" ] || f='*'
+	out=$(htfam_lookup "${k:-*}" "$v" "$f" "$num")
+	if [ -n "$(htmode_family "$out")" ] && [ "$(htmode_num "$out")" = "$num" ]; then
+		log "htmode 自动匹配：带=${k:-unknown} 系=$v 族=$f → $out"
+		echo "$out"; return 0
+	fi
+	# ③ 带键矩阵（R334/R351 兜底）
 	if [ -n "$k" ] && [ -f "$STATE/version-adapt-matrix.conf" ]; then
 		row=$(sed -n "s/^htmode|$k|[^|]*|\([^|]*\)|\([^|]*\)|.*/\1 \2/p" "$STATE/version-adapt-matrix.conf" 2>/dev/null | head -1)
 		v160=${row%% *}; v40=${row##* }
 		case "$num" in 160) out="$v160" ;; 40) out="$v40" ;; *) out="" ;; esac
 		[ -n "$(htmode_family "$out")" ] && { echo "$out"; return 0; }
 	fi
-	# ③ 出厂基线兜底
+	# ④ 出厂基线兜底
 	log "htmode 自动匹配降级：内核=${k:-unknown} 矩阵未命中，沿用出厂基线 $want（不猜能力）"
 	echo "$want"
 }
@@ -294,6 +409,8 @@ apply_radio_defaults() {
 	local w5=$1 w24=$2 r5 r24 ch tx h5 h24 hw5 hw24
 	ch=$(gv channel "$D_CHANNEL"); tx=$(gv txpower "$D_TXPOWER")
 	hw5=$(gv hwmode_5g "$D_HWMODE_5G"); hw24=$(gv hwmode_24 "$D_HWMODE_24")
+	# R352：hwmode 也按驱动族归一（11axa/11axg ↔ 11a/11g），与 htmode 同族判定
+	hw5=$(hwmode_alias "$hw5" "${w5:-}"); hw24=$(hwmode_alias "$hw24" "${w24:-}")
 	r5=$(uci -q get wireless.$w5.device 2>/dev/null)
 	r24=""; [ -n "$w24" ] && r24=$(uci -q get wireless.$w24.device 2>/dev/null)
 	# R334：归一必须在 uci 下发之前，按本机内核/驱动表述写，避免 HE160/HT160 灌错

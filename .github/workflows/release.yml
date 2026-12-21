@@ -648,7 +648,10 @@ jobs:
               formats[ext]={'label':lab,'kernel_series':ks,'package_manager':pm,'sdk_url':sdk,
                  'expected_magic':exp,'magic_allowed':sorted(allowed[ext]),
                  'magic_actual':act,'magic_ok':True,
-                 'architecture':'all(noarch, x86_64 SDK 产物可装到 IPQ5000)'}
+                 'architecture':'all(noarch, x86_64 SDK 产物可装到 IPQ5000)',
+                 # R351：21.02(5.4.164 QSDK11.5) 与 22.03/23.05/24.10 同属 opkg 线，显式写进清单
+                 'distro_baseline':('21.02(QSDK11.5/kernel5.4.164)' if ext=='ipk' else '25.12(mainline/kernel6.18)'),
+                 'install_on':(['21.02','22.03','23.05','24.10'] if ext=='ipk' else ['25.12'])}
               print('[manifest-magic] %s → %s OK（真值读自包体）'%(ext,act))
           obj_formats=formats
           # 旧固件仓脚本按 v<VERSION> + 三个固定名拼 URL；R316 起发布号自动递增，
@@ -668,7 +671,7 @@ jobs:
                'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v),
                'recommended':recommended,'signing':signing,'compat':compat,'formats':obj_formats,
                'single_package':True,
-               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包'}
+               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包。21.02（5.4.164 QSDK11.5）/22.03/23.05/24.10 下 .ipk 用 opkg install；25.12 下 .apk 用 apk add --allow-untrusted，不要交叉'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
           print('已生成 latest-release.json: tag=%s ipk=%d apk=%d recommended=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),recommended))
           JSONPY

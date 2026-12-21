@@ -65,8 +65,8 @@ chk('24.10.8 24.10.7 24.10.6' in W and '25.12.6 25.12.5 25.12.4' in W
     and '5.4-ipk' in W and '6.18-apk' in W, 'CI 双矩阵 24.10→ipk / 25.12→apk 未在 R321 被改动')
 chk('CONFIG_PACKAGE_ip-full' not in CFG618 and '不再关' in CFG618 and 'ip-full' in CFG618,
     '6.18 快照无显式 ip-full 项（wds-ap.fragment 注明"不再关 ip-full"，上游口径未落进本仓快照）')
-chk('ucode' in VA and '5.4:lua:lua|6.18:ucode:ucode' in VA,
-    '引擎差异由 uci-defaults 能力探测处理；CGI 取数与 LuCI 是 lua/ucode 无关')
+chk('ucode' in VA and '5.4:lua|5.4:ucode|6.18:ucode' in VA and 'version_band=' in VA,
+    '引擎差异由 uci-defaults 能力探测处理（R351 允许集：老线 lua/ucode，新线 ucode）；CGI 取数与 LuCI 是 lua/ucode 无关')
 
 # ---- 2. 从真实脚本抽出这 6 个函数，喂给桩实跑 ----
 def grab(name):

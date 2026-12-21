@@ -9,7 +9,7 @@
 #   ④ 实桩真跑：AP 首次 set_ip 写 dhcp + 回退值；上游有 DHCP 保留不抢；无 DHCP 回退 .241；
 #      WDS 主/客强制 static .241/.242（含切角色时传目标角色，不读旧 role）；
 #      NTP 客户端指向 .241；AP 主机名 AP-完整MAC；lan_proto 校验拒非法值；
-#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R333；31 个复核脚本；两仓红线快照未改。
+#   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R333；32 个复核脚本；两仓红线快照未改。
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
@@ -31,13 +31,13 @@ I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
 LC=rd('scripts/local-check.sh')
 
 # ---- 1. 首页标红与首页日志 ----
-chk('## 最新修复日志（R333' in RM and RM.index('> [!WARNING]')<RM.index('## 最新修复日志'),
-    '首页首屏警示框 + 「最新修复日志（R333）」段')
+chk('## 最新修复日志（R351' in RM and '### 历史 · R333' in RM and RM.index('> [!WARNING]')<RM.index('## 最新修复日志'),
+    '首页首屏警示框 + 「最新修复日志（R351）」段（R333 标历史）')
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
-chk(len(rows)==8,'首页「重要配置清单（标红速览）」8 行（R332 的 7 行 + NTP/主机名细化）')
+chk(len(rows)==9,'首页「重要配置清单（标红速览）」9 行（R332 的 7 行 + NTP/主机名细化 + R351 版本带行）')
 chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','NTP 客户端','服务端 `172.10.10.254`',
     '有 DHCP 服务器就自动获得','回退静态','AP` + 完整 MAC','DTS/BDF','其余全部配置由本主题仓的安装包解决']),
-    '标红块与清单含本轮全部真值：NTP .241 / DHCP 回退 / AP+MAC / 两仓只精简 / 配置全由主题包')
+    '标红块与清单含现行全部真值：NTP .254 / DHCP 回退 / AP+MAC / 两仓只精简 / 配置全由主题包')
 chk('NTP 客户端指 `172.10.10.241`' not in RM and 'NTP 客户端 `172.10.10.241`' not in RM,
     '首页无 R333 误改的 NTP .241 口径（R335 勘误回正 .254）')
 chk('本轮修复 / 装完找不到设备' in RM and '修改日志.md' in RM,
@@ -181,8 +181,8 @@ chk('## R333 ·' in rd('修改日志.md') and '## 63.' in rd('修改日志.md') 
     and 'R333 变更摘要' in rd('修改日志.md') and 'R333 配置清单' in rd('修改日志.md')
     and 'R333 附记' in rd('修改日志.md'),
     '六文档 + 门面 + 现行说明 + 配置清单/变更摘要 + 确定答案附记同步 R333')
-chk('== 51.' in LC and 'verify-r333-consolidation.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
-    '自检第 51 项调用本复核脚本；31 个复核脚本')
+chk('== 51.' in LC and 'verify-r333-consolidation.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
+    '自检第 51 项调用本复核脚本；32 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:
     d='resources-%s/firmware-config'%grp
