@@ -1,5 +1,5 @@
 #!/bin/sh
-# R339 · UI 入口资源自愈（幂等，不写 uci / 不启服务 / 不碰口令）
+# R339 / R354 · UI 入口资源自愈（幂等，不写 uci / 不启服务 / 不碰口令）
 # uhttpd 根入口配置由 34_ztjm-entry-guard 单写，本脚本只管静态资源。
 # 真机 5.4 实测的三个断点，这里只做"只补缺"的资源兜底：
 #  ① js/ztjm-role.js 缺 → 从 /usr/lib/ztjm/ztjm-role.js 复制（模式切换按钮才有监听）；
@@ -28,6 +28,19 @@ if [ -s "$SRC" ]; then
     fi
   done
 fi
+# ⑥ R354 防白屏：三张业务界面页只补缺（ztjm-entry 的 302 目标）
+# 装包 install 段已铺 /www/luci-static/ztjm/*.htm；这里只防"半包/旧主题残留/别人系统
+# 同名文件被覆盖"造成的 302 → 404 白屏。从随包的 LuCI view 副本补，不新增文件、
+# 不覆盖已有非空页面、不写 uci、不启服务。34 脚本与 ztjm-entry 另有可达性双兜底。
+for pg in ap wds admin; do
+  T=/www/luci-static/ztjm/$pg.htm
+  V=/usr/lib/lua/luci/view/ztjm/$pg.htm
+  if [ ! -s "$T" ] && [ -s "$V" ]; then
+    mkdir -p /www/luci-static/ztjm 2>/dev/null
+    cp -f "$V" "$T" 2>/dev/null
+    chmod 644 "$T" 2>/dev/null
+  fi
+done
 [ -f /www/cgi-bin/ztjm-entry ] && chmod +x /www/cgi-bin/ztjm-entry 2>/dev/null
 rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
 exit 0

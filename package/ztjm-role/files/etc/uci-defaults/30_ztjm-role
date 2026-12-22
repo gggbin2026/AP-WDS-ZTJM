@@ -42,7 +42,10 @@ config global 'global'
 EOF
 
 # 首次安装：标记需要改登录密码（包不碰密码本身，只提示）
-[ -f "$STATE/need-passwd-change" ] || touch "$STATE/need-passwd-change"
+# R357 三项默认密码待改标记：只在缺失时补（用户改过哪个，重启后哪个不再提示）
+for _pf in need-passwd-change need-wifi-passwd-change need-wds-passwd-change; do
+	[ -f "$STATE/$_pf" ] || touch "$STATE/$_pf" 2>/dev/null
+done
 
 # R339 默认角色：主题包自洽，不依赖固件仓任何配置/脚本。
 # 下面的 legacy 文件只是"可选兼容探测"：存在且能读就沿用旧标记，全部不存在

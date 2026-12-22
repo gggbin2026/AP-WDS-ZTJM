@@ -812,3 +812,16 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
   [data-ztjm-panel] a:hover,.uf-side-btn:hover,.uf-seg:not(.is-on):hover,
   .uf-tab:hover,.theme-toggle:hover{transform:none}
 }
+
+/* ---------- R357 默认密码持久提示（玻璃态语义变量，不遮挡/不重排/不新增动画） ---------- */
+.pwd-guard{display:none;position:relative;margin:10px 14px 0;padding:10px 14px;border:1px solid var(--uf-warn-bd);border-radius:8px;background:var(--uf-warn-bg);color:var(--uf-warn-tx);font-size:13px;line-height:1.6;contain:layout paint;transition:border-color var(--uf-ease) .18s}
+.pwd-guard.is-on{display:block}
+.pwd-guard-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}
+.pwd-guard-count{font-weight:600;color:var(--uf-bad)}
+.pwd-guard-list{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.pwd-guard-list span{padding:2px 8px;border:1px solid var(--uf-glass-bd);border-radius:5px;background:var(--uf-glass);color:var(--uf-tx);opacity:.55}
+.pwd-guard-list span.is-pending{opacity:1;border-color:var(--uf-warn-bd);background:var(--uf-glass-blue);font-weight:600}
+.pwd-guard-a{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pwd-guard-a .uf-btn{flex:0 0 auto}
+.pwd-card{margin-top:12px}
+html[data-theme="light"] .pwd-guard{border-color:var(--uf-warn-bd);background:var(--uf-warn-bg)}

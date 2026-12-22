@@ -670,6 +670,10 @@ printf '%s,' "$(kv_n disk_pct "$V_disk")"
 printf '%s,' "$(kv_n temp_c "$V_temp")"
 printf '%s,' "$(kv_n poll_interval "$V_POLL")"
 printf '"coord":%s' "$V_coord"
+# R357 默认密码待改真值：随同一次批量响应下发，不新增请求/定时器/常驻
+printf ',"need_passwd_change":%s' "$([ -f /etc/ztjm/need-passwd-change ] && echo true || echo false)"
+printf ',"need_wifi_passwd_change":%s' "$([ -f /etc/ztjm/need-wifi-passwd-change ] && echo true || echo false)"
+printf ',"need_wds_passwd_change":%s' "$([ -f /etc/ztjm/need-wds-passwd-change ] && echo true || echo false)"
 printf '},'
 # --- network：网口只报网口速率 ---
 printf '"network":{'

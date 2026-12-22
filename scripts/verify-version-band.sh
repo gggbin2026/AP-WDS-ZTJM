@@ -175,7 +175,7 @@ chk(h(MAIN)=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
 chk('不写 uci' in VA or 'policy=只探测' in VA,'R351 32 脚本仍只探测/只报告/只清缓存，不写 uci/不装包/不常驻')
 LC=rd('scripts/local-check.sh')
 chk('== 63.' in LC and 'verify-version-band.sh' in LC,'自检第 63 项挂载本复核脚本')
-chk(len(glob.glob(R+'/scripts/verify-*.sh'))==35,'35 个复核脚本（第 63 项扩到 R352 配置与驱动族实桩）')
+chk(len(glob.glob(R+'/scripts/verify-*.sh'))>=36,'36 个复核脚本（第 64 项显示链路）')
 chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     'R351 根目录仍 4 份文档，唯一日志不变')

@@ -155,6 +155,25 @@ if [ -n "$(qs cfgsave)" ]; then
 	exit 0
 fi
 
+# ---- R357 修改默认系统登录密码（POST body，不进 URL/日志） ----
+if [ -n "$(qs passwd)" ]; then
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	[ "${REQUEST_METHOD:-GET}" = "POST" ] || { echo '{"ok":false,"err":"修改密码须用 POST"}'; exit 0; }
+	# body 只能读一次（dd 会消费 stdin）：逐字段 urldecode 后落 $STATE 临时文件
+	TMPF="$STATE/.passwd.$$"
+	_body=$(post_body)
+	_c=$(urldecode "$(printf '%s' "$_body" | sed -n 's/.*cur=\([^&]*\).*/\1/p' | head -1)")
+	_n=$(urldecode "$(printf '%s' "$_body" | sed -n 's/.*new=\([^&]*\).*/\1/p' | head -1)")
+	_f=$(urldecode "$(printf '%s' "$_body" | sed -n 's/.*confirm=\([^&]*\).*/\1/p' | head -1)")
+	if printf 'cur=%s\nnew=%s\nconfirm=%s\n' "$_c" "$_n" "$_f" > "$TMPF" 2>/dev/null; then
+		/usr/sbin/ztjm-role passwd "$TMPF" 2>/dev/null || echo '{"ok":false,"err":"passwd failed"}'
+		rm -f "$TMPF" 2>/dev/null
+	else
+		echo '{"ok":false,"err":"无法创建临时文件"}'
+	fi
+	exit 0
+fi
+
 if [ -n "$(qs reboot)" ]; then
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	[ "${REQUEST_METHOD:-GET}" = "POST" ] || { echo '{"ok":false,"err":"重启须用 POST"}'; exit 0; }
@@ -170,8 +189,10 @@ if [ -n "$(qs json)" ]; then
 	pending=$([ -f "$STATE/role.pending" ] && echo 1 || echo 0)
 	np=$([ -f "$STATE/need-passwd-change" ] && echo 1 || echo 0)
 	echo "Content-Type: application/json; charset=utf-8"; echo
-	printf '{"role":"%s","ip":"%s","uci_mode":"%s","wds":"%s","hostname":"%s","pending":%s,"need_passwd_change":%s}' \
-		"$r" "${ip:-}" "${m:-}" "${w:-}" "${hn:-}" "$pending" "$np"
+	wf=$([ -f "$STATE/need-wifi-passwd-change" ] && echo 1 || echo 0)
+	wd=$([ -f "$STATE/need-wds-passwd-change" ] && echo 1 || echo 0)
+	printf '{"role":"%s","ip":"%s","uci_mode":"%s","wds":"%s","hostname":"%s","pending":%s,"need_passwd_change":%s,"passwd_flags":{"sys":%s,"wifi":%s,"wds":%s}}' \
+		"$r" "${ip:-}" "${m:-}" "${w:-}" "${hn:-}" "$pending" "$np" "$np" "$wf" "$wd"
 	exit 0
 fi
 

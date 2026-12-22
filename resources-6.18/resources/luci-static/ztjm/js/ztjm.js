@@ -403,6 +403,7 @@
     paintMap(d);
     paintUplink(d);
     applyPoll(d);
+    pwdApply(pwdFromSystem(S));   /* R357：随同一次批量响应刷新，未改就一直提示 */
   }
   /* ---------- 5b. 链路拓扑（R293） ----------
    * 只复用 fill(d) 已拿到的那一次批量响应；不发起任何新请求。
@@ -1123,6 +1124,7 @@
 
   /* ---------- 6. 拉取：链式 setTimeout，杜绝并发堆积 ---------- */
   function failed() {
+    /* R357：取数失败保留上次密码待改提示（不改就一直提示），不清空页面 */
     syncClock(null); applyMode(null);
     document.body.dataset.haveData = '0';
   }
@@ -1183,6 +1185,57 @@
   }
 
   /* ---------- 7. 启动 ---------- */
+  /* ---------- 4a2. R357 默认密码持久提示 ----------
+   * 三项真值随同一次 13 段批量响应的 system 段下发；不改哪项一直显示哪项。
+   * 不新增定时器/请求/常驻；签名相同只跳过 DOM 写入，取数失败也不清空提示。 */
+  var pwdSig = '';
+  function pwdApply(f) {
+    var g = $('[data-pwd-guard]'); if (!g) return;
+    var m = { sys: !!(f && f.sys), wifi: !!(f && f.wifi), wds: !!(f && f.wds) };
+    var sig = (m.sys ? '1' : '0') + (m.wifi ? '1' : '0') + (m.wds ? '1' : '0');
+    if (sig === pwdSig) return;
+    pwdSig = sig;
+    var n = (m.sys ? 1 : 0) + (m.wifi ? 1 : 0) + (m.wds ? 1 : 0);
+    if (n) { g.hidden = false; g.classList.add('is-on'); }
+    else { g.hidden = true; g.classList.remove('is-on'); }
+    $$('[data-pwd-item]').forEach(function (el) {
+      if (el.classList) el.classList.toggle('is-pending', !!m[el.dataset.pwdItem]);
+    });
+    var c = $('[data-pwd-count]'); if (c) c.textContent = '待改 ' + n + ' 项';
+  }
+  function pwdFromSystem(S) {
+    return { sys: !!(S && S.need_passwd_change), wifi: !!(S && S.need_wifi_passwd_change),
+      wds: !!(S && S.need_wds_passwd_change) };
+  }
+  function pwdSave() {
+    var cur = $('[data-pwd-cur]'), nw = $('[data-pwd-new]'), cf = $('[data-pwd-confirm]');
+    var out = $('[data-pwd-out]');
+    if (!cur || !nw || !cf) return;
+    if (!nw.value || nw.value !== cf.value) {
+      if (out) { out.textContent = '两次输入的新密码不一致'; out.className = 'cfg-out is-err'; } return;
+    }
+    var body = 'cur=' + encodeURIComponent(cur.value) + '&new=' + encodeURIComponent(nw.value) +
+      '&confirm=' + encodeURIComponent(cf.value);
+    if (out) { out.textContent = '提交中…'; out.className = 'cfg-out'; }
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', '/cgi-bin/ztjm-role?passwd=1', true);
+      x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+      x.timeout = 12000;
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+        if (d.ok) {
+          cur.value = ''; nw.value = ''; cf.value = '';
+          if (out) { out.textContent = d.msg || '系统登录密码已修改'; out.className = 'cfg-out is-ok'; }
+          pwdApply(d.passwd_flags);
+        } else if (out) { out.textContent = '失败：' + (d.err || '未取到结果'); out.className = 'cfg-out is-err'; }
+      };
+      x.ontimeout = function () { if (out) { out.textContent = '提交超时，请重试'; out.className = 'cfg-out is-err'; } };
+      x.send(body);
+    } catch (e) {}
+  }
+
   /* ---------- 4b. R328 配置编辑：出厂值写死、可改可存、未保存红色徽标 ----------
    * cfgget/cfgsave/reboot 只在点击时按需请求，不进 13 段批量响应、不新增定时器。
    * dirty 计数、同段提示全在浏览器侧算；保存后提示重启，绝不静默生效。 */
@@ -1284,6 +1337,7 @@
             if (el.classList) el.classList.remove('is-dirty');
           });
           cfgBadge(0);
+          if (d.passwd_flags) pwdApply(d.passwd_flags);   /* R357：改掉密码即时消项，不用等下次心跳 */
           if (C.out) { C.out.textContent = '已保存 ' + d.changed + ' 项，请重启后生效'; C.out.className = 'cfg-out is-ok'; }
           if (C.reboot) C.reboot.classList.add('is-on');
           if (d.net_changed && d.net_hint && C.hint) { C.hint.textContent = '⚠ ' + d.net_hint; C.hint.classList.add('is-on'); }
@@ -1318,6 +1372,13 @@
       el.addEventListener('change', function () { var n = cfgDirtyCount(); cfgBadge(n); cfgNetHint(); });
     });
     var sv = cfgEls().form; if (sv) sv.addEventListener('click', cfgSave);
+    /* R357：提示框"去修改"直达后台配置页；系统密码表单按需提交（不进批量响应） */
+    var go = $('[data-pwd-go]');
+    if (go) go.addEventListener('click', function () {
+      if (!cfgEls().form) { window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return; }
+      var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
+    });
+    var ps = $('[data-pwd-save]'); if (ps) ps.addEventListener('click', pwdSave);
     var rb = cfgEls().reboot;
     if (rb) rb.addEventListener('click', function () {
       if (!window.confirm('已保存的配置将在重启后生效，确定现在重启设备吗？')) return;

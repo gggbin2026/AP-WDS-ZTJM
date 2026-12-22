@@ -34,6 +34,21 @@
   </div>
 </header>
 
+<!-- R357 默认密码持久提示：三项独立真值，未改哪项一直显示哪项；不可关闭、去修改直达后台 -->
+<div class="pwd-guard" data-pwd-guard hidden role="alert">
+  <div class="pwd-guard-h"><b>⚠ 请及时修改默认密码</b><span class="pwd-guard-count" data-pwd-count></span></div>
+  <div class="pwd-guard-list">
+    <span data-pwd-item="sys">系统登录密码</span>
+    <span data-pwd-item="wifi">WiFi 密码</span>
+    <span data-pwd-item="wds">网桥/WDS 密码</span>
+  </div>
+  <div class="pwd-guard-a">
+    <span class="uf-hint">出厂默认密码存在风险；未修改前本提示会一直显示。</span>
+    <button class="uf-btn uf-btn-sm" type="button" data-pwd-go>去修改</button>
+  </div>
+</div>
+
+
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" data-icon="▣">AP 接入点</a>
@@ -279,6 +294,19 @@
         </div>
         <p class="uf-note">出厂默认值写死在 /etc/config/ztjm，但这里改完点「保存」即写入 uci 并留用户配置标记；之后 30_ztjm-role 不覆盖、开机不做 force 回灌，用户值永远优先。IP / 掩码 / 网关改到不同网段时，上方黄条会提示把管理电脑 IP 设成同段，否则 ping 不通管理页；保存成功后请重启再让新 IP 生效，右上角红色「未保存 N 条」清零才算改完。</p>
       </div>
+    <div class="uf-card pwd-card">
+        <h3 class="uf-card-h">默认密码修改 <span class="uf-hint">系统登录 / WiFi / 网桥·WDS 三项都要改</span></h3>
+        <div class="cfg-grid">
+          <label class="cfg-row"><span>当前系统密码</span><input class="uf-in cfg-in" type="password" data-pwd-cur autocomplete="current-password" value=""></label>
+          <label class="cfg-row"><span>新系统密码</span><input class="uf-in cfg-in" type="password" data-pwd-new autocomplete="new-password" value=""></label>
+          <label class="cfg-row"><span>确认新密码</span><input class="uf-in cfg-in" type="password" data-pwd-confirm autocomplete="new-password" value=""></label>
+        </div>
+        <div class="cfg-actions">
+          <button class="uf-btn" type="button" data-pwd-save>修改系统登录密码</button>
+          <span class="cfg-out" data-pwd-out></span>
+        </div>
+        <p class="uf-note">WiFi 密码与网桥/WDS 密码请改上方「AP 密码」「WDS 密码」两项并点「保存」，保存后重启生效；系统登录密码在本区校验当前口令后立即修改、无需重启。三项都改完之前，进系统后的红色提示会一直显示。</p>
+    </div>
     </section>
 
     <section class="uf-pane" data-pane="log">

@@ -98,6 +98,11 @@ T=tempfile.mkdtemp(prefix='ztjm-r338-entry-')
 try:
     STATE=T+'/state'; os.makedirs(STATE)
     c=CGI.replace('STATE=/etc/ztjm','STATE='+STATE)
+    # R354：分流 CGI 新增 302 目标可达性检查，桩里同步造静态资源根与三张业务页
+    WWW=T+'/www'; os.makedirs(WWW+'/luci-static/ztjm')
+    for pg in ['ap','wds','admin']:
+        open(WWW+'/luci-static/ztjm/'+pg+'.htm','w').write('<html>ztjm</html>')
+    c=c.replace('WWW=/www','WWW='+WWW)
     p=T+'/ztjm-entry'; open(p,'w').write(c); os.chmod(p,0o755)
     def go(chosen,role):
         if chosen: open(STATE+'/ui-entry-chosen','w').write('')
@@ -134,7 +139,7 @@ try:
     chk('ap.htm' in t and 'wds.htm' in t and 'data-ztjm-role="ap"' in t,
         '实桩 系统后台：AP/WDS 两入口 + 三个模式切换钮（后台是唯一枢纽）')
     # 入口页自愈实桩：目标缺失 / 目标是固件仓旧页 / 已是本仓入口页
-    WWW=T+'/www'; os.makedirs(WWW)
+    WWW=T+'/www'; os.makedirs(WWW,exist_ok=True)
     SRC=T+'/tpl'; shutil.copy(R+'/package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html',SRC)
     code=PI[PI.index('SRC=/usr/lib/ztjm/ztjm-entry-index.html'):PI.index('# ---- 2)')]
     code=code.replace('SRC=/usr/lib/ztjm/ztjm-entry-index.html','SRC='+SRC)
@@ -163,7 +168,7 @@ chk('## R338 ·' in rd('修改日志.md') and '## 68.' in rd('修改日志.md') 
     and 'R338 详细配置清单' in CL and 'R338 变更摘要' in rd('修改日志.md')
     and all('R338' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R338')
-chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+chk('== 56.' in LC and 'verify-ui-entry-routing.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
     '自检第 56 项调用本复核脚本；28 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

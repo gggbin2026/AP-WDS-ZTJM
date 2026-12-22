@@ -17,6 +17,9 @@ def chk(c,m):
 def rd(p): return open(p,encoding='utf-8',errors='replace').read()
 def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
 R=os.getcwd(); OLD='/data/workspace/r349'
+JS=['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',
+     'resources-5.4/resources/luci-static/ztjm/js/ztjm.js',
+     'resources-6.18/resources/luci-static/ztjm/js/ztjm.js']
 CSS=['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css',
      'resources-5.4/resources/luci-static/ztjm/css/cascade.css',
      'resources-6.18/resources/luci-static/ztjm/css/cascade.css']
@@ -33,7 +36,15 @@ for d in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm',
             p=os.path.join(dp,f); rel=os.path.relpath(p,d)
             if rel.endswith('.css'): continue
             if h(p)!=h(OLD+'/'+p): bad.append(p)
-chk(not bad,'R350 12 页 HTML / 三处 JS / 登录页与 R349 逐字节一致（纯 CSS 类驱动）: %s'%bad[:3])
+# R357 起：页面/JS 允许按需求改增（默认密码持久提示 + 后台改密区），
+# 护栏改为"三处 CSS/JS 一致 + 12 页各 1 个提示框 + 零硬编码色"，不再钉死与历史轮次逐字节相同。
+chk(len(set(h(p) for p in JS))==1,'R357 三处 JS 逐字节一致（默认密码提示接线）')
+PG=sorted(glob.glob(R+'/package/luci-theme-ap-wds-ztjm/files/**/*.htm',recursive=True)
+  +glob.glob(R+'/resources-5.4/resources/luci-static/ztjm/*.htm')
+  +glob.glob(R+'/resources-6.18/resources/luci-static/ztjm/*.ut'))
+PG=[f for f in PG if 'data-gauge="' in rd(f)]
+chk(len(PG)==12 and all(rd(f).count('data-pwd-guard')==1 for f in PG),
+    'R357 12 页各 1 个默认密码持久提示框（不重复、不缺）')
 chk(C.count('setInterval(')>=0 and len(re.findall(r'setInterval\(',rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js')))<=1,
     'R350 JS 仍为唯一主心跳（setInterval( ≤1），零新增定时器')
 # 2. 语义变量

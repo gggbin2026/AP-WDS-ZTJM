@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""R356 · 累计补丁生成器（唯一补丁包入口）
+读 scripts/patch-ledger.json → 找已上传全包基线 → diff(基线, 当前轮) 的全部改动+新增，
+打成**一个**累计补丁 zip（相对路径覆盖即可等价于逐轮打完），并在包内写 PATCH-INDEX.md：
+核验结果、未提交轮次提示、文件清单、删除项说明、用法。
+不再为每一轮单独产出补丁 zip。
+"""
+import os,sys,json,hashlib,zipfile,subprocess,tempfile,shutil,glob
+
+WS='/data/workspace'
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # 当前轮仓库根
+LED=os.path.join(R,'scripts','patch-ledger.json')
+d=json.load(open(LED,encoding='utf-8'))
+round_now=os.path.basename(R).upper()   # r356 -> R356
+base_round=d['baseline_round']
+BASE=os.path.join(WS,base_round.lower())
+if not os.path.isdir(BASE):
+    print('[cumulative] 基线目录不存在: '+BASE,file=sys.stderr); sys.exit(1)
+
+def walk(root):
+    return sorted(os.path.relpath(os.path.join(dp,f),root)
+                  for dp,_,fn in os.walk(root) for f in fn)
+cur=walk(R); old=walk(BASE)
+changed=sorted(f for f in cur if f in old and open(os.path.join(R,f),'rb').read()!=open(os.path.join(BASE,f),'rb').read())
+added=sorted(f for f in cur if f not in old)
+deleted=sorted(f for f in old if f not in cur)
+files=changed+added
+
+pending=[x for x in d['rounds'] if not x.get('uploaded',False) and x['round']!=round_now]
+included=[x['round'] for x in pending]+[round_now]
+hint=d.get('cumulative_hint','')
+if pending:
+    verify='已核验台账：%s 共 %d 个补丁包未提交（%s）。本次累计补丁已把这些轮次与 %s 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。'%(
+        '、'.join(x['round'] for x in pending),len(pending),
+        '、'.join(x['patch'] for x in pending),round_now)
+else:
+    verify='已核验台账：此前补丁包均已提交，本次累计补丁只含 %s 改动。'%round_now
+
+IDX='''# 累计补丁包 · %s（唯一补丁交付物）
+
+## 核验结果
+%s
+
+> %s
+
+## 口径
+- 基线：`%s`（最后一次已上传全包对应轮次）→ 当前轮：`%s`
+- 累计 = diff(基线, 当前轮) 的 **%d 个改动 + %d 个新增**，按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
+- 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
+
+## 改动文件
+```
+%s
+```
+
+## 新增文件
+```
+%s
+```
+
+## 删除项（累计补丁不删文件，供核对）
+```
+%s
+```
+
+## 用法
+**只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded %s` 把台账推进到本轮，
+下次累计补丁从本轮重新开始算。
+'''%(round_now,verify,hint,base_round,round_now,len(changed),len(added),
+     '\n'.join(changed) or '（无）','\n'.join(added) or '（无）','\n'.join(deleted) or '（无）',round_now)
+
+def exe(p):
+    if p.endswith(('.sh','.cgi')): return True
+    for k in ('/usr/sbin/','/usr/bin/','/usr/libexec/','/etc/init.d/','/etc/uci-defaults/','/www/cgi-bin/','/lib/upgrade/keep.d/','/nwrt/scripts/ci/'):
+        if k in p: return True
+    return p.endswith(('ztjm-update','ztjm-role','ztjm-data','rpcd/ztjm'))
+
+def name(out,kind,note):
+    return subprocess.run(['sh',os.path.join(R,'scripts','package-name.sh'),
+                           '--file',out,'--kind',kind,'--note',note,'--apply'],
+                          capture_output=True,text=True,check=True).stdout.strip()
+
+def main():
+    if len(sys.argv)>1 and sys.argv[1]=='--mark-uploaded':
+        rd=sys.argv[2]
+        for x in d['rounds']:
+            if x['round'].lower()==rd.lower() or (not x.get('uploaded',False)):
+                x['uploaded']=True; x['status']='已提交（由累计补丁覆盖）'
+        d['confirmed_uploaded_patch']=sorted(set(d['confirmed_uploaded_patch']+[rd]))
+        d['baseline_round']=rd
+        json.dump(d,open(LED,'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+        print('[cumulative] 已标记上传 %s，基线推进到 %s'%(rd,rd)); return
+    T=tempfile.mkdtemp(prefix='ztjm-cum-',dir=WS)
+    try:
+        out=os.path.join(T,'cum.zip')
+        with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+            for f in files:
+                zi=zipfile.ZipInfo(f); zi.external_attr=(0o755 if exe(f) else 0o644)<<16
+                zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
+                z.writestr(zi,open(os.path.join(R,f),'rb').read())
+            zi=zipfile.ZipInfo('PATCH-INDEX.md'); zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
+            z.writestr(zi,IDX.encode('utf-8'))
+        note='累计至'+round_now+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交'
+        nm=name(out,'累计补丁包',note)
+        dst=os.path.join(WS,nm)
+        if os.path.exists(dst): os.remove(dst)
+        shutil.copyfile(os.path.join(os.path.dirname(out),nm),dst)
+        # 台账只登记历史各轮单独补丁，不追加本轮累计包名（避免包内台账与最终台账自指不一致）。
+        # 始终只保留最后一个累计补丁包：清掉同目录旧的累计包（历史小补丁 zip 不动，仅作核验依据）。
+        for _old in glob.glob(os.path.join(WS,'ZTZM-累计补丁包-*.zip')):
+            if os.path.basename(_old)!=nm: os.remove(_old)
+        print('[cumulative] '+verify)
+        print('[cumulative] 包: '+nm)
+        print('[cumulative] 改动 %d / 新增 %d / 删除 %d / 累计 %d 轮'%(
+            len(changed),len(added),len(deleted),len(included)))
+        print('[cumulative] 仅此一个补丁包，前几次未提交轮次已叠加')
+        # 供出包脚本读取
+        open(os.path.join(WS,'.cum-name'),'w',encoding='utf-8').write(nm)
+    finally:
+        shutil.rmtree(T,ignore_errors=True)
+
+if __name__=='__main__': main()

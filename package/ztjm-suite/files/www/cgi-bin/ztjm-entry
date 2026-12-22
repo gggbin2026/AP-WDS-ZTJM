@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# R338 · 输 IP 的根入口分流（唯一判定入口）
+# R338 / R354 · 输 IP 的根入口分流（唯一判定入口 + 目标可达性防白屏）
 # ------------------------------------------------------------
 # 用户口径：
 #   ① 第一次刷机后输 IP → 系统后台 admin.htm；
@@ -23,6 +23,19 @@ if [ -f "$CHOSEN" ]; then
 		master|client) TGT=/luci-static/ztjm/wds.htm ;;
 		*)             TGT=$ADMIN ;;
 	esac
+fi
+# R354 防白屏：分流目标静态页必须真实存在（33 脚本会只补缺，这里做最后一道）。
+# 目标缺 → 回退后台；后台也缺 → 输出纯 HTML 可读兜底页（200 + 手动入口），
+# 绝不发 302 到 404、绝不空 body 白屏；不引任何 JS/CSS、不读口令、不启服务。
+WWW=/www
+if [ ! -s "$WWW$TGT" ]; then TGT=$ADMIN; fi
+if [ ! -s "$WWW$TGT" ]; then
+	printf 'Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store, no-cache\r\n\r\n'
+	printf '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>ZTJM</title></head><body>'
+	printf '<h2>ZTJM 界面资源未就绪</h2><p>主题界面文件暂时缺失，可稍后重试或手动进入：</p>'
+	printf '<p><a href="/cgi-bin/luci">系统后台（LuCI）</a> · <a href="/index.html">重新分流</a></p>'
+	printf '<p>若反复出现，请检查主题包是否完整安装。</p></body></html>\n'
+	exit 0
 fi
 # 302 + meta refresh 双保险（个别 uhttpd 版本对 Status: 支持不同）；no-store 防浏览器缓存旧入口
 printf 'Status: 302 Found\r\nLocation: %s\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' "$TGT"

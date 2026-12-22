@@ -1078,11 +1078,37 @@ CFG_KEYS="ip_master ip_client ip_ap mask gw extra_ip ssid_5g ssid_ap ssid_24 \
 key_5g key_ap key_24 ntp ntp_client ntp_mode time_format led_boot txpower channel \
 hwmode_5g hwmode_24 htmode_5g htmode_24 poll_interval rollback_sec firewall dhcpd \
 ipv6 stp dhcp_snooping reload_network lan_proto latitude longitude peer_latitude peer_longitude"
+# R357 默认密码提示三项独立标记（真值；30_ztjm-role 首次只在缺失时 touch，改哪个消哪个）
+PWD_SYS=$STATE/need-passwd-change          # 系统登录密码（沿用旧名，CGI/R198 兼容）
+PWD_WIFI=$STATE/need-wifi-passwd-change    # WiFi/AP 密码 key_ap / key_24
+PWD_WDS=$STATE/need-wds-passwd-change      # WDS 网桥密码 key_5g
+D_KEY_5G='WDS123456'; D_KEY_AP='12345678'; D_KEY_24='12345678'
 USERCFG=$STATE/user-config
 
 cfg_val() { gv "$1" ""; }
 key_ok() { case " $CFG_KEYS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
+# R357：三项默认密码待改真值，随 cfgget / cfgsave / 13 段批量响应走，不新增请求
+passwd_flags() {
+	printf '{"sys":%s,"wifi":%s,"wds":%s}' \
+		"$([ -f "$PWD_SYS" ] && echo 1 || echo 0)" \
+		"$([ -f "$PWD_WIFI" ] && echo 1 || echo 0)" \
+		"$([ -f "$PWD_WDS" ] && echo 1 || echo 0)"
+}
+clear_pwd_flags() {
+	# 仅当用户把出厂默认密码改成别的值才消标记；填回默认值不算"已修改"
+	local k v
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		k=${line%%=*}; v=${line#*=}
+		case "$k" in
+			key_5g) [ -n "$v" ] && [ "$v" != "$D_KEY_5G" ] && rm -f "$PWD_WDS" 2>/dev/null ;;
+			key_ap|key_24)
+				[ -n "$v" ] && [ "$v" != "$D_KEY_AP" ] && [ "$v" != "$D_KEY_24" ] \
+					&& rm -f "$PWD_WIFI" 2>/dev/null ;;
+		esac
+	done < "$1"
+}
 cfgget() {
 	local k first=1 v role uc
 	role=$(cat "$ROLE" 2>/dev/null || echo unknown)
@@ -1095,7 +1121,7 @@ cfgget() {
 		first=0
 		printf '"%s":"%s"' "$k" "$(jesc "$v")"
 	done
-	printf '},"net_hint":"%s"}' "$(jesc "$(net_hint)")"
+	printf '},"passwd_flags":%s,"net_hint":"%s"}' "$(passwd_flags)" "$(jesc "$(net_hint)")"
 }
 
 # 同段提示：给管理端一个与设备同段的示例 IP，避免改段后 ping 不通管理页
@@ -1185,15 +1211,48 @@ cfgsave() {
 	[ "$changed" -gt 0 ] && uci commit ztjm 2>/dev/null
 	# 用户改过标记：30_ztjm-role 不覆盖、boot 不做 force 回灌
 	[ "$changed" -gt 0 ] && : > "$USERCFG" 2>/dev/null
-	log "cfgsave: changed=$changed net_changed=$net_changed user_config=1"
-	printf '{"ok":true,"changed":%s,"net_changed":%s,"need_reboot":%s,"user_config":1,"net_hint":"%s","msg":"已保存 %s 项，重启后生效"}' \
-		"$changed" "$net_changed" "$([ "$changed" -gt 0 ] && echo 1 || echo 0)" "$(jesc "$(net_hint)")" "$changed"
+	# R357：WiFi / WDS 网桥密码真被改掉才消对应待改标记（出厂值写死，但可改可存）
+	clear_pwd_flags "$f"
+	log "cfgsave: changed=$changed net_changed=$net_changed user_config=1 flags=$(passwd_flags)"
+	printf '{"ok":true,"changed":%s,"net_changed":%s,"need_reboot":%s,"user_config":1,"passwd_flags":%s,"net_hint":"%s","msg":"已保存 %s 项，重启后生效"}' \
+		"$changed" "$net_changed" "$([ "$changed" -gt 0 ] && echo 1 || echo 0)" "$(passwd_flags)" "$(jesc "$(net_hint)")" "$changed"
+}
+
+# ---------- R357 修改系统默认登录密码（当前密码校验 → 新密码落 shadow → 清标记） ----------
+# 口令只经 POST body 临时文件传入、用完即删，不进 URL / 日志 / 缓存；
+# 不写 LuCI 口令 hash 逻辑，仅按 /etc/shadow 同算法重算 root 字段（openssl passwd）。
+passwd_change() {
+	local f=$1 cur new cf salt algo gen tmp line
+	[ -f "$f" ] || { printf '{"ok":false,"err":"无提交内容"}'; return 1; }
+	cur=$(sed -n 's/^cur=//p' "$f" | head -1)
+	new=$(sed -n 's/^new=//p' "$f" | head -1)
+	cf=$(sed -n 's/^confirm=//p' "$f" | head -1)
+	[ "$new" = "$cf" ] || { printf '{"ok":false,"err":"两次输入的新密码不一致"}'; return 1; }
+	case "$new" in *[!A-Za-z0-9._@#%+-]*) printf '{"ok":false,"err":"新密码含不支持的字符"}'; return 1 ;; esac
+	[ "${#new}" -ge 8 ] && [ "${#new}" -le 63 ] || { printf '{"ok":false,"err":"新密码长度须为 8~63"}'; return 1; }
+	[ "$new" != "$cur" ] || { printf '{"ok":false,"err":"新密码不能与当前密码相同"}'; return 1; }
+	check_syspass "$cur" || { printf '{"ok":false,"err":"当前系统密码不正确，未修改"}'; return 1; }
+	algo=1; h=$(awk -F: '$1=="root"{print $2;exit}' /etc/shadow 2>/dev/null)
+	case "$h" in \$6\$*) algo=6 ;; \$5\$*) algo=5 ;; \$1\$*) algo=1 ;; esac
+	salt=$(head /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 16)
+	gen=$(printf '%s' "$new" | openssl passwd -"$algo" -stdin -salt "$salt" 2>/dev/null)
+	[ -z "$gen" ] && gen=$(openssl passwd -"$algo" -salt "$salt" "$new" 2>/dev/null)
+	[ -n "$gen" ] || { printf '{"ok":false,"err":"无法生成口令 hash（需 openssl passwd），未修改"}'; return 1; }
+	tmp=/etc/shadow.ztjm.$$
+	awk -F: -v g="$gen" 'BEGIN{OFS=":"} $1=="root"{$2=g} {print}' /etc/shadow > "$tmp" 2>/dev/null \
+		|| { rm -f "$tmp"; printf '{"ok":false,"err":"写入 shadow 失败，未修改"}'; return 1; }
+	chmod 600 "$tmp" 2>/dev/null
+	mv -f "$tmp" /etc/shadow 2>/dev/null || { rm -f "$tmp"; printf '{"ok":false,"err":"替换 shadow 失败，未修改"}'; return 1; }
+	rm -f "$PWD_SYS" 2>/dev/null
+	log "passwd_change: root 登录密码已改，待改标记已清"
+	printf '{"ok":true,"passwd_flags":%s,"msg":"系统登录密码已修改，无需重启"}' "$(passwd_flags)"
 }
 
 # ---------- 入口 ----------
 case "${1:-}" in
 	cfgget) cfgget ;;
 	cfgsave) cfgsave "${2:-}" ;;
+	passwd) passwd_change "${2:-}" ;;
 	scan)  scan_json ;;
 	join)  join "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}" ;;
 	ping)  ping_once "${2:-}" ;;

@@ -1205,5 +1205,14 @@ echo
 echo "== 63. R351 21.02~25.12+ 版本带支持（多版本离线实桩 / 仍 2 包） =="
 sh scripts/verify-version-band.sh || fail=1
 echo
+echo "== 64. R354 显示值正常 / 防白屏 / 主题界面可达（TTL 不归主题仓） =="
+sh scripts/verify-display-chain.sh || fail=1
+echo
+echo "== 65. R356 累计补丁包（前几次未上传补丁叠加进最后一次，只传一个） =="
+sh scripts/verify-cumulative-patch.sh || fail=1
+echo
+echo "== 66. R357 默认密码持久提示（进系统后一直提示，系统/WiFi/网桥三项都要改） =="
+sh scripts/verify-default-passwd-guard.sh || fail=1
+echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

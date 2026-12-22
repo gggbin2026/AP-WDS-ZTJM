@@ -38,6 +38,21 @@
   </div>
 </header>
 
+<!-- R357 默认密码持久提示：三项独立真值，未改哪项一直显示哪项；不可关闭、去修改直达后台 -->
+<div class="pwd-guard" data-pwd-guard hidden role="alert">
+  <div class="pwd-guard-h"><b>⚠ 请及时修改默认密码</b><span class="pwd-guard-count" data-pwd-count></span></div>
+  <div class="pwd-guard-list">
+    <span data-pwd-item="sys">系统登录密码</span>
+    <span data-pwd-item="wifi">WiFi 密码</span>
+    <span data-pwd-item="wds">网桥/WDS 密码</span>
+  </div>
+  <div class="pwd-guard-a">
+    <span class="uf-hint">出厂默认密码存在风险；未修改前本提示会一直显示。</span>
+    <button class="uf-btn uf-btn-sm" type="button" data-pwd-go>去修改</button>
+  </div>
+</div>
+
+
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" class="is-on" data-icon="▣">AP 接入点</a>

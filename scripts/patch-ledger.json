@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "rule": "累计补丁包：最后一次出包前核验之前各轮补丁包是否已上传；未提交的轮次全部叠加进本次唯一补丁 zip，用户只传最后一次即可。上传状态以用户确认推进（--mark-uploaded），无法查线上时按'未确认即未提交'保守处理。",
+  "confirmed_uploaded_patch": [],
+  "confirmed_uploaded_full": [
+    "R355"
+  ],
+  "baseline_round": "R353",
+  "baseline_note": "R353 是两次未提交补丁包（R354/R355）之前的已上传全包基线；累计补丁 = diff(R353, 当前轮) 的所有改动+新增文件，按相对路径覆盖即等价于逐轮打完补丁。",
+  "rounds": [
+    {
+      "round": "R354",
+      "patch": "ZTZM-补丁包-显示值与防白屏-19文件-0.2MB-9649dc68.zip",
+      "uploaded": false,
+      "status": "未提交"
+    },
+    {
+      "round": "R355",
+      "patch": "ZTZM-补丁包-最新日志与配置清单-11文件-0.2MB-da330f3a.zip",
+      "uploaded": false,
+      "status": "未提交"
+    },
+    {
+      "round": "R356",
+      "patch": "ZTZM-累计补丁包-累计至R356含354355未提交-16文件-0.2MB-a3d85a13.zip",
+      "uploaded": false,
+      "status": "未提交"
+    }
+  ],
+  "cumulative_hint": "前三个补丁包（R354、R355、R356 累计）尚未提交；本次累计补丁已把它们与本次改动一并打包，只传本次这一个补丁包的文件即可。"
+}
