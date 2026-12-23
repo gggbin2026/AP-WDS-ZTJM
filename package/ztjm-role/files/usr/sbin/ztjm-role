@@ -142,11 +142,20 @@ set_ip() {
 	if [ "$proto" = "dhcp_fallback" ]; then
 		# R333：别人的内网里可能有多台 AP；上游有 DHCP 服务器就自动获得，
 		# 没有时由 lan_fallback_check() 回退到 172.10.10.241，避免"装完找不到设备"。
+		# R362：记下切 dhcp 前的旧静态地址作为"运行态残留"真值，供 lan_fallback_check 排除；
+		#       并在 proto 真的改变时让 netifd 立刻重新配置接口，否则 br-lan 会一直挂着
+		#       固件默认 192.168.1.1，被误判成"上游 DHCP 已给地址"而永不回退 .241。
+		prev=$(uci -q get network.lan.ipaddr 2>/dev/null | head -1)
+		if [ -n "$prev" ]; then printf '%s\n' "$prev" > "$STATE/lan-prev-ip" 2>/dev/null
+		else rm -f "$STATE/lan-prev-ip" 2>/dev/null; fi
+		was=$(uci -q get network.lan.proto 2>/dev/null)
 		uci -q set network.lan.proto=dhcp
 		uci -q delete network.lan.ipaddr 2>/dev/null
 		uci -q delete network.lan.netmask 2>/dev/null
 		uci -q delete network.lan.gateway 2>/dev/null
 		uci -q delete network.lan.dns 2>/dev/null
+		uci -q commit network 2>/dev/null
+		[ "$was" != "dhcp" ] && [ -x /sbin/ifup ] && ( /sbin/ifup lan >/dev/null 2>&1 & )
 		log "lan proto=dhcp_fallback：上游有 DHCP 自动获得，无 DHCP 回退 $ip/$mask"
 		return 0
 	fi
@@ -983,7 +992,7 @@ refresh() {
 
 # ---------- R333：无 DHCP 服务器时回退静态管理地址 ----------
 # 只在 lan_proto=dhcp_fallback 且当前 network.lan.proto=dhcp 时动作；
-# 有有效 IPv4（非 169.254 自协商）就什么都不做、绝不抢 DHCP 拿到的地址。
+# 有可用 IPv4（非 169.254 自协商）就什么都不做、绝不抢 DHCP 拿到的地址。
 lan_fallback_check() {
 	[ "$(gv lan_proto "$D_LAN_PROTO")" = "dhcp_fallback" ] || return 0
 	[ "$(uci -q get network.lan.proto 2>/dev/null)" = "dhcp" ] || return 0
@@ -993,10 +1002,18 @@ lan_fallback_check() {
 	dev=$(uci -q get network.lan.device 2>/dev/null); [ -n "$dev" ] || dev=br-lan
 	addr=$(ip -4 addr show dev "$dev" 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' \
 		| grep -v '^169\.254' | head -1)
+	# R362：切到 dhcp 前的旧静态地址（如固件默认 192.168.1.1）是"uci 已改、netifd 未重载"
+	#       的运行态残留，不是上游 DHCP 给的地址；排除它才会正确回退到 .241。
+	prev=$(cat "$STATE/lan-prev-ip" 2>/dev/null)
+	if [ -n "$addr" ] && [ -n "$prev" ] && [ "$addr" = "$prev" ]; then
+		log "lan dhcp: $addr 是切 dhcp 前的旧静态残留（非上游分配），不保留"
+		addr=""
+	fi
 	if [ -n "$addr" ]; then
 		log "lan dhcp: 上游有 DHCP 服务器，已自动获得 $addr（保留，不抢地址）"
 		return 0
 	fi
+	rm -f "$STATE/lan-prev-ip" 2>/dev/null
 	uci -q set network.lan.proto=static 2>/dev/null
 	uci -q set network.lan.ipaddr="$ip" 2>/dev/null
 	uci -q set network.lan.netmask="$mask" 2>/dev/null
@@ -1278,7 +1295,11 @@ case "${1:-}" in
 		# R328：出厂首次按已存角色强制回灌一次（force=1，不切角色、不起看门狗）；
 		# 用户已通过界面/uci 改过配置（$USERCFG 标记）→ 不 force，绝不回滚用户值。
 		# 两路都只走 apply() 内的 gv() 读取，uci 用户值天然优先。
+		# R362：编译进固件时 uci-defaults 可能被跳过 → /etc/ztjm/role 不存在会让
+		#       apply/refresh 全部 return 0，IP 永远停在固件默认。与 30_ztjm-role 同
+		#       口径补默认 ap（只在缺失时写），引擎 D_* 默认值足够写出 .241/22。
 		r=$(cat "$ROLE" 2>/dev/null)
+		[ -n "$r" ] || { mkdir -p "$STATE" 2>/dev/null; echo ap > "$ROLE" 2>/dev/null; r=ap; }
 		if [ -f "$USERCFG" ]; then
 			[ -n "$r" ] && { apply "$r" 0 0 0; log "boot 收敛(用户配置优先，不 force) $r"; }
 		else

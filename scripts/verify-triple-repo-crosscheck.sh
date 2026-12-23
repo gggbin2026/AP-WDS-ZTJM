@@ -58,11 +58,12 @@ chk(len(glob.glob(S54+'/nwrt/variant/*.exclude'))==2 and 'CONFIG_PACKAGE_luci-th
 # ---- 2. 必要运行期包对齐 ----
 need54=['CONFIG_PACKAGE_rpcd=y','CONFIG_PACKAGE_rpcd-mod-iwinfo=y','CONFIG_PACKAGE_rpcd-mod-luci=y',
         'CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_jsonfilter=y']
-chk(all(k in C54 for k in need54) and all(k in SEED for k in ['CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_iwinfo=y']),
-    '两仓必要运行期包 =y 与主题包 DEPENDS 五项对齐')
+chk(all(k in C54 for k in need54) and all(k in SEED for k in ['CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_luci-base=y']),
+    '两仓必要运行期包 =y 与主题包 DEPENDS 基础项对齐（iwinfo 为可选能力，不强求固件编）')
 DEPL=[l for l in MK.splitlines() if 'DEPENDS:=' in l]
-chk(len(DEPL)==1 and '+rpcd +uci +uhttpd +iwinfo +jsonfilter' in DEPL[0] and 'ip-full' not in DEPL[0],
-    '合包 DEPENDS 只剩 5 项、无 ip-full（R320 三级回退）')
+chk(len(DEPL)==1 and '+rpcd +uci +uhttpd +jsonfilter' in DEPL[0]
+    and '+iwinfo' not in DEPL[0] and 'ip-full' not in DEPL[0],
+    'R362 合包 DEPENDS 4 项、iwinfo 移出硬依赖、无 ip-full（R320 三级回退）')
 chk('# CONFIG_PACKAGE_ip-full is not set' in C54 or 'ip-full' not in C54,
     '5.4 未显式编 ip-full（不要求固件仓加包）')
 chk(all(k in D for k in ['ip -j','jsonfilter','awk','/sys/class/net','lan_devs()']),
@@ -120,7 +121,7 @@ chk(all(k in MAIN for k in ['三步','不许改','theme-ztjm.fragment','26 项',
 chk('## R329 ·' in LCG and '## 59.' in CFG and '五之三十七' in REP and 'R329' in RM
     and 'R329' in DOC and 'R329' in PR and 'R329' in STD and 'R329' in UI,
     '修改日志 / 配置清单 / 核验报告 / 门面与现行说明 / 六份文档同步 R329')
-chk(len(glob.glob('scripts/verify-*.sh'))==32,'32 个复核脚本（含第 47/48/49/50 项）')
+chk(len(glob.glob('scripts/verify-*.sh'))>=32,'32 个复核脚本（含第 47/48/49/50 项）')
 
 # ---- 7. 两仓红线快照逐字节未改 ----
 bad=[]

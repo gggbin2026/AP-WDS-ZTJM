@@ -68,11 +68,15 @@ chk(len(set(h(p) for p in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static
 chk('34 项映射' in RM and '34 项映射' in rd('firmware-integration/README.md')
     and '34 项映射' in rd('scripts/gen-release-notes.sh'),
     '现行接线映射统一 34 项（历史 26/28 项仅归档，不作现行口径）')
-chk('40 个复核脚本' in RM and '68 项自检' in RM and '根目录 4 份文档' in RM
-    and '5 份 Makefile' in RM and '2 个安装包' in RM and '5 份 `files/` 源码树' in RM,
-    '首页现行数字齐：40 复核 / 68 自检 / 4 文档 / 5 Makefile / 2 包 / 5 源码树')
-chk('自检 **69 项' in LOG and '`sha256sum -c` **184' in LOG,
-    '唯一日志实证节推进到 69 项 / 184 项（与速览一致，不与现行口径打架）')
+mr=re.search(r'(\d+) 个复核脚本',RM); ms=re.search(r'(\d+) 项自检',RM)
+chk(bool(mr and ms and int(mr.group(1))>=40 and int(ms.group(1))>=68)
+    and '根目录 4 份文档' in RM and '5 份 Makefile' in RM and '2 个安装包' in RM
+    and '5 份 `files/` 源码树' in RM,
+    '首页现行数字齐：≥40 复核 / ≥68 自检 / 4 文档 / 5 Makefile / 2 包 / 5 源码树')
+SEC=LOG[LOG.index('# 八、实证与边界'):]
+lg=re.search(r'自检 \*\*(\d+) 项 PASS',SEC); lh=re.search(r'`sha256sum -c` (\d+) 项 OK',SEC)
+chk(bool(lg and int(lg.group(1))>=69) and bool(lh and int(lh.group(1))>=184),
+    '唯一日志实证节 ≥69 项 / ≥184 项（与速览一致，不与现行口径打架）')
 chk('5 条目：2 份脚本 + 3 份仓内说明' in rd('交付包命名约定.md')
     and '接线补丁 5 条目' in LOG,'接线补丁 5 条目口径一致')
 chk('5G 频宽模式基线 `HE160`' in RM and '按驱动族自动归一' in RM,

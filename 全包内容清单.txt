@@ -1,9 +1,9 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 182
-   42087  0e8c8acdd1e1585de0fe30fd08d37289f406376c5b2ed0f0034fb8a7e80835bd  .github/workflows/release.yml
+文件数: 185
+   42371  66539623ae3731a41f0ff3c5f782dd75aad08ae892d08aa37f449578d667a4db  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   46900  25e9ac0f277cf2e238c265dc9be4cbe4403dc6c6412ed1df3b53106402b70215  README.md
+   48587  03eec5414c46df522e329ed6bdbeb6310f5587faec3b763654f604e47ec538e8  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
@@ -48,14 +48,14 @@
      670  c3bbdd45c6d8fb7b3384d38fe7dee5b3498ffefbc9198b22d10041ed442e16e5  package/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json
    16878  0640562b3b5e9df7e082da6e41629ff3f911822ee535628a1a642f3ea4c7fe19  package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js
     3607  7c207693e4e5db3b361b2092766bf947562da7b559d9afd3a8152ac0eb9b486f  package/ztjm-role/files/usr/libexec/rpcd/ztjm
-   62476  cd3824bd5d87639125edfefccc69f979d0b6f6ae3adabbfd8650e56f268bdd7a  package/ztjm-role/files/usr/sbin/ztjm-role
-   10819  a8ef6f1b0b8833b7ad1336189a338037a6ef4ed81d57b6e49c24535bb43a7068  package/ztjm-role/files/usr/sbin/ztjm-update
+   64005  d9c3809078daaad04a7f24719b1a08ca9c0854f314df68c9253e6c2f1e778b1c  package/ztjm-role/files/usr/sbin/ztjm-role
+   11449  e76377cde33c6e268456e957df1838e06ca7ee76e301da1c5d442e945a9a3a21  package/ztjm-role/files/usr/sbin/ztjm-update
      429  0b304053f907fa17e23d898dc10991b2ea7816399e05468a377586b37a1b0b3d  package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json
    14841  865991ef870aa3e482ae2a6bab6178832056a94a0adedede311817e34647a9bc  package/ztjm-role/files/www/cgi-bin/ztjm-role
     1996  1aa1fc2e19011165b585dbfff22d90992b4e9aa0e4986f53a2af109a8038fbb3  package/ztjm-rpcd/Makefile
       97  37ea9a38906425602424faf4049865ef5aef86f54e1ba9d95ace93939da2d875  package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd
    34558  df286dc4629f5e879200daa7d9ec3fb00d14c652c7cee9e1dbac82785065b88b  package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
-    8576  cfed05a57c462826bf548a3cba1f4f58418d22f9427ea09c850b42687ebef388  package/ztjm-suite/Makefile
+    9272  26cd1ccb25e9f3fd3174387be1c83819341e5077a2e1e4c082600a16dcad91a5  package/ztjm-suite/Makefile
      537  90b0ad5816b0c5b18a1dbbea75915f32d1fd47bcf9318a7c8fced6a947a80b99  package/ztjm-suite/files/etc/hotplug.d/iface/99-ztjm-lan-fallback
     2460  946968a75ac31ea0afe9aa10ce874cbbde52446fefd9a0958ae7e1c56e3a6f74  package/ztjm-suite/files/etc/uci-defaults/33_ztjm-ui-entry
     1872  514b63f4a5b24a86bff17279626ba8ccbc61641da7b133997916469d3f50d12c  package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard
@@ -129,11 +129,11 @@
     1874  155f5a65517ef732bb41c300fe62c406881ace3c1418b9aa98a224bcce0d101a  scripts/compute-version.sh
     5861  427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
-    6280  9944f15adc1d8a2c0773ccf8326b8475a363147bc5aac59654d84421627d9f62  scripts/gen-cumulative-patch.py
-   26582  cc9fa9f1b6da1f4e9f9ba46f4aa611448ae39593a0730492af1aa5574e2bb94d  scripts/gen-release-notes.sh
-   74506  b7f10c7098050a00d875d499bca6252cfdc95e8a8f56271bd3508a7e3cbe122b  scripts/local-check.sh
+    6391  857e09b8864557d159b3b8cdbf5985739ea2ef5d3a81e0b4cabbeb2beab194b9  scripts/gen-cumulative-patch.py
+   28560  e8bd175184ca1f620c3874e4c907babafc2ea7aa68d39a9cb72de396ca735e2f  scripts/gen-release-notes.sh
+   74786  1ae800278e579b26ce96974abaaec896fa39752afe53cec70a9527efaf82e11d  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
-    2324  1557bfa2984e8050a737af62b665bfa491b698f21e63d6ed7a6fb2951ab458d3  scripts/patch-ledger.json
+    3161  3502bc416d9944e0a42ba1fad0c21ae76679c453827ed4b03206cfe1d470a0a0  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
    12214  2f403041407da5f60299312810637b947ea7ee15761c0e6c4e0c0338d8abae7a  scripts/verify-build-cache.sh
@@ -146,21 +146,23 @@
    11934  475869f06606cf53429a83bf7f4d88c1b46f8d86fe2454bd144b331a34bbd9e0  scripts/verify-docs-consistency.sh
     7384  5dd50ca2710230f7b4881263160e8082b2398ad2aff9457584c371d505e945aa  scripts/verify-factory-defaults.sh
    21780  ff680aa16628e35fd6f25d17a0628114796bec1455835d856a9d16eb1b893285  scripts/verify-firmware-integration.sh
-    6624  29e3535eac55dbe275bea472231b9e2da35166a320c8a49b6fbcba92a978a9cb  scripts/verify-full-repo-wording.sh
+    6882  861ccd1ea536c4ff578098fc1b3889bba348667ef88998935c7ebf1f1ef38b17  scripts/verify-full-repo-wording.sh
    10601  04e69bf2eb813ff66fbc0d6e5f28704ade4e7264bd3168c57e0aec1219546588  scripts/verify-gauges.sh
     7369  1947bcf75d2d76e013eef05b482fb7030b5bd5381c69b4146734794d9baeac71  scripts/verify-glass-ui.sh
    12392  b92d5b877f3b6d1da5888d7a53009bfac5daae76d30d573543007185de76fe35  scripts/verify-integration-paths.sh
    15010  9826abc227028f854e03ddf112b3dfb091c8c1a52328ab3743dcb3101c5a20ba  scripts/verify-kernel-format-separation.sh
    11950  785a9ed5d09586455876bff8daa4301a292d7c45d1bde2d46b477a4fb3b6e65c  scripts/verify-legacy-ip-fallback.sh
+    9402  27546458f55cf153ee45a30ed96daedfc50253a90fd7bf30affae55e2ae3f55b  scripts/verify-offline-boot-ip.sh
+    8153  5484a937e10bd5b77bfc5a01fc6f96a28b2f23f8718057d97567c8671244a8a0  scripts/verify-offline-install.sh
     9092  a894199d4fca15da1f46dc698556da93aafc10c42ccc1f3c06f431a0d614a4a1  scripts/verify-ownership-and-dedup.sh
     7215  a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
     7546  3656e45329eacdd5c923ddc654b39181912a4aecdbeabe5a191fb4db853acc8b  scripts/verify-package-naming.sh
    10298  b3f3a0e831e4f3f1fb2a4a5a40b2289de2a49fdb1ca19825272d5ac4d8ffc002  scripts/verify-page-by-page.sh
    11177  409c7fb67a9681f7211aa2d431651892b539286c824917443f330c4b622499ff  scripts/verify-post-cover.sh
-   12742  c67f3792e99ea2188ee479336a7d9a8374b24678414a7be5d174a14f0fd68adf  scripts/verify-public-usage.sh
+   12742  9f2aaf295fe1b9e62e87380219ce2fd436033261e83bdfbc7cec389b910b3633  scripts/verify-public-usage.sh
     5662  1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
-    9553  ab032ff579ba8cdbba120b787948192b7b4e019e0115677b6ab099d9b68ab3f8  scripts/verify-r317.sh
-   13116  2e8cf4c3ca05331c1ed7f1b8a1971f875c3ebbbb29eabe1b342c99d27792bdd4  scripts/verify-r333-consolidation.sh
+    9608  decb1a246b22b519f0b80beb4e839d2e1c6a6d4f7cf73b4e3c2b38269b41f31b  scripts/verify-r317.sh
+   13139  4b0d58d601b6a4d108166fea9cd3634b5243b699f9343f04259675a397c0b5e8  scripts/verify-r333-consolidation.sh
    14027  38e1b308a8df9d311c273cd2bdf913e345d9b3b2057f39354964874cfebcb45b  scripts/verify-r334-modes-and-htmode.sh
    17444  9465ee03dcafcb21c7b5d0f0fdc45027b17278f683d595a87a1f5dc5b1d70f03  scripts/verify-r335-ntp-correction.sh
    12752  2e2d7a062556d04898ec09f3c54f036da49a375f53ae44ae3aa3444ba98d08de  scripts/verify-r339-ownership-perf.sh
@@ -172,15 +174,16 @@
     9043  0286b65ea4d59820124837d59528297a9e5484265624436686cb3485d2659059  scripts/verify-single-package.sh
     9157  ec7bd8c13991f564b5ba466999e496873d02ff85662446936fc2d5a91e47722d  scripts/verify-standalone-install.sh
    10414  8d6ec58fb872f5322909b749df9d03322ca1174f3b7455ad29d706cc6d18b268  scripts/verify-system-status.sh
-   10721  136d05472b0779ab7ee5e2169b6aca4cba3ab882c307b70af49f01ac1659153b  scripts/verify-triple-repo-crosscheck.sh
+   10795  afe3dcd436c89f15d2b3b9fcdafc358d9262b36487336d21ed7c671bfdc620fd  scripts/verify-triple-repo-crosscheck.sh
    12279  312f4abc390b666446330f49eac1a5c3ad38fb9fb812ab35b212a264013f1b00  scripts/verify-ui-entry-routing.sh
     7939  1fc2bd4838d3fb8b6572b1100e33130c2f06ca4b10a69ea45e641dfa5aec0198  scripts/verify-ui-entry.sh
     7428  bb0caeb0731b10495571d56d346642f7b3644d26d9ad04f753ba0cb1d36fd046  scripts/verify-ui-wording.sh
     9342  0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
-   26152  42954fc21509ed1404f322fae60824e19f92ab1461551799ddb7b22550574e8b  scripts/verify-version-band.sh
+   26231  e6f0abc6335dd907aabc78abe372f3876a96fe985e571048286a2ce9f01790e3  scripts/verify-version-band.sh
+    7723  1f2aeb8c850f05e71cf4cb295c774ed5e7d45c957990459ad0a4658711b3d59b  scripts/ztjm-install-offline.sh
    13928  ffbe219e6f59a44ad3e43200920fd797e0e26da5b95c4f7d1532145ab30d1f83  scripts/ztjm-latest-fetch.sh
-    6372  c3b886d502ed416a9a56ffdd32df6c1bff60b6e4807ee4ddbb8f3d650bc0b0de  交付包命名约定.md
-  158606  3cffb0ece0db832a90bb26e3660d191e6e0bf092d0209fb459df13f54ca3b7d7  修改日志.md
+    6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
+  169396  510304df3485e9ad09399c99019032a411792006c25141d93d1e270fbb5d5352  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 5649485
+原始总字节: 5694257

@@ -178,8 +178,20 @@ apply(){
   FILES="$(tr "\n" " " < "$WORK/files.list")"
   say "覆盖安装单个合包（不改任何 uci 配置）"
   if [ "$FMT" = apk ]; then
+    # R361：设备无外网出口时 apk add 会去拉 feed 索引报 wget Operation not permitted /
+    # packages.adb unexpected end of file。安装期临时停用并 trap 恢复，绝不永久清空。
+    REPOS=${ZTJM_APK_REPOS:-/etc/apk/repositories}
+    RB="$(mktemp /tmp/ztjm-repos.XXXXXX 2>/dev/null)"
+    if [ -n "$RB" ] && [ -f "$REPOS" ]; then
+      cp -f "$REPOS" "$RB" 2>/dev/null || RB=""
+      : > "$REPOS" 2>/dev/null || RB=""
+    else RB=""; fi
     # shellcheck disable=SC2086
-    apk add --allow-untrusted $FILES >/dev/null 2>&1 || die "apk 覆盖安装失败，原包未动"
+    apk add --no-cache --allow-untrusted $FILES >/dev/null 2>&1
+    RC=$?
+    [ -n "$RB" ] && [ -f "$RB" ] && cp -f "$RB" "$REPOS" 2>/dev/null
+    rm -f "$RB" 2>/dev/null
+    [ "$RC" -eq 0 ] || die "apk 覆盖安装失败，原包未动（repositories 已恢复）"
   else
     command -v opkg >/dev/null 2>&1 || die "缺 opkg"
     # shellcheck disable=SC2086

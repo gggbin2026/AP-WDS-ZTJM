@@ -1,0 +1,152 @@
+#!/bin/sh
+# ============================================================
+# R361 · 一键离线安装器（普通下载自行安装唯一入口）
+# ------------------------------------------------------------
+# 解决：纯二层 AP/桥设备无外网出口时，apk add 会去拉 7 个 feed 索引，
+#   刷 "wget Operation not permitted / packages.adb unexpected end of file"；
+#   本地包又因未签名报 "UNTRUSTED signature"；个别 apk 环境没挂 .post-install
+#   导致装完不收敛。以前这些要用户手敲四步，现在一条命令全包。
+#
+# 用法（TTL 串口 / SSH 进系统后）：
+#   1) 离线：把 Release 的 ztjm-suite 大包与本机脚本丢进 /tmp，执行
+#        sh /tmp/ztjm-install-offline.sh
+#      （自动在 /tmp、/root、当前目录找 ztjm-suite*.ipk / ztjm-suite-*.apk）
+#   2) 指定文件：sh ztjm-install-offline.sh /tmp/ztjm-suite-1.0.38-r1.apk
+#   3) 设备能联网时直接给 URL：
+#        sh ztjm-install-offline.sh https://github.com/.../ztjm-suite-1.0.38-r1.apk
+#
+# 铁律：不写 uci、不碰口令、不改固件配置、不启常驻、不装其它包；
+#   /etc/apk/repositories 只备份 + 安装期临时停用 + trap 恢复（绝不永久清空）；
+#   公钥若随包提供则预置一次，以后装别的包也不用 --allow-untrusted。
+# ============================================================
+export PATH=${ZTJM_INSTALL_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}
+REPOS=${ZTJM_APK_REPOS:-/etc/apk/repositories}
+REPOSD=${ZTJM_APK_REPOSD:-/etc/apk/repositories.d}
+KEYS=${ZTJM_APK_KEYS:-/etc/apk/keys}
+POSTINST=${ZTJM_POSTINST:-/usr/lib/ztjm/ztjm-postinst.sh}
+BAK=${ZTJM_APK_REPOS_BAK:-/etc/apk/repositories.ztjm-bak}
+WORK=${ZTJM_INSTALL_WORK:-/tmp/ztjm-install}
+
+say(){ echo "[ztjm-install] $*"; }
+die(){ echo "[ztjm-install] 错误: $*" >&2; exit 1; }
+fetch(){
+  u="$1"; o="$2"
+  if command -v wget >/dev/null 2>&1; then wget -q -O "$o" "$u" 2>/dev/null && return 0; fi
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$o" "$u" 2>/dev/null && return 0; fi
+  if command -v uclient-fetch >/dev/null 2>&1; then uclient-fetch -q -O "$o" "$u" 2>/dev/null && return 0; fi
+  return 1
+}
+
+# ---- 1) 定位安装包 ----
+mkdir -p "$WORK" 2>/dev/null || die "建不了工作目录 $WORK"
+PKG=""
+case "${1:-}" in
+  http://*|https://*)
+    PKG="$WORK/$(basename "${1%%\?*}")"
+    say "下载 $1"
+    fetch "$1" "$PKG" || die "下载失败（设备需能访问该地址；否则把包放进 /tmp 后不带参数重跑）"
+    [ -s "$PKG" ] || die "下载为空"
+    # 同名 sha256 资产可校验则校验，没有就继续（不联网也能装）
+    if fetch "$1.sha256" "$PKG.sha256" 2>/dev/null; then
+      W="$(awk '{print $1}' "$PKG.sha256" 2>/dev/null | head -1)"
+      R="$(sha256sum "$PKG" 2>/dev/null | awk '{print $1}')"
+      [ -n "$W" ] && [ "$W" = "$R" ] || die "SHA256 不符，拒绝安装"
+      say "SHA256 校验通过"
+    fi
+    ;;
+  '') for d in /tmp /root .; do
+        for f in "$d"/ztjm-suite_*.ipk "$d"/ztjm-suite-*.apk; do
+          [ -f "$f" ] && [ -s "$f" ] && { PKG="$f"; break 2; }
+        done
+      done ;;
+  *) PKG="$1" ;;
+esac
+[ -n "$PKG" ] && [ -f "$PKG" ] && [ -s "$PKG" ] || die "找不到安装包：把 ztjm-suite 大包放进 /tmp 后重跑，或直接把包路径/URL 作为参数"
+say "安装包: $PKG ($(wc -c < "$PKG" | tr -d ' ') B)"
+
+case "$PKG" in
+  *.apk) FMT=apk ;;
+  *.ipk) FMT=ipk ;;
+  *) die "扩展名不是 .apk / .ipk（5.4/24.10 下 .ipk，6.18/25.12 下 .apk，不要交叉）" ;;
+esac
+
+# ---- 2) 安装期停用 feed 索引（备份 + trap 恢复，不永久清空）----
+REPOS_OFF=0
+REPOSD_OFF=0
+restore_repos(){
+  [ "$REPOS_OFF" -eq 1 ] || return 0
+  [ -n "$REPOS_BAK_TMP" ] && [ -f "$REPOS_BAK_TMP" ] && cp -f "$REPOS_BAK_TMP" "$REPOS" 2>/dev/null
+  [ -n "$REPOS_BAK_TMP" ] && rm -f "$REPOS_BAK_TMP" 2>/dev/null
+  # R361：repositories.d 整目录暂存后 restore（先删空占位目录再移回原名）
+  if [ "$REPOSD_OFF" -eq 1 ]; then
+    [ -d "$REPOSD" ] && rm -rf "$REPOSD" 2>/dev/null
+    [ -n "$REPOSD_TMP" ] && [ -d "$REPOSD_TMP" ] && mv "$REPOSD_TMP" "$REPOSD" 2>/dev/null
+    REPOSD_OFF=0
+  fi
+  REPOS_OFF=0
+}
+trap restore_repos EXIT HUP INT TERM
+if [ "$FMT" = apk ] && [ -f "$REPOS" ]; then
+  command -v apk >/dev/null 2>&1 || die "缺 apk（.apk 只能装在 25.12+ / 6.18 口径）"
+  REPOS_BAK_TMP="$WORK/repositories.orig"
+  cp -f "$REPOS" "$REPOS_BAK_TMP" 2>/dev/null || die "备份 $REPOS 失败"
+  [ -f "$BAK" ] || cp -f "$REPOS" "$BAK" 2>/dev/null   # 长期备份只留一次
+  N_SRC="$(grep -c '^[^#[:space:]]' "$REPOS" 2>/dev/null || echo 0)"
+  : > "$REPOS"
+  REPOS_OFF=1
+  # 某些固件把源放进 /etc/apk/repositories.d/*.list，单文件清空仍会去拉索引 → 一并暂存
+  if [ -d "$REPOSD" ]; then
+    REPOSD_TMP="$WORK/repositories.d.orig"
+    rm -rf "$REPOSD_TMP" 2>/dev/null
+    mv "$REPOSD" "$REPOSD_TMP" 2>/dev/null && { mkdir -p "$REPOSD" 2>/dev/null; REPOSD_OFF=1; } || REPOSD_TMP=""
+  fi
+  say "安装期停用 feed 索引拉取（主文件 ${N_SRC} 条源 + repositories.d 一并备份，装完自动恢复）"
+fi
+
+# ---- 3) 公钥预置（该 Release 做过原生 apk 签名时）----
+if [ "$FMT" = apk ]; then
+  D="$(dirname "$PKG")"
+  for c in "$D/ztjm-release.rsa.pub" "$WORK/ztjm-release.rsa.pub" /tmp/ztjm-release.rsa.pub; do
+    if [ -s "$c" ]; then
+      mkdir -p "$KEYS" 2>/dev/null && cp -f "$c" "$KEYS/" 2>/dev/null \
+        && say "已预置公钥 $KEYS/ztjm-release.rsa.pub（以后装本仓包不用 --allow-untrusted）"
+      break
+    fi
+  done
+fi
+
+# ---- 4) 离线安装 ----
+if [ "$FMT" = apk ]; then
+  apk add --no-cache --allow-untrusted "$PKG" >/dev/null 2>&1 \
+    || die "apk 安装失败：确认下的是 .apk（不是 .ipk）、包完整、空间够；repositories 已恢复"
+else
+  command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径）"
+  opkg install --force-reinstall "$PKG" >/dev/null 2>&1 \
+    || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够"
+fi
+restore_repos
+say "安装完成（本次 apk add 未拉任何 feed 索引，无 UNTRUSTED 报错）"
+
+# ---- 5) 当场收敛补跑（幂等；个别 apk 环境未挂 .post-install 时全靠它）----
+if [ -f "$POSTINST" ]; then
+  sh "$POSTINST" >/dev/null 2>&1
+  say "收敛链已补跑一次（uci-defaults → enable → boot → refresh → 清缓存 → reload）"
+else
+  say "提示：未找到 $POSTINST，若界面未生效请确认包完整"
+fi
+
+# ---- 6) 真值回显 + 装完必读（只显示，绝不编造）----
+say "---- 本机真值 ----"
+ip -4 addr show br-lan 2>/dev/null | sed -n 's/.*inet \([0-9./]*\).*/  br-lan: \1/p'
+uci -q get network.lan.proto 2>/dev/null | sed 's/^/  network.lan.proto: /'
+[ -f /etc/ztjm/role ] && sed 's/^/  role: /' /etc/ztjm/role
+say "---- 装完必读 ----"
+echo "  管理电脑请设 172.10.10.100 / 255.255.252.0（/22，别用 255.255.255.0），再 Ctrl+F5 强刷"
+echo "  本机 DHCP 服务端出厂已关：AP + 上游有 DHCP 自动获得；无 DHCP 回退 172.10.10.241；WDS 主 .241 / 客 .242"
+echo "  上游有 DHCP 时按主机名去租约表找设备：AP+MAC / WDS_Z+MAC / WDS_C+MAC"
+echo "  首刷输地址进系统后台界面；切过模式后下次自动进对应界面；各模式界面与后台可互访"
+echo "  NTP 服务端 172.10.10.254；附加管理 IP .254；NTP 客户端 24h"
+echo "  进系统后持续提示修改 系统登录 / WiFi / 网桥·WDS 三项默认密码，后台「配置」页可真改"
+echo "  本界面任何修改保存，需先正确登录系统后台后才能修改和保存。"
+echo "  TTL 线串口登录属固件仓/系统层，主题仓不修改"
+exit 0

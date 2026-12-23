@@ -9,7 +9,7 @@
     "R357"
   ],
   "baseline_round": "R357",
-  "baseline_note": "R357 累计补丁用户已确认上传、并经线上 sha256 逐项核验为现行版；R358/R359 累计包未确认上传，按\"未确认即未提交\"保守叠加，本次累计补丁 = diff(R357, R360) 覆盖 R358 + R359 + R360 三轮改动。",
+  "baseline_note": "R360 累计补丁用户已确认上传、并经线上 raw + sha256 全量核验；但线上仍有 6 个累计包内文件（release.yml / 3 份 cascade.css / ztjm-role / 99-ztjm-lan-fallback）与 10 个旧护栏脚本、8 张截图未覆盖，属注释级/不参与 CI。为防漏，基线保守保持 R357 不推进，累计补丁仍按 diff(R357, 当前轮) 计算，把这些未覆盖项一并带上。 R362 包体已变（DEPENDS/S96），需推 v* 重编；累计补丁仍按保守基线计算。",
   "rounds": [
     {
       "round": "R354",
@@ -38,21 +38,33 @@
     {
       "round": "R358",
       "patch": "ZTZM-累计补丁包-累计至R358前轮已提交-29文件-0.3MB-60d8d7e4.zip",
-      "uploaded": false,
-      "status": "未提交"
+      "uploaded": true,
+      "status": "已提交（由 R360 累计补丁覆盖）"
     },
     {
       "round": "R359",
       "patch": "ZTZM-累计补丁包-累计至R359含358未提交-34文件-0.4MB-04c02040.zip",
-      "uploaded": false,
-      "status": "未提交"
+      "uploaded": true,
+      "status": "已提交（由 R360 累计补丁覆盖）"
     },
     {
       "round": "R360",
+      "patch": "ZTZM-累计补丁包-累计至R360含358359未提交-44文件-0.4MB-9b89cb85.zip",
+      "uploaded": true,
+      "status": "已提交（用户确认 + 线上 sha256 全量核验；基线保守未推进）"
+    },
+    {
+      "round": "R361",
+      "patch": "R361 累计补丁（已上传）",
+      "uploaded": true,
+      "status": "已提交（用户确认，线上 v1.0.43 已发布）"
+    },
+    {
+      "round": "R362",
       "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "未提交"
     }
   ],
-  "cumulative_hint": "已核验：前 2 个补丁包（R358、R359 累计）尚未提交；本次累计补丁已把 R358、R359 与 R360 的改动一并叠加，只传本次这一个补丁包即可。"
+  "cumulative_hint": "已核验：上轮 R361 累计包已上传并发版（v1.0.43）；基线保守保持 R357，本次唯一累计补丁已把 R361、R362 与线上未覆盖项一并叠加，只传本次这一个补丁包即可。推 v* 重编后包体才含 R362 修复。"
 }

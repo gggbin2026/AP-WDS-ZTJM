@@ -15,6 +15,7 @@
 > - 🔴 **两固件仓只出精简固件**：关 IPv6、无线有线满速、无线满格、开机绿灯由各自仓的 DTS/BDF 改好；**其余全部配置由本主题仓的安装包解决**，刷机后就是主题包内的 IP / 掩码 / NTP / 防护口径，不用再改三个仓库。
 > - **能改能存**：以上出厂值只是**第一次写死**，之后后台「配置」页可改可保存，改过的值永远优先、开机不回滚；改 IP 到不同段会给同段示例提示，未保存右上角红徽提示条数，保存后重启生效。
 > - **给别人用 / 支持版本带**：`noarch` 纯文本资源，**21.02 / 22.03 / 23.05 / 24.10 用同一个 `.ipk`**（`opkg install`），**25.12+ / snapshot 用同一个 `.apk`**（`apk add --allow-untrusted`）——不是每个版本一个包，装完 `Ctrl+F5` 强刷；独立安装会 `enable` 开机收敛链并当次 `boot` 收敛，**关 DHCP / snooping / IP 固化立即生效**，开机还会重下发运行态防护规则。
+> - 🔴 **自行安装一行搞定**：下载页 `ztjm-install-offline.sh` 与对应大包放进设备 `/tmp`，TTL/SSH 里执行 `sh /tmp/ztjm-install-offline.sh`；自动停用 feed 索引拉取、免 `UNTRUSTED signature`、补跑收敛链、打印本机真值与电脑设置，**不必手敲备份/清源/加参数/补跑四步**。
 
 ### 🔴 重要配置清单（标红速览，装前逐条确认）
 
@@ -29,6 +30,7 @@
 | 🔴 **射频 / 主机名** | 只 AX、28 dBm、自动信道、5G 频宽模式基线 `HE160` / 2.4G `HE40`（按驱动族自动归一）；**AP 主机名 = `AP`+完整 MAC**（多台同内网不重名） |
 | 🔴 **改配不回滚** | 首次写死，之后后台「配置」页可改可存；`/etc/ztjm/user-config` 标记后开机不 force；未保存红徽 + 同段提示 + 重启生效 |
 | 🔴 **AP / WDS 界面后台登录闸（R359）** | **本界面任何修改保存，需先正确登录系统后台后才能修改和保存。** 含模式切换、填入密码加入 WDS、密码修改、配置保存重启；未登录不发请求、不静默失败 |
+| 🔴 **自行安装（R361）** | 下载页 `ztjm-install-offline.sh` + 大包放进 `/tmp`，执行 `sh /tmp/ztjm-install-offline.sh` 一行；自动处理 feed 索引 warning、未签名报错与收敛链补跑；**`ztjm-update` 覆盖更新同样离线安全** |
 
 完整配置逐项、历轮修复与独立安装生效链路，全部见 **唯一日志 `修改日志.md`**（现行口径唯一真源）。
 
@@ -49,6 +51,10 @@
 ---
 
 ## 最新修复日志（R351 · 21.02~25.12+ 全版本带支持）
+
+> **R362 补充（离线装得上、开机 IP 写对）**：`iwinfo` 移出合包硬依赖（改为可选运行期能力，精简固件缺它也能离线装，缺时无线协商速率/频点/噪声显示 `--`、绝不编造）；包内自带 `etc/rc.d/S96ztjm-role` 开机收敛链；`boot` 缺角色补 `ap`、`set_ip` 切 dhcp 时记旧静态残留并触发 `ifup lan`、`lan_fallback_check` 不再把固件默认 `192.168.1.1` 误判成上游 DHCP 地址，无 DHCP 时正确回退 `172.10.10.241/22`。**包体已变，需推一次 `v*` 重编**。详见唯一日志 `## R362`。
+
+> **R361 补充（自行安装一行搞定）**：下载页新增 `ztjm-install-offline.sh` 资产与一行照抄命令。无外网出口的纯二层设备不再需要手敲「备份并清空 `/etc/apk/repositories` → 加 `--no-cache --allow-untrusted` → 补跑 `ztjm-postinst.sh` → 查地址设同段」四步；安装器一条命令全包，且 `/etc/apk/repositories` 只临时停用、装完自动恢复。`ztjm-update` 覆盖更新同步离线安全。详见唯一日志 `## R361`。
 
 > **R357 补充（默认密码）**：**登录窗口已有提示，进系统后仍会一直显示提示框**，要求修改**系统登录密码 / WiFi 密码 / 网桥·WDS 密码**三项；在后台「配置 → 默认密码修改」可真改，改完哪项哪项才不再提示，三项全改完提示才消失。出厂默认口令有风险，装完请第一时间修改。
 
@@ -185,7 +191,7 @@
 | 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（QSDK `HT160` / mainline `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
 | 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 接线补丁（34 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 40 个复核脚本、`local-check.sh` 68 项自检 |
+| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 43 个复核脚本、`local-check.sh` 71 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
 **一次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` noarch 大包；装一个就全有（主题+界面+配置+中文+引擎+接线），无需安装其它包。

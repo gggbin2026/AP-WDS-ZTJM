@@ -561,8 +561,11 @@ jobs:
           echo "--- 签名摘要 ---"; cat R266/dist/SIGNING.md | head -20
 
           # R316：下载页显示「这次更新了啥」——从 修改日志.md 抽最新 R 记录的人话要点，
-          # 列真实产出的 6 个安装包、装法/升级/固定清单/校验/边界，别人打开 Release 就能看懂。
+          # 列真实产出的 2 个安装包、装法/升级/固定清单/校验/边界，别人打开 Release 就能看懂。
           cd "$GITHUB_WORKSPACE"
+          # R361：一键离线安装器随 Release 发布，普通下载自行安装不必再手敲四步
+          cp -v scripts/ztjm-install-offline.sh R266/dist/ztjm-install-offline.sh
+          (cd R266/dist && sha256sum ztjm-install-offline.sh > ztjm-install-offline.sh.sha256)
           sh scripts/gen-release-notes.sh "$V" "$REPO" R266/dist
           echo "--- 下载页更新说明（前 30 行）---"
           head -30 R266/dist/RELEASE_NOTES.md

@@ -1219,6 +1219,10 @@ echo "== 68. R359 逐页去重核查 + 后台登录闸（12 页 / CGI 实桩 / �
 sh scripts/verify-page-by-page.sh || fail=1
 echo "== 69. R360 全仓逐行逐句文案体检（零重复 / 零冲突 / 零歧义 / 表述规范） =="
 sh scripts/verify-full-repo-wording.sh || fail=1
+echo "== 70. R361 一键离线安装器（7 形态实桩 / 无外网设备不再报错） =="
+sh scripts/verify-offline-install.sh || fail=1
+echo "== 71. R362 离线依赖与开机 IP（引擎实桩 / 192.168.1.1 不再残留） =="
+sh scripts/verify-offline-boot-ip.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

@@ -24,7 +24,10 @@ define Package/ztjm-suite
   SUBMENU:=3. Applications
   TITLE:=ZTJM 全套界面单包（主题+界面+取数+切换+中文）
   PKGARCH:=all
-  DEPENDS:=+rpcd +uci +uhttpd +iwinfo +jsonfilter
+  # R362：iwinfo 改为可选运行期能力（精简固件常不编该包），不再进入 Depends；
+  #   缺 iwinfo 时无线协商速率/频点/噪声等字段取不到 → 显示 --，绝不编造、绝不阻断安装。
+  #   其余四项是界面运行基础，21.02~25.12 全自带，离线 apk add 从 installed 即可满足。
+  DEPENDS:=+rpcd +uci +uhttpd +jsonfilter
   # R320：不再 +ip-full。取数侧已做 busybox ip 文本 / sysfs 三级回退，
   # 老 5.4 QSDK 没编 ip-full（.config 里 is not set）也能拿到 self.ip / self.mac 真值；
   # 去掉可让"退一步真用 opkg install"的依赖解析也不被 ip-full 卡住。
@@ -111,6 +114,11 @@ define Package/ztjm-suite/install
 	# ④ R333 LAN DHCP 回退快速响应（非常驻，逻辑复用引擎 lan_fallback_check）
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
 	$(INSTALL_BIN) ./files/etc/hotplug.d/iface/99-ztjm-lan-fallback $(1)/etc/hotplug.d/iface/99-ztjm-lan-fallback
+	# ⑤ R362：开机收敛链软链随包走（编译进 files/ 不走 postinst enable）。
+	#   6.18 主件另有幂等 ln -sfn 同款兜底；5.4 仓零脚本覆盖也必须有 S96，
+	#   否则开机没人跑 ztjm-role boot → network.lan 停在固件默认 192.168.1.1。
+	$(INSTALL_DIR) $(1)/etc/rc.d
+	ln -sf ../init.d/ztjm-role $(1)/etc/rc.d/S96ztjm-role
 endef
 
 define Package/ztjm-suite/postinst

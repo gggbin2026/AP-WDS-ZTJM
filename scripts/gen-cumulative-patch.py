@@ -36,6 +36,7 @@ if pending:
         '、'.join(x['patch'] for x in pending),round_now)
 else:
     verify='已核验台账：此前补丁包均已提交，本次累计补丁只含 %s 改动。'%round_now
+verify+=' 基线 %s 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。'%base_round
 
 IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 
