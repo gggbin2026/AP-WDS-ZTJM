@@ -73,9 +73,9 @@ chk("var API = '/cgi-bin/ztjm-data'" in JS and "var API_ALT = '/www/cgi-bin/ztjm
     '取数端点双路径免疫：主 /cgi-bin/ztjm-data，失败同一 pull 内回退 /www/cgi-bin/ztjm-data')
 chk('setTimeout(pull, pollMs)' in JS and 'visibilitychange' in JS and 'function applyPoll' in JS,
     '不新增定时器/轮询周期：仍是链式排程 + inflight 闸 + 隐藏页停表')
-chk('function requireLogin()' in JS and "location.replace('/cgi-bin/luci')" in JS
+chk('function requireLogin()' in JS and "location.replace('/luci-static/ztjm/login.htm')" in JS
     and 'data-no-auth' in JS and 'requireLogin();   /* R324' in JS,
-    '登录门禁：无 LuCI sysauth 会话跳 /cgi-bin/luci（口令由 LuCI 校验），data-no-auth 可关闭')
+    'R364 登录门禁：无 sysauth 会话只跳一次到本仓登录页（口令由 LuCI 校验），data-no-auth 可关闭')
 chk('function paintGauges' in JS and 'function fill(' in JS and 'function pull()' in JS,
     'R323 仪表盘 / data-k 填充 / 拉取契约未破')
 

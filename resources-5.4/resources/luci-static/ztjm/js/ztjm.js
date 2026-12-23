@@ -61,15 +61,24 @@
 
   /* ---------- 4a. R324 登录门禁 ----------
    * 静态 .htm 不经 LuCI sysauth，直接访问会"进后台不要密码"。
-   * 这里只做 UI 层跳转：检测不到 LuCI 的 sysauth 会话 cookie 就跳到本仓登录页，
-   * 跳到 LuCI 标准 sysauth 登录页（/cgi-bin/luci）校验口令（5.4 Lua / 6.18 ucode 通用，
-   * 含 ucode 的 CSRF token 处理）；主题仓不存口令、不写 hash、不做鉴权。
+   * 这里只做 UI 层跳转：检测不到 LuCI 的 sysauth 会话 cookie 就跳到本仓登录页
+   * （R364：登录页带 redir 回 ZTJM 系统后台，不再跳 LuCI 原生后台），
+   * 口令校验仍由 LuCI 标准 sysauth 负责；主题仓不存口令、不写 hash、不做鉴权。
    * 登录页可通过 data-no-auth 关闭门禁（供固件仓自定义入口）。 */
   function requireLogin() {
     if (document.documentElement.hasAttribute('data-no-auth')) return;
     try {
-      if (/(?:^|;\s*)sysauth=/.test(document.cookie)) return;
-      location.replace('/cgi-bin/luci');
+      var k = 'ztjm-login-redirect';
+      if (/(?:^|;\s*)sysauth=/.test(document.cookie)) {
+        try { sessionStorage.removeItem(k); } catch (e) {}
+        return;
+      }
+      /* R363/R364：只跳一次。未登录 → 登录页 → 回到入口 → 再跳，会形成每轮
+         重定向的"一直在刷新/点什么都在刷新"循环；跳转后仍无会话就停在本页，
+         13 段真值照常显示，写/存/切换类动作仍由后台登录闸拦截，不静默失败。 */
+      if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
+      sessionStorage.setItem(k, '1');
+      location.replace('/luci-static/ztjm/login.htm');
     } catch (e) {}
   }
 

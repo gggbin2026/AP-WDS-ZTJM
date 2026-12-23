@@ -1,4 +1,3 @@
-<%+header%>
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
@@ -30,10 +29,10 @@
     <button class="cfg-dirty" type="button" data-cfg-dirty title="未保存的配置修改，点击前往保存">未保存 0 条</button>
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
+    <!-- R364：AP 界面与 WDS 界面之间零按钮。这里只留本页模式的只读状态徽章，
+         不放 WDS 主/客户端切换按钮；模式切换只在系统后台进行。 -->
     <div class="uf-segmented" role="group" aria-label="运行模式">
-      <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
-      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
-      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+      <span class="uf-seg is-on" data-mode-pill="AP" aria-pressed="true">AP</span>
     </div>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
@@ -272,6 +271,6 @@
 </div>
 <p class="uf-foot-cp">ZTJM 无线网桥 · 版权所有</p>
 <script src="/luci-static/ztjm/js/ztjm.js?v=1.0.1"></script>
+<script src="/luci-static/ztjm/js/ztjm-role.js?v=1.0.1"></script>
 </body>
 </html>
-<%+footer%>

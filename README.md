@@ -52,6 +52,10 @@
 
 ## 最新修复日志（R351 · 21.02~25.12+ 全版本带支持）
 
+> **R364 补充（首刷流程）**：刷机后第一次输 IP **先显示登录界面**，登录正确才进系统后台；在后台选 AP/WDS 模式**保存并重启**后，再输 IP 才默认进对应模式界面。AP 页删掉 WDS 主/客胶囊、WDS 页删掉 AP 胶囊，两界面零跨模式按钮；切换后不再自动刷新页面。**包体已变，推 `v*` 重编并让固件仓重新拉最新 Release**；TTL 里 `grep -c ui-entry-pending /usr/sbin/ztjm-role` 为 0 即镜像里还是旧包。详见唯一日志 `## R364`。
+
+> **R363 补充（首次开机三症状）**：34 脚本只在 `uhttpd.main.cgi_prefix` 缺失时补 `/cgi-bin`（否则 13 段 CGI 全 404、型号读不到）；`requireLogin` 用标记**只跳一次**，杜绝未登录→LuCI→回入口的重定向循环（看着像每秒刷新）；`boot` 无条件建 `/etc/ztjm`，`apply_lan_pending` 单次 `ifup lan`，uci 最终 `172.10.10.241/22`。**包体已变，推 `v*` 重编并让固件仓重新拉最新 Release**；TTL 里 `grep -c apply_lan_pending /usr/sbin/ztjm-role` 为 0 即说明镜像里还是旧包。详见唯一日志 `## R363`。
+
 > **R362 补充（离线装得上、开机 IP 写对）**：`iwinfo` 移出合包硬依赖（改为可选运行期能力，精简固件缺它也能离线装，缺时无线协商速率/频点/噪声显示 `--`、绝不编造）；包内自带 `etc/rc.d/S96ztjm-role` 开机收敛链；`boot` 缺角色补 `ap`、`set_ip` 切 dhcp 时记旧静态残留并触发 `ifup lan`、`lan_fallback_check` 不再把固件默认 `192.168.1.1` 误判成上游 DHCP 地址，无 DHCP 时正确回退 `172.10.10.241/22`。**包体已变，需推一次 `v*` 重编**。详见唯一日志 `## R362`。
 
 > **R361 补充（自行安装一行搞定）**：下载页新增 `ztjm-install-offline.sh` 资产与一行照抄命令。无外网出口的纯二层设备不再需要手敲「备份并清空 `/etc/apk/repositories` → 加 `--no-cache --allow-untrusted` → 补跑 `ztjm-postinst.sh` → 查地址设同段」四步；安装器一条命令全包，且 `/etc/apk/repositories` 只临时停用、装完自动恢复。`ztjm-update` 覆盖更新同步离线安全。详见唯一日志 `## R361`。
@@ -191,7 +195,7 @@
 | 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（QSDK `HT160` / mainline `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
 | 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 接线补丁（34 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 43 个复核脚本、`local-check.sh` 71 项自检 |
+| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 45 个复核脚本、`local-check.sh` 73 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
 **一次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` noarch 大包；装一个就全有（主题+界面+配置+中文+引擎+接线），无需安装其它包。

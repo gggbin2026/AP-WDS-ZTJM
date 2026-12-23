@@ -51,8 +51,8 @@ chk(adm_ok and wds_ok and ap_ok,
     '按钮矩阵：后台 3 个全切（仅本页）/ WDS 界面 2 个主↔客（无切 AP）/ AP 界面 0 个（无切 WDS）')
 chk(all(k in J for k in ['var ALLOWED = { admin: [\'master\', \'client\', \'ap\'], wds: [\'master\', \'client\'], ap: [] }',
     'data-ztjm-scope','var ok = ALLOWED[SCOPE] || []','if (!permit)','此页面不允许该切换','fail-closed',
-    '模式配置已代入本界面']),
-    'JS 作用域守卫：白名单 / 越权不绑定 / 切换成功提示对应模式配置已代入')
+    '模式配置已代入']),
+    'JS 作用域守卫：白名单 / 越权不绑定 / 切换成功提示保存并重启后分流')
 chk(subprocess.run(['node','--check','package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js'],capture_output=True).returncode==0,
     'ztjm-role.js node --check 通过')
 

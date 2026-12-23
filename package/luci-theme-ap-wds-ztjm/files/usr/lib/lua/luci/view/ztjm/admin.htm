@@ -1,4 +1,3 @@
-<%+header%>
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
@@ -62,7 +61,7 @@
       <button class="uf-side-btn" data-tab="cfg" data-icon="✎">配置</button>
       <button class="uf-side-btn" data-tab="svc" data-icon="▤">服务</button>
       <button class="uf-side-btn" data-tab="log" data-icon="≡">日志</button>
-      <div class="uf-side-group">模式选择（全部切换，仅本页）</div>
+      <div class="uf-side-group">模式选择（全部切换，仅本页）<br><small>选好保存重启后，再输入 IP 才进对应模式界面</small></div>
       <button class="uf-side-btn uf-side-role" data-ztjm-role="master" data-icon="⇄">WDS 主模式</button>
       <button class="uf-side-btn uf-side-role" data-ztjm-role="client" data-icon="⇇">WDS 客户端</button>
       <button class="uf-side-btn uf-side-role" data-ztjm-role="ap" data-icon="▣">AP 接入点</button>
@@ -347,6 +346,6 @@ document.addEventListener('DOMContentLoaded', function () {
   }, 1000);
 });
 </script>
+<script src="/luci-static/ztjm/js/ztjm-role.js?v=1.0.1"></script>
 </body>
 </html>
-<%+footer%>

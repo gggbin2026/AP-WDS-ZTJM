@@ -1223,6 +1223,10 @@ echo "== 70. R361 一键离线安装器（7 形态实桩 / 无外网设备不再
 sh scripts/verify-offline-install.sh || fail=1
 echo "== 71. R362 离线依赖与开机 IP（引擎实桩 / 192.168.1.1 不再残留） =="
 sh scripts/verify-offline-boot-ip.sh || fail=1
+echo "== 72. R363 首次开机链路（CGI 前缀 / 不每秒刷新 / 单次 ifup 收敛 .241） =="
+sh scripts/verify-firstboot-chain.sh || fail=1
+echo "== 73. R364 首刷登录流程 / 模式选定与重启后分流 / 零按钮 =="
+sh scripts/verify-firstboot-login-flow.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

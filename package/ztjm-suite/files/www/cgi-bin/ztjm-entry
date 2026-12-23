@@ -1,22 +1,35 @@
 #!/bin/sh
 # ============================================================
-# R338 / R354 · 输 IP 的根入口分流（唯一判定入口 + 目标可达性防白屏）
+# R338 / R354 / R364 · 输 IP 的根入口分流（唯一判定入口 + 目标可达性防白屏）
 # ------------------------------------------------------------
-# 用户口径：
-#   ① 第一次刷机后输 IP → 系统后台 admin.htm；
-#   ② 用户在后台切换成 AP / WDS 后，下次输 IP → 自动进 ap.htm / wds.htm；
-#   ③ 后台 ↔ 模式页互相能访问，AP 与 WDS 两界面之间零按钮（页面侧栏口径）。
-# 真值：/etc/ztjm/ui-entry-chosen（用户主动切过角色的标记，由 ztjm-role 写）
-#       /etc/ztjm/role（ap / master / client；master|client 都归 WDS 界面）
-# R339：固件仓零配置零脚本，本 CGI 与 34_ztjm-entry-guard 是主题包自洽的
-# 根入口链路；不写 uci、不改 uhttpd 配置、不碰 mode/wireless、不启服务、
-# 不读口令、不联网；只读两个真值文件后发 302，缺值/未知角色一律回后台（保守）。
+# 用户口径（R364 收紧）：
+#   ① 刷机后第一次输 IP → **登录界面**（不是直接后台、不是 AP/WDS 界面）；
+#   ② 登录正确 → 系统后台 admin.htm；
+#   ③ 在系统后台选 AP / WDS 模式、保存并重启后，再输 IP 才自动进 ap.htm / wds.htm；
+#   ④ 后台 ↔ 模式页互相能访问，AP 与 WDS 两界面之间零按钮（页面侧栏口径）。
+# 真值（全部只读，不写 uci、不改 uhttpd、不碰 mode/wireless、不读口令、不联网）：
+#   /etc/ztjm/role-unconfirmed  首刷基线未选定模式（后台选模式时由 ztjm-role 删除）
+#   /etc/ztjm/ui-entry-chosen   后台选过模式**且重启后**才由 boot 提升生效
+#   /etc/ztjm/role              ap / master / client；master|client 都归 WDS 界面
+#   $HTTP_COOKIE                LuCI sysauth 会话（仅用于"已登录但 redir 未生效"兜底）
+# R339：固件仓零配置零脚本，本 CGI 与 34_ztjm-entry-guard 是主题包自洽的根入口链路。
 # ============================================================
 STATE=/etc/ztjm
 CHOSEN=$STATE/ui-entry-chosen
+UNCONFIRMED=$STATE/role-unconfirmed
+LOGIN=/luci-static/ztjm/login.htm
 ADMIN=/luci-static/ztjm/admin.htm
 TGT=$ADMIN
-if [ -f "$CHOSEN" ]; then
+
+# 是否已登录：只认 LuCI sysauth 会话 cookie 存在，不解析、不校验、不存口令。
+LOGGED=0
+case "${HTTP_COOKIE:-}" in *sysauth=*) LOGGED=1 ;; esac
+
+# R364：首刷（模式未选定）一律先登录界面；已登录但 redir 未生效时直接回后台，
+#       避免"输 IP → 登录页 → 又输 IP → 登录页"的循环。
+if [ -f "$UNCONFIRMED" ] || [ ! -f "$CHOSEN" ]; then
+	if [ "$LOGGED" = "1" ]; then TGT=$ADMIN; else TGT=$LOGIN; fi
+else
 	R="$(cat "$STATE/role" 2>/dev/null | head -1 | tr -d '\r\n ')"
 	case "$R" in
 		ap)            TGT=/luci-static/ztjm/ap.htm ;;
@@ -24,6 +37,7 @@ if [ -f "$CHOSEN" ]; then
 		*)             TGT=$ADMIN ;;
 	esac
 fi
+
 # R354 防白屏：分流目标静态页必须真实存在（33 脚本会只补缺，这里做最后一道）。
 # 目标缺 → 回退后台；后台也缺 → 输出纯 HTML 可读兜底页（200 + 手动入口），
 # 绝不发 302 到 404、绝不空 body 白屏；不引任何 JS/CSS、不读口令、不启服务。

@@ -21,8 +21,11 @@
 <div class="ztjm-login-wrap">
   <div class="ztjm-browser-tip">建议使用 Chrome 或 Edge 浏览器访问</div>
   <!-- R324：口令校验交给 LuCI 标准 sysauth（5.4 Lua / 6.18 ucode 同一入口），
-       本页不存口令、不写 hash、不做鉴权；提交字段是 LuCI 约定的 luci_username / luci_password。 -->
+       本页不存口令、不写 hash、不做鉴权；提交字段是 LuCI 约定的 luci_username / luci_password。
+       R364：带 redir 让 sysauth 登录成功后落到 ZTJM 系统后台，而不是 LuCI 原生后台；
+       个别固件不支持 redir 时，根入口 CGI 会用 sysauth cookie 兜底回后台，不会卡在登录页。 -->
   <form class="ztjm-login" method="post" action="/cgi-bin/luci" autocomplete="on">
+    <input type="hidden" name="redir" value="/luci-static/ztjm/admin.htm">
     <div class="ztjm-logo-ring">
       <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
         <path d="M14 16a11 11 0 0 1 16 0"/><path d="M18 20a6 6 0 0 1 8 0"/>

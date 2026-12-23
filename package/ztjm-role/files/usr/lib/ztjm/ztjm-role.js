@@ -322,8 +322,9 @@
 					toast('正在切换，请稍候…');
 					callRole(m, function (r) {
 						if (r && (r.ok === true || r.result)) {
-							toast('切换成功，' + m + ' 模式配置已代入本界面，请在 30 秒内点“确认连接正常”');
-							setTimeout(function () { safe(function () { location.reload(); }); }, 2500);
+							/* R364：切换后不自动 reload（用户反馈"点什么都在刷新"），
+							   由 5s 主心跳自行刷新真值；明确告知保存重启后才会分流。 */
+							toast('切换成功：' + m + ' 模式配置已代入。请在系统后台保存并重启设备，重启后再输入 IP 才默认进入对应模式界面；30 秒内点“确认连接正常”可解除回滚');
 						} else if (r && r.need_admin_login) {
 							gateDeny();
 						} else {

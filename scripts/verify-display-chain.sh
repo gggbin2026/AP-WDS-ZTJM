@@ -104,8 +104,8 @@ try:
     chk(os.access(W+'/cgi-bin/ztjm-data',os.X_OK) and os.access(W+'/cgi-bin/ztjm-entry',os.X_OK),
         'R354 实桩 33 自愈：取数/分流 CGI 可执行位补齐（数值全 -- 常见断点）')
     # 3b ztjm-entry 7 形态
-    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
-        'R354 实桩 首刷（无 chosen）→ 后台 admin.htm 302')
+    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/login.htm' in o,
+        'R364 实桩 首刷（无 chosen、模式未选定）→ 登录界面 login.htm 302')
     o=runent(True,'master'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
         'R354 实桩 WDS 主 → wds.htm 302')
     o=runent(True,'client'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,

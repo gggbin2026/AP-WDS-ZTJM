@@ -29,11 +29,11 @@
     <button class="cfg-dirty" type="button" data-cfg-dirty title="未保存的配置修改，点击前往保存">未保存 0 条</button>
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap" data-dev-cap>WDS 就绪</span></div>
-    <!-- 运行模式胶囊：互斥高亮，取值由后端 wireless.mode 决定 -->
+    <!-- 运行模式胶囊：互斥高亮，取值由后端 wireless.mode 决定。
+         R364：只留 WDS 主/客两项，AP 不放进来（AP 与 WDS 两界面之间零按钮）。 -->
     <div class="uf-segmented" role="group" aria-label="运行模式">
       <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
       <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
-      <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
     </div>
     <div class="uf-clock">
       <span id="devTime">--</span>

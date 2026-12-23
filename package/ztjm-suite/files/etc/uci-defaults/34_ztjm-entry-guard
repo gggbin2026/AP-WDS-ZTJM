@@ -21,6 +21,17 @@ if [ "$CUR" != "$TARGET" ]; then
 	uci -q set uhttpd.main.index_page="$TARGET" 2>/dev/null && uci -q commit uhttpd 2>/dev/null && NEED=1
 fi
 [ "$NEED" = "1" ] && [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+# R363：精简固件常不带 uhttpd CGI 前缀，/cgi-bin/ztjm-data 会 404 → 13 段真值全空
+#       （设备型号、IP、系统状态一律 --）。只在缺失时补 cgi_prefix=/cgi-bin，
+#       用户/固件仓已设过的值一律不动；真的改了才 reload（幂等、不断会话）。
+CGI="$(uci -q get uhttpd.main.cgi_prefix 2>/dev/null)"
+if [ -z "$CGI" ]; then
+	uci -q set uhttpd.main.cgi_prefix='/cgi-bin' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
+		[ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+	}
+fi
+[ -f /www/cgi-bin/ztjm-data ] && chmod +x /www/cgi-bin/ztjm-data 2>/dev/null
+[ -f /www/cgi-bin/ztjm-role ] && chmod +x /www/cgi-bin/ztjm-role 2>/dev/null
 [ -f /www/cgi-bin/ztjm-entry ] && chmod +x /www/cgi-bin/ztjm-entry 2>/dev/null
 SRC=/usr/lib/ztjm/ztjm-entry-index.html
 if [ -s "$SRC" ]; then
@@ -30,5 +41,11 @@ if [ -s "$SRC" ]; then
 			cp -f "$SRC" "$p" 2>/dev/null
 		fi
 	done
+fi
+# R364：首刷分流目标是登录页，缺了会被可达性检查回退到后台 → 跳过登录。
+# 从随包 LuCI view 副本只补缺，已有非空登录页一律不覆盖（与 33 自愈同口径）。
+if [ ! -s /www/luci-static/ztjm/login.htm ] && [ -s /usr/lib/lua/luci/view/ztjm/login.htm ]; then
+	mkdir -p /www/luci-static/ztjm 2>/dev/null
+	cp -f /usr/lib/lua/luci/view/ztjm/login.htm /www/luci-static/ztjm/login.htm 2>/dev/null
 fi
 exit 0

@@ -15,6 +15,7 @@ STATE=/etc/ztjm
 ROLE=$STATE/role
 PREV=$STATE/role.prev
 CONFIRM=$STATE/confirm.flag
+CHOSEN=$STATE/ui-entry-chosen
 LOCK=/var/lock/ztjm-role.lock
 LOG=/var/log/ztjm-role.log
 ALT_CONF=/etc/config/ztjm.user
@@ -155,7 +156,10 @@ set_ip() {
 		uci -q delete network.lan.gateway 2>/dev/null
 		uci -q delete network.lan.dns 2>/dev/null
 		uci -q commit network 2>/dev/null
-		[ "$was" != "dhcp" ] && [ -x /sbin/ifup ] && ( /sbin/ifup lan >/dev/null 2>&1 & )
+		# R363：不在这里起 ifup。set_ip 与 lan_fallback_check 同一次 boot 都会改
+		#       network，两次后台 ifup 并发会让 netifd 读到中间态、地址乱跳；
+		#       统一由 refresh 末尾的 apply_lan_pending() 一次应用。
+		: > "$STATE/lan-needs-apply" 2>/dev/null
 		log "lan proto=dhcp_fallback：上游有 DHCP 自动获得，无 DHCP 回退 $ip/$mask"
 		return 0
 	fi
@@ -977,9 +981,32 @@ confirm() {
 	log "已确认，看门狗解除"
 }
 
+# ---------- R364：模式未选定时的"仅 LAN"基线收敛 ----------
+# 用户口径：刷机后第一次须先登录、进系统后台，选 AP/WDS 模式后设备才有相应模式。
+# 故首刷不下发无线 SSID/频宽/主机名/角色配置，只把管理 IP 收敛到 .241/22，
+# 保证"能进系统、IP 不是固件默认 192.168.1.1"，但界面与无线都不呈现已选模式。
+# 不写 ROLE 之外的角色真值、不调 wireless_*、不 wifi reload、不起看门狗。
+apply_lan_baseline() {
+	apply_system_policy
+	set_ip "$(gv ip_ap "$D_IP_AP")" ap
+	set_ntp ap
+	commit_all
+	: > "$STATE/lan-needs-apply" 2>/dev/null
+	log "boot 仅 LAN 基线收敛（模式未选定，不下发无线/主机名）"
+}
+
 # ---------- R332 开机/无线口晚起时的防护重下发 ----------
 # 只重下发"系统策略 + DHCP Snooping 运行态规则"，不切角色、不改 IP、不 force 回灌、
 # 不 reload 网络、不碰用户已改的 uci 值；ebtables/nft 能力检测仍在 apply_snooping 内。
+# R363：网络变更统一一次应用。set_ip / lan_fallback_check 只写标记，
+# 避免同一次 boot 两次后台 ifup 读到中间态；hotplug refresh 无标记则零抖动。
+apply_lan_pending() {
+	[ -f "$STATE/lan-needs-apply" ] || return 0
+	rm -f "$STATE/lan-needs-apply" 2>/dev/null
+	[ -x /sbin/ifup ] && ( /sbin/ifup lan >/dev/null 2>&1 & )
+	log "lan 网络变更已应用一次（ifup lan，不重复）"
+}
+
 refresh() {
 	local r=${1:-$(cat "$ROLE" 2>/dev/null)}
 	[ -n "$r" ] || return 0
@@ -987,6 +1014,7 @@ refresh() {
 	apply_snooping "$r"
 	lan_fallback_check
 	shutdown_audit
+	apply_lan_pending
 	log "refresh 防护重下发: role=$r（不切角色/不回滚用户值）"
 }
 
@@ -1019,7 +1047,7 @@ lan_fallback_check() {
 	uci -q set network.lan.netmask="$mask" 2>/dev/null
 	uci commit network 2>/dev/null
 	log "lan 无 DHCP 服务器 → 回退静态 $ip/$mask（装完不会找不到设备）"
-	[ -x /sbin/ifup ] && ( /sbin/ifup lan >/dev/null 2>&1 & )
+	: > "$STATE/lan-needs-apply" 2>/dev/null
 }
 
 # ---------- 应用 ----------
@@ -1282,10 +1310,13 @@ case "${1:-}" in
 		fi
 		: > "$LOCK" 2>/dev/null
 		apply "$1" 1 0
-		# R338：只有"用户主动在后台点了模式切换"才写根入口分流标记；
-		# boot 收敛(wd=0)/回滚(rb=1)/refresh 都不写 → 首刷无标记，输 IP 仍进后台。
+		# R364：用户在系统后台主动选模式 → 模式从"未选定"变为已选定，
+		#       并写 ui-entry-pending；由下次开机(boot)提升为 ui-entry-chosen，
+		#       实现"保存重启后再输 IP 才默认进入 AP/WDS 界面"。
+		#       boot 收敛(wd=0)/回滚(rb=1)/refresh 都不写 → 首刷仍回登录页/后台。
 		mkdir -p "$STATE" 2>/dev/null
-		: > "$STATE/ui-entry-chosen" 2>/dev/null
+		rm -f "$STATE/role-unconfirmed" "$CHOSEN" 2>/dev/null
+		: > "$STATE/ui-entry-pending" 2>/dev/null
 		rm -f "$LOCK" 2>/dev/null
 		;;
 	--rollback) apply "${2:-}" 0 1 ;;
@@ -1299,8 +1330,25 @@ case "${1:-}" in
 		#       apply/refresh 全部 return 0，IP 永远停在固件默认。与 30_ztjm-role 同
 		#       口径补默认 ap（只在缺失时写），引擎 D_* 默认值足够写出 .241/22。
 		r=$(cat "$ROLE" 2>/dev/null)
-		[ -n "$r" ] || { mkdir -p "$STATE" 2>/dev/null; echo ap > "$ROLE" 2>/dev/null; r=ap; }
-		if [ -f "$USERCFG" ]; then
+		# R363：STATE 目录是 lan-fallback / lan-prev-ip / lan-needs-apply 的落点，
+		#       uci-defaults 可能被跳过 → 无条件先建，避免写真值静默失败后全链不动作。
+		mkdir -p "$STATE" 2>/dev/null
+		# R364：首刷补 ap 基线但标记"模式未选定"；后台选模式会删该标记，
+		#       之后开机才真正按角色下发无线配置。首刷界面也据此回登录页/后台。
+		if [ -z "$r" ]; then
+			echo ap > "$ROLE" 2>/dev/null; r=ap
+			: > "$STATE/role-unconfirmed" 2>/dev/null
+		fi
+		# R364：后台选模式写 ui-entry-pending，重启后本次开机才提升为 chosen，
+		#       即"保存重启后再输 IP 才默认进入 AP/WDS 界面"，不是切换瞬间就分流。
+		if [ -f "$STATE/ui-entry-pending" ]; then
+			: > "$CHOSEN" 2>/dev/null
+			rm -f "$STATE/ui-entry-pending" 2>/dev/null
+			log "boot 提升 ui-entry-chosen（后台选模式已重启生效）"
+		fi
+		if [ -f "$STATE/role-unconfirmed" ]; then
+			apply_lan_baseline
+		elif [ -f "$USERCFG" ]; then
 			[ -n "$r" ] && { apply "$r" 0 0 0; log "boot 收敛(用户配置优先，不 force) $r"; }
 		else
 			[ -n "$r" ] && { apply "$r" 0 0 1; log "boot 收敛(出厂首次 force) $r"; }
