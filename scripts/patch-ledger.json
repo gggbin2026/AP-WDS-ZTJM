@@ -1,31 +1,58 @@
 {
   "schema": 1,
   "rule": "累计补丁包：最后一次出包前核验之前各轮补丁包是否已上传；未提交的轮次全部叠加进本次唯一补丁 zip，用户只传最后一次即可。上传状态以用户确认推进（--mark-uploaded），无法查线上时按'未确认即未提交'保守处理。",
-  "confirmed_uploaded_patch": [],
-  "confirmed_uploaded_full": [
-    "R355"
+  "confirmed_uploaded_patch": [
+    "R357"
   ],
-  "baseline_round": "R353",
-  "baseline_note": "R353 是两次未提交补丁包（R354/R355）之前的已上传全包基线；累计补丁 = diff(R353, 当前轮) 的所有改动+新增文件，按相对路径覆盖即等价于逐轮打完补丁。",
+  "confirmed_uploaded_full": [
+    "R355",
+    "R357"
+  ],
+  "baseline_round": "R357",
+  "baseline_note": "R357 累计补丁用户已确认上传、并经线上 sha256 逐项核验为现行版；R358/R359 累计包未确认上传，按\"未确认即未提交\"保守叠加，本次累计补丁 = diff(R357, R360) 覆盖 R358 + R359 + R360 三轮改动。",
   "rounds": [
     {
       "round": "R354",
       "patch": "ZTZM-补丁包-显示值与防白屏-19文件-0.2MB-9649dc68.zip",
-      "uploaded": false,
-      "status": "未提交"
+      "uploaded": true,
+      "status": "已提交（由 R357 累计补丁覆盖）"
     },
     {
       "round": "R355",
       "patch": "ZTZM-补丁包-最新日志与配置清单-11文件-0.2MB-da330f3a.zip",
-      "uploaded": false,
-      "status": "未提交"
+      "uploaded": true,
+      "status": "已提交（由 R357 累计补丁覆盖）"
     },
     {
       "round": "R356",
       "patch": "ZTZM-累计补丁包-累计至R356含354355未提交-16文件-0.2MB-a3d85a13.zip",
+      "uploaded": true,
+      "status": "已提交（由 R357 累计补丁覆盖）"
+    },
+    {
+      "round": "R357",
+      "patch": "ZTZM-累计补丁包-累计至R357含354355356未提交-41文件-0.4MB-b8aeecda.zip",
+      "uploaded": true,
+      "status": "已提交（用户确认 + 线上 sha256 核验）"
+    },
+    {
+      "round": "R358",
+      "patch": "ZTZM-累计补丁包-累计至R358前轮已提交-29文件-0.3MB-60d8d7e4.zip",
+      "uploaded": false,
+      "status": "未提交"
+    },
+    {
+      "round": "R359",
+      "patch": "ZTZM-累计补丁包-累计至R359含358未提交-34文件-0.4MB-04c02040.zip",
+      "uploaded": false,
+      "status": "未提交"
+    },
+    {
+      "round": "R360",
+      "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "未提交"
     }
   ],
-  "cumulative_hint": "前三个补丁包（R354、R355、R356 累计）尚未提交；本次累计补丁已把它们与本次改动一并打包，只传本次这一个补丁包的文件即可。"
+  "cumulative_hint": "已核验：前 2 个补丁包（R358、R359 累计）尚未提交；本次累计补丁已把 R358、R359 与 R360 的改动一并叠加，只传本次这一个补丁包即可。"
 }

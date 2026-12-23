@@ -3,7 +3,7 @@
 # R326 · 自检第 44 项：出厂配置口径（LED/NTP/24h/WDS/AP 射频）
 # 只读断言 + node 桩，不改仓库、不联网。
 #  ① 配置模板 / 30_ztjm-role 内嵌 heredoc / 引擎 D_* 三处默认值逐项一致；
-#  ② 引擎接线：set_ntp 客户端模式、apply_radio_defaults 只 AX/28dBm/自动信道/频宽、
+#  ② 引擎接线：set_ntp 客户端模式、apply_radio_defaults 只 AX/28 dBm/自动信道/频宽、
 #     三角色调用、boot force 回灌、show 口径；
 #  ③ 前端 24h 时钟、接线补丁 4 条 R326 硬断言、两仓边界文档；
 #  ④ 不变量：两固件仓快照逐字节未改、13 段 JSON / CI 单包 / 三处 CSS+JS 一致、
@@ -53,7 +53,7 @@ chk('mode=$(gv ntp_mode "$D_NTP_MODE")' in E and 'uci -q set system.ntp.enable_s
 chk('apply_radio_defaults()' in E and E.count('apply_radio_defaults "$w5" "$w24"')==3
     and 'uci -q set wireless.$r5.hwmode="$hw5"' in E and 'uci -q set wireless.$r24.htmode="$h24"' in E
     and 'uci -q set wireless.$r5.txpower="$tx"' in E and 'uci -q delete wireless.$r5.channel' in E,
-    'apply_radio_defaults：三角色调用 + 只 AX / 28dBm / 自动信道 / 频宽落到 radio 段')
+    'apply_radio_defaults：三角色调用 + 只 AX / 28 dBm / 自动信道 / 频宽落到 radio 段')
 chk('if [ -f "$USERCFG" ]; then' in E and 'apply "$r" 0 0 0' in E and 'apply "$r" 0 0 1' in E,
     'boot 双分支：出厂首次 force 回灌 / 用户改过不 force（R328 改过不回滚）')
 chk("printf 'ntp_mode=%s" in E and 'led_boot=%s' in E and 'htmode_5g=%s' in E,
@@ -104,5 +104,5 @@ chk('R326' in rd('修改日志.md') and 'R326' in rd('修改日志.md') and 'R32
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R326 复核通过：出厂配置三处同步 / NTP 客户端 / 只 AX 28dBm 160M / boot force 回灌 / 24h / 两仓边界与不变量 全部可复验')
+print('R326 复核通过：出厂配置三处同步 / NTP 客户端 / 只 AX 28 dBm 160M / boot force 回灌 / 24h / 两仓边界与不变量 全部可复验')
 PY

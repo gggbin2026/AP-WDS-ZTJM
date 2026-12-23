@@ -283,8 +283,8 @@
           <label class="cfg-row"><span>NTP 服务端</span><input class="uf-in cfg-in" type="text" data-cfg-key="ntp" autocomplete="off" spellcheck="false" value=""></label>
           <label class="cfg-row"><span>NTP 模式</span><input class="uf-in cfg-in" type="text" data-cfg-key="ntp_mode" autocomplete="off" spellcheck="false" value=""></label>
           <label class="cfg-row"><span>刷新间隔(3~60s)</span><input class="uf-in cfg-in" type="text" data-cfg-key="poll_interval" autocomplete="off" spellcheck="false" value=""></label>
-          <label class="cfg-row"><span>5G 频宽</span><input class="uf-in cfg-in" type="text" data-cfg-key="htmode_5g" autocomplete="off" spellcheck="false" value=""></label>
-          <label class="cfg-row"><span>2.4G 频宽</span><input class="uf-in cfg-in" type="text" data-cfg-key="htmode_24" autocomplete="off" spellcheck="false" value=""></label>
+          <label class="cfg-row"><span>5G 频宽模式</span><input class="uf-in cfg-in" type="text" data-cfg-key="htmode_5g" autocomplete="off" spellcheck="false" value=""></label>
+          <label class="cfg-row"><span>2.4G 频宽模式</span><input class="uf-in cfg-in" type="text" data-cfg-key="htmode_24" autocomplete="off" spellcheck="false" value=""></label>
         </div>
         <div class="cfg-net-hint" data-cfg-net-hint></div>
         <div class="cfg-actions">
@@ -292,7 +292,7 @@
           <button class="uf-btn uf-btn-ghost" type="button" data-cfg-reboot>保存后重启设备</button>
           <span class="cfg-out" data-cfg-out>读取配置中…</span>
         </div>
-        <p class="uf-note">出厂默认值写死在 /etc/config/ztjm，但这里改完点「保存」即写入 uci 并留用户配置标记；之后 30_ztjm-role 不覆盖、开机不做 force 回灌，用户值永远优先。IP / 掩码 / 网关改到不同网段时，上方黄条会提示把管理电脑 IP 设成同段，否则 ping 不通管理页；保存成功后请重启再让新 IP 生效，右上角红色「未保存 N 条」清零才算改完。</p>
+        <p class="uf-note">出厂默认值写死在 /etc/config/ztjm，但这里改完点「保存」即写入 uci 并留用户配置标记；之后 30_ztjm-role 不覆盖、开机不做 force 回灌，用户值永远优先。IP / 掩码 / 网关改到不同网段时，上方黄条会提示把管理电脑 IP 设成同段，否则 ping 不通管理页；保存成功后请重启再让新 IP 生效，右上角红色「未保存 N 条」清零才算改完。「5G / 2.4G 频宽模式」填 htmode 表述（HE160 / HT160 / VHT160），由引擎按驱动族自动归一；界面「频宽」显示其中的数字（160 MHz），两者是同一项配置的不同呈现。本界面任何修改保存，需先正确登录系统后台后才能修改和保存。</p>
       </div>
     <div class="uf-card pwd-card">
         <h3 class="uf-card-h">默认密码修改 <span class="uf-hint">系统登录 / WiFi / 网桥·WDS 三项都要改</span></h3>

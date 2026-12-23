@@ -10,7 +10,7 @@
 > - 🔴 **管理地址**：`172.10.10.241`（AP / WDS 主）或 `172.10.10.242`（WDS 客户端），掩码 `255.255.252.0`、网关 `172.10.10.241`、附加管理 IP `172.10.10.254`。**AP 默认走 DHCP 自动获得**：同一内网里上游有 DHCP 服务器时设备自动获得地址；**没有 DHCP 服务器时才回退静态 `172.10.10.241`**。WDS 主/客仍固化 `.241`/`.242`（对端互 ping 依赖）。**当前 SSH/网页连接会断，请用新地址重新登录，并把电脑设到同段**（例如 `172.10.10.100`）。
 > - 🔴 **会关闭本机 DHCP 服务端**（含 DHCPv6 / RA / NDP）、**关闭防火墙**、**关闭 IPv6**、`br-lan` 开 STP 防环——这是纯二层网桥/AP 的出厂口径，装前请确认你的上游有 DHCP 服务端。
 > - 🔴 **AP 模式会开启无线 DHCP Snooping 防护**：拦本地无线口进来的 DHCP Server 报文（`udp sport 67`），防无线用户私开 DHCP 污染同桥下的有线无线用户；**有线口不拦、WDS 模式不下发任何规则**，WDS 客户端下的用户仍从上游正常拿 IP。依赖现有 `ebtables` 或 `nft` 能力检测，两者都缺时降级为"仅本机不开 DHCP"并在日志标注，不误伤桥接。
-> - 🔴 **出厂无线**：AP 双频 `AP` / `12345678`；WDS `WDS_AP` / `WDS123456`（2.4G 关、5G 开、只 AX、28dBm、自动信道）。**NTP 客户端，服务端 `172.10.10.254`**、24 小时制、开机绿灯。
+> - 🔴 **出厂无线**：AP 双频 `AP` / `12345678`；WDS `WDS_AP` / `WDS123456`（2.4G 关、5G 开、只 AX、28 dBm、自动信道）。**NTP 客户端，服务端 `172.10.10.254`**、24 小时制、开机绿灯。
 > - 🔴 **AP 多台同内网**：主机名为 **`AP` + 完整 MAC**（如 `AP-AABBCCDDEEFF`）区分，不会重名。
 > - 🔴 **两固件仓只出精简固件**：关 IPv6、无线有线满速、无线满格、开机绿灯由各自仓的 DTS/BDF 改好；**其余全部配置由本主题仓的安装包解决**，刷机后就是主题包内的 IP / 掩码 / NTP / 防护口径，不用再改三个仓库。
 > - **能改能存**：以上出厂值只是**第一次写死**，之后后台「配置」页可改可保存，改过的值永远优先、开机不回滚；改 IP 到不同段会给同段示例提示，未保存右上角红徽提示条数，保存后重启生效。
@@ -26,8 +26,9 @@
 | 🔴 **NTP 客户端** | **服务端 `172.10.10.254`**（R335 勘误回正；与管理地址 `.241`、附加管理 IP `.254` 各自独立），不查公网；24 小时制、开机绿灯（绿灯由固件仓 DTS/BDF 保证） |
 | 🔴 **防火墙 / IPv6** | 防火墙停+disable、IPv6 全关（UCI 层，固件仓也已关）；`br-lan`/DSA 桥开 STP |
 | 🔴 **出厂 SSID / 密码** | AP：`AP` / `12345678`（2.4G+5G）；WDS：`WDS_AP` / `WDS123456`（2.4G 关、5G 桥接） |
-| 🔴 **射频 / 主机名** | 只 AX、28dBm、自动信道、5G `HE160` / 2.4G `HE40`；**AP 主机名 = `AP`+完整 MAC**（多台同内网不重名） |
+| 🔴 **射频 / 主机名** | 只 AX、28 dBm、自动信道、5G 频宽模式基线 `HE160` / 2.4G `HE40`（按驱动族自动归一）；**AP 主机名 = `AP`+完整 MAC**（多台同内网不重名） |
 | 🔴 **改配不回滚** | 首次写死，之后后台「配置」页可改可存；`/etc/ztjm/user-config` 标记后开机不 force；未保存红徽 + 同段提示 + 重启生效 |
+| 🔴 **AP / WDS 界面后台登录闸（R359）** | **本界面任何修改保存，需先正确登录系统后台后才能修改和保存。** 含模式切换、填入密码加入 WDS、密码修改、配置保存重启；未登录不发请求、不静默失败 |
 
 完整配置逐项、历轮修复与独立安装生效链路，全部见 **唯一日志 `修改日志.md`**（现行口径唯一真源）。
 
@@ -181,10 +182,10 @@
 | 角色引擎 | `ztjm-role`：AP / WDS 主 / WDS 客三角色切换、锁频建链、30 秒失联回滚、配置 `cfgget`/`cfgsave`、开机 `boot` 双分支、`refresh` 重下发、`shutdown_audit` 只读报告 |
 | 取数后端 | `ztjm-data` CGI：13 段 JSON 一次批量取数、3s 缓存/并发锁、ubus 优先 1.2s CGI 兜底；速率/流量/信号/CCQ/距离/系统状态/仪表盘**全真值**，缺值 `--` |
 | 关闭与防护 | `apply_system_policy`（防火墙/DHCP/IPv6/STP）、`apply_snooping`（ebtables/nft）、31 脚本两内核策略清单（5.4 14 / 6.18 17 `svc_off`、12 `never`） |
-| 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（5.4 `HT160` / 6.18 `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
+| 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（QSDK `HT160` / mainline `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
-| 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 两仓接线补丁（28 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一真源、`修改日志.md` 现行、`修改日志.md`、六文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 30 个复核脚本、`local-check.sh` 58 项自检 |
+| 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 接线补丁（34 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
+| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 40 个复核脚本、`local-check.sh` 68 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
 **一次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` noarch 大包；装一个就全有（主题+界面+配置+中文+引擎+接线），无需安装其它包。
@@ -224,8 +225,8 @@
 | 配置编辑（R328） | 出厂值写死但**可改可存**：后台「配置」页 14 项，右上角红色「未保存 N 条」徽标，改 IP 到不同段给同段示例提示，点保存后重启生效；改过不被默认值回滚 |
 | 职责边界（R327） | 主题仓 = 全部主题/界面/配置/脚本唯一真源；固件仓 = 精简满速稳定不死机固件 + 少量开机脚本 + `build.yml` 一行接入。详见 `firmware-integration/职责边界-R327.md` |
 | 界面精简（R327） | 资源仪表盘 2 表（删存储 + 剩余内存去重为一行真值）；左侧只 3 个真实可点工具（站点扫描/Ping/测速）且上下铺开；同页 data-k 零重复 |
-| 出厂配置（R326） | LED 绿灯 / NTP 客户端 24h 指 `172.10.10.254`（R335 勘误回正） / WDS `WDS_AP`+`WDS123456` / AP `AP`+`12345678` / 28dB / 自动信道 / 只 AX / 5G 160M / 2.4G 40M；详见 `修改日志.md` |
-| 固件仓怎么把主题编进固件 | `firmware-integration/` 给 5.4/6.18 各一份接线补丁：走 `ztjm-latest-fetch.sh` 固定清单拉 `ztjm-suite` 单包解包进 `openwrt/files/`，26 项装机映射 + 硬断言；两仓 `build.yml` 各加一步。WDS 主/客/AP 模式由 `/etc/vs010/role` 继承保持，主题仓不改模式 |
+| 出厂配置（R326） | LED 绿灯 / NTP 客户端 24h 指 `172.10.10.254`（R335 勘误回正） / WDS `WDS_AP`+`WDS123456` / AP `AP`+`12345678` / 28 dBm / 自动信道 / 只 AX / 5G 160M / 2.4G 40M；详见 `修改日志.md` |
+| 固件仓怎么把主题编进固件 | `firmware-integration/` 给 5.4/6.18 各一份接线补丁：走 `ztjm-latest-fetch.sh` 固定清单拉 `ztjm-suite` 单包解包进 `openwrt/files/`，34 项装机映射 + 硬断言；两仓 `build.yml` 各加一步。角色由主题包 `ztjm-role` 管理，不依赖固件仓 `/etc/vs010/role` |
 | 界面配色 / 登录 / 菜单 | UBNT 式中性灰深浅两套；左侧菜单 15px 放大带图标；访问管理页若无 LuCI 会话会跳系统登录页（口令由 LuCI 校验，本仓不存口令）；`data-no-auth` 可关闭门禁 |
 | AP / WDS 界面怎么看 CPU、内存、剩余内存 | 四宫格下方是 **2 个仿 UBNT 汽车仪表盘**（CPU / 内存使用率，R327 删存储表、剩余内存去重成下方一行真值），绿 0~60 / 黄 60~85 / 红 85~100；指针、数字色、当前段亮边全由同一个真实百分比算出。CPU 取 /proc/stat 相邻两次采样，**首次轮询显示 `--`、5 秒后出真值**；剩余内存显示 MemAvailable 真值 MB；取不到一律 `--`，不填示例值 |
 | 6.18 / 25.12 / ucode 那侧 self.ip、self.mac 能取吗 | 能取：与 5.4 **共用同一份** `/www/cgi-bin/ztjm-data`（合包 install 段只铺一条），三级回退两侧生效；6.18 资源树无独立脚本、三处 JS 一致、.ut 页面有 self.mac 占位；独立 CGI 不经 LuCI controller，lua/ucode 差异不影响取数；双口径六形态实证见 `verify-legacy-ip-fallback.sh` |
@@ -453,7 +454,7 @@ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/l
 
 | 在哪看 | 内容 |
 |---|---|
-| **Release 下载页** | `RELEASE_NOTES.md` 由 `scripts/gen-release-notes.sh` 从唯一日志 `修改日志.md` 最新一条 R 记录生成：**这次更新了啥**（人话要点）、本次真实产出的 6 个安装包及各自作用、装法 / 覆盖更新 / 编译期拉最新、逐包 sha256、真值口径与边界 |
+| **Release 下载页** | `RELEASE_NOTES.md` 由 `scripts/gen-release-notes.sh` 从唯一日志 `修改日志.md` 最新一条 R 记录生成：**这次更新了啥**（人话要点）、本次真实产出的 2 个安装包及各自作用、装法 / 覆盖更新 / 编译期拉最新、逐包 sha256、真值口径与边界 |
 | `latest-release.json`（固定名清单，schema 5） | `tag` / `version` / `run_number` / 大包精确文件名 / sha256 / size / `single_package` / `recommended` / `release_url` / `release_notes_url` |
 | `修改日志.md` | **唯一日志**：历轮记录、现行配置清单、变更摘要、核验报告、界面更新记录、现行口径全在此 |
 
@@ -467,7 +468,7 @@ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/l
 
 | 谁来 | 提供什么 |
 |---|---|
-| 本仓库 | `VERSION`（版本号）、`.github/workflows/release.yml`（双矩阵流水线）、三份 `package/<包>/Makefile`（含 `Package/install` 段）、三份 `files/` 源码树、`scripts/build-packages.sh`（本地自检 + 出包引导） |
+| 本仓库 | `VERSION`（版本号）、`.github/workflows/release.yml`（双矩阵流水线）、5 份 `package/<包>/Makefile`（含 `Package/install` 段）、5 份 `files/` 源码树、`scripts/build-packages.sh`（本地自检 + 出包引导） |
 | GitHub Actions | `ubuntu-24.04` runner、宿主编译依赖、`downloads.openwrt.org` 上的官方 SDK（`rules.mk`、`include/package.mk`、`.config`、工具链）、`make`、发布令牌 |
 
 **链路**：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把大包与作为源码的三包目录拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、**只**写 `CONFIG_PACKAGE_ztjm-suite=m` 并 `make defconfig` → `make package/ztjm/ztjm-suite/compile`（三级兜底）→ 收集产物时硬护栏校验「每格式恰好 1 个安装包」→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
@@ -482,7 +483,7 @@ sh scripts/verify-release-notes.sh # 自动版本号与下载页说明复核
 make package/ztjm/ztjm-suite/compile V=s
 ```
 
-三份 Makefile 只用 SDK 一定自带的 `$(TOPDIR)/rules.mk` 与 `$(INCLUDE_DIR)/package.mk`（R286 已弃用需 feeds 的 `luci.mk`），并显式定义空的 `Build/Configure` / `Build/Compile`；纯 shell/noarch 包不需要宿主机交叉编译器编译源码，SDK 只负责打包成 ipk/apk。
+5 份 Makefile 只用 SDK 一定自带的 `$(TOPDIR)/rules.mk` 与 `$(INCLUDE_DIR)/package.mk`（R286 已弃用需 feeds 的 `luci.mk`），并显式定义空的 `Build/Configure` / `Build/Compile`；纯 shell/noarch 包不需要宿主机交叉编译器编译源码，SDK 只负责打包成 ipk/apk。
 
 ## 本地自检
 
@@ -528,7 +529,7 @@ scripts/                        # 自检 / 出包 / 复核 / 拉取 / 清理 / �
 ## 口径与边界
 
 - 界面数值全部实测，取不到 `--`；距离只按两端坐标算，禁用 RSSI 估距；速率只取协商速率
-- 5.4 与 6.18 口径隔离：5.4 QSDK 11axa/HE80，6.18 主线 HE160；本包不写死无线速率口径
+- 5.4 与 6.18 口径隔离：5.4 QSDK 走 `HT160`/`HT40` + `11axa`，6.18 / mainline 走 `HE160`/`HE40` + `11a`；160MHz 表述由引擎按驱动族自动归一，本包不写死无线速率口径
 - **无线/有线满速、WDS 桥接稳定、内核内存与长期不死机由两个固件仓的驱动 / NSS / QSDK / 内核决定**；
   本仓大包 noarch 不带内核模块，只优化自身前端渲染与 CGI 开销，不对硬件吞吐做保证
 - `wifi reload` 断链 1~2 分钟属 WDS 4addr 固有；二进制 ipk/apk 由 CI 出

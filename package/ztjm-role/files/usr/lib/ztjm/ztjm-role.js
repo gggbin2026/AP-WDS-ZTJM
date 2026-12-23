@@ -19,6 +19,9 @@
  *       的一条填入 SSID 输入框（中文 SSID 按值透传，不做字符集转换）。
  *   <button data-ztjm-join>填入密码并切换为 WDS 客户端</button>
  *   <script src="/luci-static/ztjm/js/ztjm-role.js"></script>
+ * R359：切换 / 加入 / 确认等"修改并保存"类动作，必须先登录过系统后台
+ *       （sysauth 会话 + 本次会话进过后台标记）；未登录明确提示，
+ *       不发任何 ubus / CGI 请求；扫描、站点选择、界面跳转等读类动作不受影响。
  */
 (function () {
 	'use strict';
@@ -55,6 +58,28 @@
 
 	function safe(fn) { try { return fn(); } catch (e) { return undefined; } }
 
+	/* ---------- R359 后台登录闸（与 ztjm.js 同口径） ---------- */
+	var GATE_MSG = '本界面任何修改保存，需先正确登录系统后台后才能修改和保存。';
+	function adminAuthed() {
+		try {
+			if (document.documentElement.hasAttribute('data-no-auth')) return true;
+			if (/(?:^|;\s*)sysauth=/.test(document.cookie)) return true;
+		} catch (e) {}
+		return false;
+	}
+	function markAdmin() {
+		try {
+			if (document.body && document.body.getAttribute('data-ztjm-scope') === 'admin')
+				sessionStorage.setItem('ztjm-admin-ok', '1');
+		} catch (e) {}
+	}
+	function gateAllow() {
+		try { return adminAuthed() && sessionStorage.getItem('ztjm-admin-ok') === '1'; }
+		catch (e) { return adminAuthed(); }
+	}
+	function gateDeny() { toast(GATE_MSG, true); return false; }
+	markAdmin();   /* 后台页加载即标记"本次会话已登录后台" */
+
 	function toast(msg, isErr) {
 		return safe(function () {
 			var d = document.createElement('div');
@@ -69,6 +94,7 @@
 
 	/* ubus 优先，失败走 CGI 兜底（不依赖 ACL） */
 	function callRole(mode, cb) {
+		if (!gateAllow()) { gateDeny(); return; }
 		var done = false;
 		function fin(r) { if (!done) { done = true; cb(r); } }
 		safe(function () {
@@ -229,6 +255,7 @@
 	}
 
 	function joinNow() {
+		if (!gateAllow()) { gateDeny(); return; }
 		var si = safe(function () { return document.querySelector('[data-ztjm-ssid]'); });
 		var ki = safe(function () { return document.querySelector('[data-ztjm-key]'); });
 		var pi = safe(function () { return document.querySelector('[data-ztjm-syspass]'); });
@@ -252,6 +279,8 @@
 				if (r && (r.ok === true || r.result)) {
 					toast('已切换，请在 30 秒内点「确认连接正常」');
 					setTimeout(function () { safe(function () { location.reload(); }); }, 2500);
+				} else if (r && r.need_admin_login) {
+					gateDeny();
 				} else {
 					toast('未保存：系统密码不正确或无法校验（需 openssl passwd）', true);
 				}
@@ -259,6 +288,7 @@
 	}
 
 	function confirmNow() {
+		if (!gateAllow()) { gateDeny(); return; }
 		safe(function () {
 			var x = new XMLHttpRequest();
 			x.open('POST', UBUS, true);
@@ -286,6 +316,7 @@
 						toast('此页面不允许该切换（AP/WDS 互切只在系统后台）', true);
 						return;
 					}
+					if (!gateAllow()) { gateDeny(); return; }
 					var tip = m === 'client' ? TIP_CLIENT : (m === 'master' ? TIP_MASTER : (m === 'ap' ? TIP_AP : '确定切换模式？'));
 					if (!safe(function () { return window.confirm(tip); })) return;
 					toast('正在切换，请稍候…');
@@ -293,6 +324,8 @@
 						if (r && (r.ok === true || r.result)) {
 							toast('切换成功，' + m + ' 模式配置已代入本界面，请在 30 秒内点“确认连接正常”');
 							setTimeout(function () { safe(function () { location.reload(); }); }, 2500);
+						} else if (r && r.need_admin_login) {
+							gateDeny();
 						} else {
 							toast('切换失败：请检查 rpcd/ACL，或改用命令行 ztjm-role ' + m, true);
 						}

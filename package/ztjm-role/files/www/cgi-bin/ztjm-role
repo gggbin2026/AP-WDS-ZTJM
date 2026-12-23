@@ -5,6 +5,9 @@
 #      系统登录密码走 POST body，不进 URL / ?ping=1&ip= / ?kick=1&mac= → 纯 JSON
 #  2) 直接浏览器打开（无参数）→ 直出三按钮 HTML（服务端渲染，主题 JS 全挂也能点）
 # 永不返回 HTML 给 XHR（有 mode 参数一律 JSON），避免前端把登录页当数据解析炸掉
+# R359：写类动作（mode/join/kick/confirm/cfgsave/passwd/reboot）统一后台登录闸：
+#   无 LuCI sysauth 会话 cookie → 明确回 need_admin_login，绝不写 uci / 不切口令 / 不重启；
+#   读类（cfgget/json/scan/ping/speed）不动，13 段显示链路、防白屏、工具测量不受影响。
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 CFG=/etc/config/ztjm
 STATE=/etc/ztjm
@@ -63,11 +66,22 @@ post_cfg_lines() {
   IFS="$oifs"
   printf '%s' "$tmp"
 }
+# R359：先登录系统后台才允许"修改并保存"，保存不了明确提示
+admin_gate() {
+	case "${HTTP_COOKIE:-}" in
+		*sysauth=*|*sysauth_http=*) return 0 ;;
+	esac
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	echo '{"ok":false,"err":"本界面任何修改保存，需先正确登录系统后台后才能修改和保存。","need_admin_login":true}'
+	exit 0
+}
+
 cur_role() { cat "$STATE/role" 2>/dev/null || echo unknown; }
 uci_get() { uci -q get "$1" 2>/dev/null; }
 
 MODE=$(qs mode)
 if [ -n "$MODE" ]; then
+	admin_gate
 	case "$MODE" in
 		master|client|ap)
 			/usr/sbin/ztjm-role "$MODE" >/dev/null 2>&1
@@ -100,6 +114,7 @@ if [ -n "$(qs scan)" ]; then
 fi
 
 if [ -n "$(qs join)" ]; then
+	admin_gate
 	SSID=$(urldecode "$(qsv ssid)")
 	KEY=$(urldecode "$(qsv key)")
 	SYSPASS=$(urldecode "$(post_syspass)")
@@ -124,12 +139,14 @@ if [ -n "$(qs speed)" ]; then
 fi
 
 if [ -n "$(qs kick)" ]; then
+	admin_gate
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	/usr/sbin/ztjm-role kick "$(urldecode "$(qsv mac)")" 2>/dev/null
 	exit 0
 fi
 
 if [ -n "$(qs confirm)" ]; then
+	admin_gate
 	/usr/sbin/ztjm-role confirm >/dev/null 2>&1
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	echo '{"ok":true,"msg":"confirmed"}'
@@ -144,6 +161,7 @@ if [ -n "$(qs cfgget)" ]; then
 fi
 
 if [ -n "$(qs cfgsave)" ]; then
+	admin_gate
 	TMPF=$(post_cfg_lines)
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	if [ -n "$TMPF" ] && [ -f "$TMPF" ]; then
@@ -157,6 +175,7 @@ fi
 
 # ---- R357 修改默认系统登录密码（POST body，不进 URL/日志） ----
 if [ -n "$(qs passwd)" ]; then
+	admin_gate
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	[ "${REQUEST_METHOD:-GET}" = "POST" ] || { echo '{"ok":false,"err":"修改密码须用 POST"}'; exit 0; }
 	# body 只能读一次（dd 会消费 stdin）：逐字段 urldecode 后落 $STATE 临时文件
@@ -175,6 +194,7 @@ if [ -n "$(qs passwd)" ]; then
 fi
 
 if [ -n "$(qs reboot)" ]; then
+	admin_gate
 	echo "Content-Type: application/json; charset=utf-8"; echo
 	[ "${REQUEST_METHOD:-GET}" = "POST" ] || { echo '{"ok":false,"err":"重启须用 POST"}'; exit 0; }
 	echo '{"ok":true,"msg":"正在重启，配置将在开机后生效"}'

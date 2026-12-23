@@ -73,6 +73,41 @@
     } catch (e) {}
   }
 
+  /* ---------- 4a-2. R359 后台登录闸（AP/WDS 界面"能改能存"的前提） ----------
+   * 用户口径：想在 AP 或 WDS 模式里修改，必须先登录过系统后台；保存不了时明确
+   * 告诉用户需先正确登录系统后台。两道：① LuCI sysauth 会话 cookie（与 requireLogin 同口径）
+   * ② 本次会话进过后台（sessionStorage 标记，后台页 boot 时写）。
+   * 闸只管"写/存/切换"类动作；读类（13 段取数、cfgget、测速/Ping）一律不拦，
+   * 零新增请求 / 定时器 / 常驻，提示只复用既有输出区。 */
+  var GATE_MSG = '本界面任何修改保存，需先正确登录系统后台后才能修改和保存。';
+  function adminAuthed() {
+    try {
+      if (document.documentElement.hasAttribute('data-no-auth')) return true;
+      if (/(?:^|;\s*)sysauth=/.test(document.cookie)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function markAdmin() {
+    try {
+      if (document.body && document.body.getAttribute('data-ztjm-scope') === 'admin')
+        sessionStorage.setItem('ztjm-admin-ok', '1');
+    } catch (e) {}
+  }
+  function gateAllow() {
+    try { return adminAuthed() && sessionStorage.getItem('ztjm-admin-ok') === '1'; }
+    catch (e) { return adminAuthed(); }
+  }
+  function gateDeny(out) {
+    if (out) { out.textContent = GATE_MSG; out.className = 'cfg-out is-err'; }
+    var t = $('[data-tool-out]');
+    if (t && t !== out) t.textContent = GATE_MSG;
+    return false;
+  }
+  function gateReply(d, out) {
+    if (d && d.need_admin_login) { gateDeny(out); return true; }
+    return false;
+  }
+
   /* ---------- 工具 ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -591,7 +626,7 @@
         : (up ? 'AP 在线' : 'AP 离线');
       el.classList.toggle('is-neutral', !up);
     });
-    /* WDS 桥接状态格：频段/信道/带宽/发射/噪声/SNR 全真值，菲涅尔余限无源恒 -- */
+    /* WDS 桥接状态格：频段/信道/频宽/发射/噪声/SNR 全真值，菲涅尔余限无源恒 -- */
     function lk(sel, val) { $$(sel).forEach(function (el) { txt(el, val); }); }
     var band = (isFinite(W.freq_mhz) && Number(W.freq_mhz) > 0)
       ? (Number(W.freq_mhz) < 3000 ? '2.4GHz' : (Number(W.freq_mhz) < 6000 ? '5GHz' : '6GHz')) : NA;
@@ -1214,6 +1249,7 @@
     if (!nw.value || nw.value !== cf.value) {
       if (out) { out.textContent = '两次输入的新密码不一致'; out.className = 'cfg-out is-err'; } return;
     }
+    if (!gateAllow()) { gateDeny(out); return; }
     var body = 'cur=' + encodeURIComponent(cur.value) + '&new=' + encodeURIComponent(nw.value) +
       '&confirm=' + encodeURIComponent(cf.value);
     if (out) { out.textContent = '提交中…'; out.className = 'cfg-out'; }
@@ -1229,7 +1265,7 @@
           cur.value = ''; nw.value = ''; cf.value = '';
           if (out) { out.textContent = d.msg || '系统登录密码已修改'; out.className = 'cfg-out is-ok'; }
           pwdApply(d.passwd_flags);
-        } else if (out) { out.textContent = '失败：' + (d.err || '未取到结果'); out.className = 'cfg-out is-err'; }
+        } else if (!gateReply(d, out) && out) { out.textContent = '失败：' + (d.err || '未取到结果'); out.className = 'cfg-out is-err'; }
       };
       x.ontimeout = function () { if (out) { out.textContent = '提交超时，请重试'; out.className = 'cfg-out is-err'; } };
       x.send(body);
@@ -1311,6 +1347,7 @@
   }
   function cfgSave() {
     var C = cfgEls();
+    if (!gateAllow()) { gateDeny(C.out); return; }
     if (cfgSaving || !cfgLoaded) return;
     var n = cfgDirtyCount(), body = [];
     if (!n) { cfgBadge(0); if (C.out) { C.out.textContent = '没有未保存的修改'; C.out.className = 'cfg-out'; } return; }
@@ -1341,7 +1378,7 @@
           if (C.out) { C.out.textContent = '已保存 ' + d.changed + ' 项，请重启后生效'; C.out.className = 'cfg-out is-ok'; }
           if (C.reboot) C.reboot.classList.add('is-on');
           if (d.net_changed && d.net_hint && C.hint) { C.hint.textContent = '⚠ ' + d.net_hint; C.hint.classList.add('is-on'); }
-        } else {
+        } else if (!gateReply(d, C.out)) {
           if (C.out) { C.out.textContent = '保存失败：' + (d.err || '未取到结果'); C.out.className = 'cfg-out is-err'; }
           cfgBadge(n);
         }
@@ -1363,7 +1400,10 @@
     /* 右上角徽标：非后台页点击回后台配置页 */
     var badge = cfgEls().badge;
     if (badge) badge.addEventListener('click', function () {
-      if (!cfgEls().form) { window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return; }
+      if (!cfgEls().form) {
+        if (!gateAllow()) { var o = $('[data-tool-out]'); if (o) o.textContent = GATE_MSG; }
+        window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return;
+      }
       var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
     });
     /* 输入即算未保存条数 + 同段提示 */
@@ -1375,12 +1415,16 @@
     /* R357：提示框"去修改"直达后台配置页；系统密码表单按需提交（不进批量响应） */
     var go = $('[data-pwd-go]');
     if (go) go.addEventListener('click', function () {
-      if (!cfgEls().form) { window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return; }
+      if (!cfgEls().form) {
+        if (!gateAllow()) { var o2 = $('[data-tool-out]'); if (o2) o2.textContent = GATE_MSG; }
+        window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return;
+      }
       var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
     });
     var ps = $('[data-pwd-save]'); if (ps) ps.addEventListener('click', pwdSave);
     var rb = cfgEls().reboot;
     if (rb) rb.addEventListener('click', function () {
+      if (!gateAllow()) { gateDeny(cfgEls().out); return; }
       if (!window.confirm('已保存的配置将在重启后生效，确定现在重启设备吗？')) return;
       try { var x = new XMLHttpRequest(); x.open('POST', '/cgi-bin/ztjm-role?reboot=1', true); x.send(''); } catch (e) {}
       if (cfgEls().out) { cfgEls().out.textContent = '正在重启…'; cfgEls().out.className = 'cfg-out'; }
@@ -1393,6 +1437,8 @@
 
   function boot() {
     requireLogin();   /* R324：无 LuCI 会话跳登录页，口令仍由 LuCI 校验 */
+    markAdmin();      /* R359：进过后台 = 本次会话允许在 AP/WDS 界面修改并保存 */
+
     applyMode(null); syncClock(null);      /* 先全部置 --，不闪假值 */
     nodes().meter.forEach(function (b) { paintMeter(b, null); });
     /* R339：连接时长并入唯一主心跳（ensureClock 已建表），不再另起 setInterval */

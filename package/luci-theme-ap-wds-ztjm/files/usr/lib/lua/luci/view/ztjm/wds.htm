@@ -184,7 +184,7 @@
       <span class="uf-sep">|</span>
       <span>信道 <b data-k="wireless.channel">--</b></span>
       <span class="uf-sep">|</span>
-      <span>频宽 <b data-k="wireless.freq_mhz">--</b> MHz</span>
+      <span>频点 <b data-k="wireless.freq_mhz">--</b> MHz</span>
       <span class="uf-sep">|</span>
       <span>发射 <b data-k="wireless.txpower">--</b> dBm</span>
       <span class="uf-sep">|</span>
@@ -253,13 +253,13 @@
       <div class="lk-grid">
         <div class="lk-cell"><span>状态</span><b data-lk-state>--</b></div>
         <div class="lk-cell"><span>频段 / 信道</span><b data-lk-band>--</b></div>
-        <div class="lk-cell"><span>带宽</span><b data-lk-ht>--</b></div>
+        <div class="lk-cell"><span>频宽</span><b data-lk-ht>--</b></div>
         <div class="lk-cell"><span>菲涅尔余限</span><b>--</b></div>
         <div class="lk-cell"><span>发射功率</span><b data-lk-tx>--</b></div>
-        <div class="lk-cell"><span>噪声声</span><b data-lk-noise>--</b></div>
+        <div class="lk-cell"><span>噪声</span><b data-lk-noise>--</b></div>
         <div class="lk-cell"><span>SNR</span><b data-lk-snr>--</b></div>
       </div>
-      <p class="uf-note">频段/信道取本机真实工作频点与信道；带宽取 uci htmode 真值；发射功率、噪声、SNR 取 iwinfo / station dump；菲涅尔余限为 UBNT 专有天线计算，OpenWrt 无对应真值，显示 --。</p>
+      <p class="uf-note">频段/信道取本机真实工作频点与信道；频宽取 uci htmode 表述里的数字（HE160 / HT160 / VHT160 均显示 160 MHz）；发射功率、噪声、SNR 取 iwinfo / station dump；菲涅尔余限为 UBNT 专有天线计算，OpenWrt 无对应真值，显示 --。</p>
     </section>
 
     <!-- R304 设备信息双卡：参考图布局，本端/对端各 7 行同序：各 7 行、逐行同基线对齐；本端身份信息已并入顶部统一组件 -->
@@ -331,7 +331,7 @@
         <tr><td colspan="5" class="td-na">--</td></tr>
       </tbody></table>
       </div>
-      <p class="uf-note">默认自动取对端 IP（主→172.10.10.242 / 客户端→172.10.10.241），也可随时改成任意 IP；每秒 1 包、链式排程不堆积，页面隐藏自动停表。时间取设备时钟、IP 为本次目标真值；结果上下拉动查看。</p>
+      <p class="uf-note">默认自动取对端 IP（主→172.10.10.242 / 客户端→172.10.10.241），也可随时改成任意 IP；每秒 1 包、链式排程不堆积，页面隐藏自动停表。时间取设备时钟、IP 为本次目标真值；结果上下拉动查看。本界面任何修改保存，需先正确登录系统后台后才能修改和保存。</p>
     </section>
 
 

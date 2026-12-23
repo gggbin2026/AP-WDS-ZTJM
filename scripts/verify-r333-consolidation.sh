@@ -34,7 +34,7 @@ LC=rd('scripts/local-check.sh')
 chk('## 最新修复日志（R351' in RM and '### 历史 · R333' in RM and RM.index('> [!WARNING]')<RM.index('## 最新修复日志'),
     '首页首屏警示框 + 「最新修复日志（R351）」段（R333 标历史）')
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
-chk(len(rows)==9,'首页「重要配置清单（标红速览）」9 行（R332 的 7 行 + NTP/主机名细化 + R351 版本带行）')
+chk(len(rows)==10,'首页「重要配置清单（标红速览）」10 行（R332 7 行 + NTP/主机名细化 + R351 版本带 + R359 后台登录闸）')
 chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','NTP 客户端','服务端 `172.10.10.254`',
     '有 DHCP 服务器就自动获得','回退静态','AP` + 完整 MAC','DTS/BDF','其余全部配置由本主题仓的安装包解决']),
     '标红块与清单含现行全部真值：NTP .254 / DHCP 回退 / AP+MAC / 两仓只精简 / 配置全由主题包')

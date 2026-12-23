@@ -103,7 +103,7 @@ def main():
                 z.writestr(zi,open(os.path.join(R,f),'rb').read())
             zi=zipfile.ZipInfo('PATCH-INDEX.md'); zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
             z.writestr(zi,IDX.encode('utf-8'))
-        note='累计至'+round_now+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交'
+        note=('累计至'+round_now+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交') if pending else ('累计至'+round_now+'前轮已提交')
         nm=name(out,'累计补丁包',note)
         dst=os.path.join(WS,nm)
         if os.path.exists(dst): os.remove(dst)

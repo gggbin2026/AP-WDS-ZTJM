@@ -6,7 +6,7 @@
 #   ③ 实桩真跑：cfgget/cfgsave（改掉默认密码才消标记，填回默认不算）、
 #      passwd_change（当前口令错/新密码短/不一致拒改；成功 shadow 真变且清 sys 标记）、
 #      30 脚本三标记只补缺、13 段 system 片段 JSON 合法且 flags 为真值
-#   ④ 不变量：13 段段名不变、cfg-key 仍 14 项、单一主心跳、接线侧零动作
+#   ④ 不变量：13 段名称不变、cfg-key 仍 14 项、单一主心跳、接线侧零动作
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
@@ -158,8 +158,8 @@ printf ',"x":1}}\\n'
 finally:
     shutil.rmtree(T,ignore_errors=True)
 
-chk('== 66.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))==38,
-    'R357 自检第 66 项挂载 / 38 复核脚本')
+chk('== 66.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))>=38,
+    'R357 自检第 66 项挂载 / ≥38 复核脚本（R358 起累加，下限语义）')
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)

@@ -1213,6 +1213,12 @@ sh scripts/verify-cumulative-patch.sh || fail=1
 echo
 echo "== 66. R357 默认密码持久提示（进系统后一直提示，系统/WiFi/网桥三项都要改） =="
 sh scripts/verify-default-passwd-guard.sh || fail=1
+echo "== 67. R358 界面叫法统一 / 错别字清理 / 去重防回归（12 页 + 三处 CSS/JS） =="
+sh scripts/verify-ui-wording.sh || fail=1
+echo "== 68. R359 逐页去重核查 + 后台登录闸（12 页 / CGI 实桩 / 能改能存） =="
+sh scripts/verify-page-by-page.sh || fail=1
+echo "== 69. R360 全仓逐行逐句文案体检（零重复 / 零冲突 / 零歧义 / 表述规范） =="
+sh scripts/verify-full-repo-wording.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

@@ -1,0 +1,422 @@
+{
+  "results": [
+    {
+      "name": "后台深色-WDS主",
+      "theme_req": "dark",
+      "scenario": "WDS",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "dark",
+      "bg": "rgb(32, 36, 43)",
+      "icon": "\"\"",
+      "ssid5": "WDS_AP",
+      "tx5": "28",
+      "ht5": null,
+      "ssid24": null,
+      "ht24": null,
+      "clock": "2026-12-18 22:26:40",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(255, 59, 48)",
+      "badgeBorder": "rgb(107, 31, 38)",
+      "cfgInputs": 14,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.055)",
+      "glassBorder": "rgba(255, 255, 255, 0.16)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(76, 159, 254, 0.075), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(63, 185, 80, 0.043), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.055)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    },
+    {
+      "name": "后台浅色-AP",
+      "theme_req": "light",
+      "scenario": "AP",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "light",
+      "bg": "rgb(244, 246, 248)",
+      "icon": "\"\"",
+      "ssid5": "AP",
+      "tx5": "28",
+      "ht5": null,
+      "ssid24": null,
+      "ht24": null,
+      "clock": "2026-12-18 22:26:40",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(207, 34, 46)",
+      "badgeBorder": "rgb(207, 34, 46)",
+      "cfgInputs": 14,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.72)",
+      "glassBorder": "rgba(31, 39, 51, 0.13)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(0, 111, 255, 0.05), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(26, 127, 55, 0.035), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.95) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.72)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    },
+    {
+      "name": "AP深色",
+      "theme_req": "dark",
+      "scenario": "AP",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "dark",
+      "bg": "rgb(32, 36, 43)",
+      "icon": "\"\"",
+      "ssid5": "AP",
+      "tx5": "28",
+      "ht5": "160",
+      "ssid24": "AP",
+      "ht24": "40",
+      "clock": "2026-12-18 22:26:40",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(255, 59, 48)",
+      "badgeBorder": "rgb(107, 31, 38)",
+      "cfgInputs": 0,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.055)",
+      "glassBorder": "rgba(255, 255, 255, 0.16)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(76, 159, 254, 0.075), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(63, 185, 80, 0.043), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.055)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    },
+    {
+      "name": "AP浅色",
+      "theme_req": "light",
+      "scenario": "AP",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "light",
+      "bg": "rgb(244, 246, 248)",
+      "icon": "\"\"",
+      "ssid5": "AP",
+      "tx5": "28",
+      "ht5": "160",
+      "ssid24": "AP",
+      "ht24": "40",
+      "clock": "2026-12-18 22:26:40",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(207, 34, 46)",
+      "badgeBorder": "rgb(207, 34, 46)",
+      "cfgInputs": 0,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.72)",
+      "glassBorder": "rgba(31, 39, 51, 0.13)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(0, 111, 255, 0.05), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(26, 127, 55, 0.035), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.95) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.72)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    },
+    {
+      "name": "WDS深色",
+      "theme_req": "dark",
+      "scenario": "WDS",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "dark",
+      "bg": "rgb(32, 36, 43)",
+      "icon": "\"\"",
+      "ssid5": "WDS_AP",
+      "tx5": "28",
+      "ht5": null,
+      "ssid24": null,
+      "ht24": null,
+      "clock": "2026-12-18 22:26:41",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(255, 59, 48)",
+      "badgeBorder": "rgb(107, 31, 38)",
+      "cfgInputs": 0,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.055)",
+      "glassBorder": "rgba(255, 255, 255, 0.16)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(76, 159, 254, 0.075), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(63, 185, 80, 0.043), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.055)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    },
+    {
+      "name": "WDS浅色",
+      "theme_req": "light",
+      "scenario": "WDS",
+      "errors": [],
+      "reqs": 6,
+      "haveData": "1",
+      "theme": "light",
+      "bg": "rgb(244, 246, 248)",
+      "icon": "\"\"",
+      "ssid5": "WDS_AP",
+      "tx5": "28",
+      "ht5": null,
+      "ssid24": null,
+      "ht24": null,
+      "clock": "2026-12-18 22:26:40",
+      "gauges": 2,
+      "cpuVal": "12%",
+      "memAvail": "415",
+      "tools": [
+        "survey",
+        "ping",
+        "speed"
+      ],
+      "toolDir": "column",
+      "badge": true,
+      "badgeOn": false,
+      "badgeColor": "rgb(207, 34, 46)",
+      "badgeBorder": "rgb(207, 34, 46)",
+      "cfgInputs": 0,
+      "hScroll": false,
+      "brokenImg": 0,
+      "jsErrText": false,
+      "glassBtn": "rgba(255, 255, 255, 0.72)",
+      "glassBorder": "rgba(31, 39, 51, 0.13)",
+      "glassEase": "0.18s, 0.18s, 0.18s, 0.18s",
+      "bgImage": "radial-gradient(1100px 520px at 12% -8%, rgba(0, 111, 255, 0.05), rgba(0, 0, 0, 0) 68%), radial-gradient(900px 480px at 100% 100%, rgba(26, 127, 55, 0.035), rgba(0, 0, 0, 0) 70%)",
+      "cardHi": "rgba(255, 255, 255, 0.95) 0px 1px 0px 0px inset",
+      "sideGlass": "rgba(255, 255, 255, 0.72)",
+      "blurCount": 0,
+      "pwdGuard": {
+        "on": true,
+        "hidden": false,
+        "display": "block",
+        "count": "待改 3 项",
+        "items": [
+          {
+            "k": "sys",
+            "pending": true
+          },
+          {
+            "k": "wifi",
+            "pending": true
+          },
+          {
+            "k": "wds",
+            "pending": true
+          }
+        ],
+        "closeBtn": false
+      },
+      "pass": true
+    }
+  ],
+  "flow": {
+    "opened": true,
+    "vals": {
+      "in": 14,
+      "ip": "172.10.10.241",
+      "ssid": "WDS_AP",
+      "ht": "HE160"
+    },
+    "dirty": {
+      "txt": "未保存 3 条",
+      "on": true,
+      "color": "rgb(255, 59, 48)",
+      "border": "rgb(107, 31, 38)",
+      "display": "flex",
+      "hintOn": true,
+      "hint": "⚠ 管理网段将改变：请把电脑 IP 设为与设备同段，例如 192.168.50.100，掩码 255.255.255.0，网关 172.10.10.241；否则会 ping 不通管理页。保存后重启再生效。",
+      "dirtyFields": 3
+    },
+    "saved": {
+      "badgeOn": false,
+      "out": "已保存 3 项，请重启后生效",
+      "outCls": "cfg-out is-ok",
+      "rebootOn": true,
+      "dirtyFields": 0
+    },
+    "reboot_reqs": [
+      "http://127.0.0.1:33363/cgi-bin/ztjm-role?reboot=1"
+    ],
+    "cfgget_reqs": [
+      "http://127.0.0.1:33363/cgi-bin/ztjm-role?cfgget=1"
+    ],
+    "cfgsave_reqs": [
+      [
+        "http://127.0.0.1:33363/cgi-bin/ztjm-role?cfgsave=1",
+        "ip_ap=192.168.50.1&mask=255.255.255.0&poll_interval=8"
+      ]
+    ],
+    "errors": [],
+    "pass": true
+  }
+}
