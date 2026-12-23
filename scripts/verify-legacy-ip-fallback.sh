@@ -36,7 +36,9 @@ chk("printf 'Content-Type: application/json; charset=utf-8" in D, 'CGI 头未动
 for p,m in [('package/ztjm-suite/Makefile',SM),('package/ztjm-rpcd/Makefile',SR)]:
     dep=[l for l in m.splitlines() if l.strip().startswith('DEPENDS:=')]
     chk(len(dep)==1 and 'ip-full' not in dep[0], p+' DEPENDS 不再强制 ip-full')
-    chk(all(k in dep[0] for k in ['+uci','+jsonfilter']), p+' DEPENDS 仍列老系统已有的运行期包')
+    chk('+uci' in dep[0] and 'ip-full' not in dep[0]
+        and all(k not in dep[0] for k in ['+rpcd','+uhttpd','+jsonfilter','+iwinfo']),
+        p+' DEPENDS 与 R366 合包同口径：仅 uci，零额外硬依赖')
 chk('# CONFIG_PACKAGE_ip-full is not set' in CFG, '5.4 固件仓 .config 红线未动（ip-full 仍未编）')
 chk(not re.search(r'^\s*#\s*\[\[|bash|/bin/bash',D,re.M), '取数脚本无 bashism（纯 POSIX ash）')
 r=subprocess.run(['sh','-n','package/ztjm-rpcd/files/usr/bin/ztjm-data.sh'],capture_output=True,text=True)

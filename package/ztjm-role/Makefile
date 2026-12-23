@@ -15,7 +15,7 @@ define Package/ztjm-role
 	SUBMENU:=3. Applications
 	TITLE:=ZTJM WDS/AP role switch engine
 	PKGARCH:=all
-	DEPENDS:=+rpcd +uci +uhttpd +iwinfo
+	DEPENDS:=+uci  # R366：与合包同口径，零额外硬依赖
 endef
 
 define Package/ztjm-role/description

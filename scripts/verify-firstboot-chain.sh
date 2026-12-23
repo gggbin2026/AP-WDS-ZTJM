@@ -3,7 +3,7 @@
 # R363 · 自检第 72 项：刷机首次开机三症状护栏
 #   ① 34 脚本补 uhttpd.main.cgi_prefix（只补缺）→ 13 段 CGI 可达、型号能读
 #   ② requireLogin 只跳一次（sessionStorage 标记）→ 不形成每秒刷新重定向循环
-#   ③ board_model 多级只读真值（ubus system board / board.json）→ 机型不编造
+#   ③ board_model 多级只读真值（board.json 的 model.name / 板名）→ 机型不编造
 #   ④ 引擎离线实桩真跑 boot：STATE 无条件建、uci 最终 .241/22、ifup 恰好一次
 #   ⑤ 三份 JS 逐字节一致、接线主件 sha 不变
 # ============================================================
@@ -47,9 +47,10 @@ chk('本界面任何修改保存，需先正确登录系统后台后才能修改
     '统一短句仍在，R359 闸不受本轮影响')
 
 # ---- 3. 型号真值 ----
-chk('ubus call system board' in D and '/etc/board.json' in D
-    and '"board_name"' in D and '绝不编造机型' in D,
-    'board_model/board_name 增加 ubus system board 与 board.json 两级只读真值')
+chk('jsonfilter -i /etc/board.json -e' in D and '@.model.name' in D
+    and 'command -v jsonfilter' in D and 'sed -n' in D
+    and '/tmp/sysinfo/board_name' in D and '不写死机型常量' in D,
+    'R366 型号真值：jsonfilter 优先 + sed 回退 + 板名回退，缺 jsonfilter 也不丢机型')
 chk('禁止 echo 示例值' in D and 'null' in D,
     '取数铁律不变：取不到输出 null → 页面 --，不补演示值')
 
@@ -118,10 +119,10 @@ chk(DB.get('network.lan.proto')=='static' and DB.get('network.lan.ipaddr')=='172
     '实桩 boot：uci 最终 = 静态 172.10.10.241/22（不再停在 192.168.1.1）')
 chk(len(IF)==1 and IF[0].strip()=='lan',
     '实桩 boot：ifup lan 恰好一次（R363 标记去重，无两次并发读中间态）')
-chk(not os.path.isfile(T+'/state/lan-needs-apply') and '网络变更已应用一次' in L,
-    '实桩 boot：应用标记用完即清，hotplug refresh 不重复抖网络')
-chk('apply_lan_pending()' in E and ': > "$STATE/lan-needs-apply"' in E,
-    '引擎：apply_lan_pending 单一应用入口，set_ip 与 lan_fallback_check 只写标记')
+chk(not os.path.isfile(T+'/state/lan-pending') and '串行完成' in L,
+    '实桩 boot：lan-pending 标记用完即清，hotplug refresh 不重复抖网络')
+chk('apply_lan_pending()' in E and '$STATE/lan-pending' in E and 'apply_lan_baseline' in E,
+    'R365 引擎：apply_lan_pending 串行应用 + apply_lan_baseline 首刷仅 LAN 收敛')
 
 # ---- 5. 文档与不变量 ----
 chk('## R363' in LG and 'cgi_prefix' in LG and '每秒' in LG,

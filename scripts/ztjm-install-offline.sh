@@ -121,6 +121,8 @@ if [ "$FMT" = apk ]; then
     || die "apk 安装失败：确认下的是 .apk（不是 .ipk）、包完整、空间够；repositories 已恢复"
 else
   command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径）"
+  # R366：任意 OpenWrt 装前只核最基础能力，不替用户装别的包、不改 feed 配置。
+  command -v uci >/dev/null 2>&1 || die "缺 uci（OpenWrt 基础配置工具，装包前请先具备）"
   opkg install --force-reinstall "$PKG" >/dev/null 2>&1 \
     || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够"
 fi
@@ -135,6 +137,21 @@ else
   say "提示：未找到 $POSTINST，若界面未生效请确认包完整"
 fi
 
+# ---- 5b) R366 装后自检（只读，不写 uci）----
+say "---- 装后自检 ----"
+if [ -x /www/cgi-bin/ztjm-data ]; then
+  J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 120)"
+  case "$J" in \{*) echo "  取数 CGI: 正常（13 段 JSON 已出）" ;; *) echo "  取数 CGI: 在但本次未取到数据，请检查可执行位" ;; esac
+else
+  echo "  取数 CGI: 缺（包不完整）"
+fi
+[ -s /www/cgi-bin/ztjm-entry ] && echo "  根入口 CGI: 在" || echo "  根入口 CGI: 缺（包不完整）"
+for pg in ap wds admin login; do
+  [ -s "/www/luci-static/ztjm/$pg.htm" ] || echo "  界面页 $pg.htm: 缺（33 自愈应已补齐，请重跑收敛）"
+done
+[ -x /usr/sbin/ztjm-role ] && echo "  模式引擎: 在（ap / master / client 可切）" || echo "  模式引擎: 缺（包不完整）"
+echo "  本包不要求改固件仓、不要求装其它包；缺的可选能力由装后能力体检说明"
+
 # ---- 6) 真值回显 + 装完必读（只显示，绝不编造）----
 say "---- 本机真值 ----"
 ip -4 addr show br-lan 2>/dev/null | sed -n 's/.*inet \([0-9./]*\).*/  br-lan: \1/p'
@@ -144,7 +161,8 @@ say "---- 装完必读 ----"
 echo "  管理电脑请设 172.10.10.100 / 255.255.252.0（/22，别用 255.255.255.0），再 Ctrl+F5 强刷"
 echo "  本机 DHCP 服务端出厂已关：AP + 上游有 DHCP 自动获得；无 DHCP 回退 172.10.10.241；WDS 主 .241 / 客 .242"
 echo "  上游有 DHCP 时按主机名去租约表找设备：AP+MAC / WDS_Z+MAC / WDS_C+MAC"
-echo "  首刷输地址进系统后台界面；切过模式后下次自动进对应界面；各模式界面与后台可互访"
+echo "  首刷输 IP 先显示登录界面；登录正确才进系统后台；在后台选 AP/WDS 模式并保存重启后，再输 IP 才默认进对应模式界面"
+echo "  各模式界面与系统后台可互访；AP 与 WDS 两界面之间零按钮，互换经系统后台"
 echo "  NTP 服务端 172.10.10.254；附加管理 IP .254；NTP 客户端 24h"
 echo "  进系统后持续提示修改 系统登录 / WiFi / 网桥·WDS 三项默认密码，后台「配置」页可真改"
 echo "  本界面任何修改保存，需先正确登录系统后台后才能修改和保存。"

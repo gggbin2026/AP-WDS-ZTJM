@@ -1227,6 +1227,10 @@ echo "== 72. R363 首次开机链路（CGI 前缀 / 不每秒刷新 / 单次 ifu
 sh scripts/verify-firstboot-chain.sh || fail=1
 echo "== 73. R364 首刷登录流程 / 模式选定与重启后分流 / 零按钮 =="
 sh scripts/verify-firstboot-login-flow.sh || fail=1
+echo "== 74. R366 任意 OpenWrt 一个安装包解决全部（零额外硬依赖 / 最小系统 / 双格式） =="
+sh scripts/verify-any-openwrt-install.sh || fail=1
+echo "== 75. R367 公开安装须知（依赖 / 插件 / 测速 iperf3 前置 / speed_once 三形态） =="
+sh scripts/verify-install-requirements.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

@@ -358,12 +358,17 @@ board_model() {
   m="$(cat /tmp/sysinfo/model 2>/dev/null)"
   [ -z "$m" ] && m="$(uci -q get system.@system[0].pretty_hostname 2>/dev/null)"
   [ -z "$m" ] && m="$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0')"
-  # 🔴 R363 / 实机「没读取到设备型号」：精简固件首次开机 /tmp/sysinfo/model 可能还没生成，
-  #   DTS model 也被裁掉 → 三处全空显示 --。补 /etc/board.json 的 model.name 只读真值回退
-  #   （board.d 与 netifd 都用它；jsonfilter 已是合包 DEPENDS），仍不写死任何机型常量、
+  # 🔴 R363/R366 实机「没读取到设备型号」：精简固件首次开机 /tmp/sysinfo/model 可能
+  #   还没生成、DTS model 被裁掉 → 三处全空显示 --。补 /etc/board.json 的 model.name
+  #   只读真值回退：有 jsonfilter 用它精确取，没有就用 sed/awk 取（R366 合包零额外
+  #   硬依赖，装到别人的 OpenWrt 也不能因缺 jsonfilter 丢型号）。仍不写死机型常量、
   #   不按 OUI/MAC 猜厂商、取不到一律留空 → 页面 --（主题仓铁律 1）。
-  [ -z "$m" ] && [ -s /etc/board.json ] && \
-    m="$(jsonfilter -i /etc/board.json -e '@.model.name' 2>/dev/null | tr -d '"\r\n')"
+  [ -z "$m" ] && [ -s /etc/board.json ] && {
+    if command -v jsonfilter >/dev/null 2>&1; then
+      m="$(jsonfilter -i /etc/board.json -e '@.model.name' 2>/dev/null | tr -d '"\r\n')"
+    fi
+    [ -z "$m" ] && m="$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /etc/board.json 2>/dev/null | head -1)"
+  }
   [ -z "$m" ] && m="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
   printf '%s' "$m"
 }

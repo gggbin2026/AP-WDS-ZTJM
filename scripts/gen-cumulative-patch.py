@@ -25,7 +25,10 @@ cur=walk(R); old=walk(BASE)
 changed=sorted(f for f in cur if f in old and open(os.path.join(R,f),'rb').read()!=open(os.path.join(BASE,f),'rb').read())
 added=sorted(f for f in cur if f not in old)
 deleted=sorted(f for f in old if f not in cur)
-files=changed+added
+# R365：线上核验出的"内容与清单不符"文件（含历史 404 截图）也强制纳入本唯一累计包，
+# 用户一次覆盖后 sha256sum -c 即全过；以台账 force_include 为真值，不写死轮次。
+force=sorted(f for f in d.get('force_include',[]) if os.path.isfile(os.path.join(R,f)))
+files=sorted(set(changed+added+force))
 
 pending=[x for x in d['rounds'] if not x.get('uploaded',False) and x['round']!=round_now]
 included=[x['round'] for x in pending]+[round_now]
@@ -47,7 +50,7 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 
 ## 口径
 - 基线：`%s`（最后一次已上传全包对应轮次）→ 当前轮：`%s`
-- 累计 = diff(基线, 当前轮) 的 **%d 个改动 + %d 个新增**，按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 累计 = diff(基线, 当前轮) 的 **%d 个改动 + %d 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -57,6 +60,12 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 ```
 
 ## 新增文件
+```
+%s
+```
+
+## 线上不符项强制补齐（R365）
+以下文件与线上清单 sha 不符或线上缺失，本包一并带上，覆盖后 `sha256sum -c` 全过：
 ```
 %s
 ```
@@ -71,7 +80,8 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 `python3 scripts/gen-cumulative-patch.py --mark-uploaded %s` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。
 '''%(round_now,verify,hint,base_round,round_now,len(changed),len(added),
-     '\n'.join(changed) or '（无）','\n'.join(added) or '（无）','\n'.join(deleted) or '（无）',round_now)
+     '\n'.join(changed) or '（无）','\n'.join(added) or '（无）','\n'.join(force) or '（无）',
+     '\n'.join(deleted) or '（无）',round_now)
 
 def exe(p):
     if p.endswith(('.sh','.cgi')): return True

@@ -61,9 +61,9 @@ need54=['CONFIG_PACKAGE_rpcd=y','CONFIG_PACKAGE_rpcd-mod-iwinfo=y','CONFIG_PACKA
 chk(all(k in C54 for k in need54) and all(k in SEED for k in ['CONFIG_PACKAGE_uhttpd=y','CONFIG_PACKAGE_luci-base=y']),
     '两仓必要运行期包 =y 与主题包 DEPENDS 基础项对齐（iwinfo 为可选能力，不强求固件编）')
 DEPL=[l for l in MK.splitlines() if 'DEPENDS:=' in l]
-chk(len(DEPL)==1 and '+rpcd +uci +uhttpd +jsonfilter' in DEPL[0]
-    and '+iwinfo' not in DEPL[0] and 'ip-full' not in DEPL[0],
-    'R362 合包 DEPENDS 4 项、iwinfo 移出硬依赖、无 ip-full（R320 三级回退）')
+chk(len(DEPL)==1 and '+uci' in DEPL[0]
+    and all(x not in DEPL[0] for x in ['+rpcd','+uhttpd','+jsonfilter','+iwinfo','+iperf3','ip-full']),
+    'R366 合包 DEPENDS 仅 uci、其余全降运行期能力、无 ip-full（R320 三级回退）')
 chk('# CONFIG_PACKAGE_ip-full is not set' in C54 or 'ip-full' not in C54,
     '5.4 未显式编 ip-full（不要求固件仓加包）')
 chk(all(k in D for k in ['ip -j','jsonfilter','awk','/sys/class/net','lan_devs()']),

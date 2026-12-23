@@ -277,9 +277,10 @@ shutil.rmtree(T2,ignore_errors=True)
 E3=rd('package/ztjm-role/files/usr/sbin/ztjm-role'); M3=rd('package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf')
 MK=rd('package/ztjm-suite/Makefile'); V3=rd('package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt')
 chk('PKG_ARCH:=all' in MK and 'PKGARCH:=all' in MK
-    and 'DEPENDS:=+rpcd +uci +uhttpd +jsonfilter' in MK and '+iwinfo' not in MK.split('DEPENDS:=')[1].splitlines()[0]
+    and 'DEPENDS:=+uci' in MK
+    and all(x not in MK.split('DEPENDS:=')[1].splitlines()[0] for x in ['+rpcd','+uhttpd','+jsonfilter','+iwinfo','+iperf3'])
     and 'kmod-' not in MK and 'ipq' not in MK and 'mt76' not in MK,
-    'R362 合包 noarch：PKGARCH=all、4 项基础依赖（iwinfo 可选能力）、零内核模块、不写死任何芯片平台')
+    'R366 合包 noarch：PKGARCH=all、仅 uci 一项依赖、零内核模块、不写死任何芯片平台')
 chk('*ath11k*|*ath10k*|*mt76*|*mediatek*|*mac80211*|*nl80211*) echo mac80211' in E3
     and '*qcawifi*|*qca_wifi*|*qca-wifi*|*QCA*|*qca*|*qcom*) echo qca' in E3
     and '*ath*|' not in E3.split('case "$t" in')[1].split('esac')[0],

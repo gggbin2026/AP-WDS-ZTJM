@@ -30,8 +30,9 @@
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
     <div class="uf-segmented" role="group" aria-label="运行模式">
-      <!-- R363 用户口径：AP 界面零 WDS 按钮（AP/WDS 互切只在系统后台）。 -->
       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
     </div>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
@@ -43,7 +44,7 @@
   <div class="pwd-guard-list">
     <span data-pwd-item="sys">系统登录密码</span>
     <span data-pwd-item="wifi">WiFi 密码</span>
-    <!-- R363：AP 界面不显示网桥/WDS 密码项 -->
+    <span data-pwd-item="wds">网桥/WDS 密码</span>
   </div>
   <div class="pwd-guard-a">
     <span class="uf-hint">出厂默认密码存在风险；未修改前本提示会一直显示。</span>

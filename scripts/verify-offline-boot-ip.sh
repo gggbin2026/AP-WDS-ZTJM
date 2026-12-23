@@ -23,8 +23,9 @@ LC=rd('scripts/local-check.sh')
 
 # ---- 1. 静态：离线依赖与开机链 ----
 D=[l for l in MK.splitlines() if l.strip().startswith('DEPENDS:=')]
-chk(len(D)==1 and '+iwinfo' not in D[0] and '+rpcd' in D[0] and '+jsonfilter' in D[0],
-    'R362 合包 DEPENDS 不含 iwinfo（精简固件离线 apk add 不再报 iwinfo no such package）')
+chk(len(D)==1 and '+uci' in D[0]
+    and all(x not in D[0] for x in ['+rpcd','+uhttpd','+jsonfilter','+iwinfo','+iperf3']),
+    'R366 合包 DEPENDS 只 uci（任意 OpenWrt 安装不再因缺可选组件判红）')
 chk('iwinfo 改为可选运行期能力' in MK and '显示 --' in MK,
     'Makefile 写清缺 iwinfo 时字段显示 --、不编造、不阻断安装')
 chk('ln -sf ../init.d/ztjm-role $(1)/etc/rc.d/S96ztjm-role' in MK and '$(INSTALL_DIR) $(1)/etc/rc.d' in MK,

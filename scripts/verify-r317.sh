@@ -38,9 +38,9 @@ for p in ['package/ztjm-suite/Makefile','package/ztjm-i18n-zh-cn/Makefile']:
     chk(all(k in m for k in ['include $(TOPDIR)/rules.mk','include $(INCLUDE_DIR)/package.mk','PKG_VERSION:=','PKG_RELEASE:=','Build/Configure','Build/Compile','$(eval $(call BuildPackage']),
         p+' Makefile 结构与三包同构（R286 口径）')
 DEPLINE=[l for l in SM.splitlines() if l.strip().startswith('DEPENDS:=')][0]
-chk('DEPENDS:=+rpcd +uci +uhttpd +jsonfilter' in SM and '+iwinfo' not in DEPLINE
-    and 'ip-full' not in DEPLINE and '不 DEPENDS 三包本身' in SM,
-    'R362 合包 4 项基础依赖（iwinfo 改可选能力），物理包含文件，不靠包管理器拉另外三包')
+chk('DEPENDS:=+uci' in SM and '+iwinfo' not in DEPLINE and '+rpcd' not in DEPLINE
+    and '+jsonfilter' not in DEPLINE and 'ip-full' not in DEPLINE and '不 DEPENDS 三包本身' in SM,
+    'R366 合包零额外硬依赖（仅 uci；iwinfo/rpcd/uhttpd/jsonfilter 全运行期探测），物理包含文件')
 # 合包引用的所有绝对路径源存在
 refs=sorted(set(re.findall(r'\$\(TOPDIR\)/(package/ztjm/[A-Za-z0-9_./\-]+)',SM)))
 bad=[r for r in refs if not (os.path.exists(r.replace('package/ztjm/','package/').rstrip('/.')) or os.path.exists(r.replace('package/ztjm/','package/').replace('/.','')))]

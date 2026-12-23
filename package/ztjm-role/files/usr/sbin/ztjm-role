@@ -981,6 +981,20 @@ confirm() {
 	log "已确认，看门狗解除"
 }
 
+# ---------- R365：模式未选定时的"仅 LAN"基线收敛（6.18 仓库项修复线补齐） ----------
+# 用户口径：刷机后第一次先登录、进系统后台，选 AP/WDS 模式后设备才有相应模式。
+# 故首刷不下发无线 SSID/频宽/主机名，只把管理 IP 收敛到 .241/22，
+# 保证"能进系统、IP 不是固件默认 192.168.1.1"，但无线不呈现已选模式。
+# 与 6.18 仓库项那套 lan-pending 串行应用兼容：set_ip 会自然写 lan-pending，
+# 由 refresh() 内的 apply_lan_pending() 前台 ifup 一次后回落检查。
+apply_lan_baseline() {
+	apply_system_policy
+	set_ip "$(gv ip_ap "$D_IP_AP")" ap
+	set_ntp ap
+	commit_all
+	log "R365 boot 仅 LAN 基线收敛（模式未选定，不下发无线/主机名）"
+}
+
 # ---------- R332 开机/无线口晚起时的防护重下发 ----------
 # 只重下发"系统策略 + DHCP Snooping 运行态规则"，不切角色、不改 IP、不 force 回灌、
 # 不 reload 网络、不碰用户已改的 uci 值；ebtables/nft 能力检测仍在 apply_snooping 内。
@@ -1302,6 +1316,8 @@ case "${1:-}" in
 		# 故用户切模式只写 ui-entry-pending；由下次 boot 收敛提升为 ui-entry-chosen，
 		# 「没重启就想跳模式页」不成立。boot 收敛/回滚/refresh 都不写。
 		mkdir -p "$STATE" 2>/dev/null
+		# R365：后台选定模式后，首刷"未选定"状态解除；下次 boot 起才按角色下发无线。
+		rm -f "$STATE/role-unconfirmed" "$STATE/ui-entry-chosen" 2>/dev/null
 		: > "$STATE/ui-entry-pending" 2>/dev/null
 		rm -f "$LOCK" 2>/dev/null
 		;;
@@ -1316,7 +1332,10 @@ case "${1:-}" in
 		#       apply/refresh 全部 return 0，IP 永远停在固件默认。与 30_ztjm-role 同
 		#       口径补默认 ap（只在缺失时写），引擎 D_* 默认值足够写出 .241/22。
 		r=$(cat "$ROLE" 2>/dev/null)
-		[ -n "$r" ] || { mkdir -p "$STATE" 2>/dev/null; echo ap > "$ROLE" 2>/dev/null; r=ap; }
+		# R363：STATE 是真值落点，uci-defaults 可能被跳过 → 无条件先建。
+		mkdir -p "$STATE" 2>/dev/null
+		# R365：首刷补 ap 基线并标"模式未选定"；后台选模式会删该标记。
+		[ -n "$r" ] || { echo ap > "$ROLE" 2>/dev/null; r=ap; : > "$STATE/role-unconfirmed" 2>/dev/null; }
 		# R363：只有「用户切过模式 + 系统已重启」才把根入口分流切到模式页；
 		# 首刷无 pending → 无 chosen → ztjm-entry 登录后仍进系统后台 admin.htm。
 		if [ -f "$STATE/ui-entry-pending" ]; then
@@ -1324,7 +1343,9 @@ case "${1:-}" in
 			rm -f "$STATE/ui-entry-pending" 2>/dev/null
 			log "R363 boot 提升 ui-entry-pending → ui-entry-chosen（选模式后已重启）"
 		fi
-		if [ -f "$USERCFG" ]; then
+		if [ -f "$STATE/role-unconfirmed" ]; then
+			apply_lan_baseline
+		elif [ -f "$USERCFG" ]; then
 			[ -n "$r" ] && { apply "$r" 0 0 0; log "boot 收敛(用户配置优先，不 force) $r"; }
 		else
 			[ -n "$r" ] && { apply "$r" 0 0 1; log "boot 收敛(出厂首次 force) $r"; }

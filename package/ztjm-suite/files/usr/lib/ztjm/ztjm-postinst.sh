@@ -52,4 +52,20 @@ rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev
 # R339 去重：uhttpd reload 已由 34_ztjm-entry-guard 在"值真的变了"时做一次，
 # 这里不再重复 reload（少一次服务抖动，装完更丝滑）。
 
+# ---- 4b) R366 装后能力体检（只读、不写 uci、不启服务、不联网）----
+# 目标：装到任意 OpenWrt（含第三方精简版）都能一眼看到哪些能力缺、走了哪条降级，
+# 不因缺可选组件静默"装上了但不好用"。合包 DEPENDS 只有 uci，下面全是探测。
+echo "[ztjm] 装后能力体检："
+command -v uci >/dev/null 2>&1 && echo "[ztjm]   uci: 有（配置引擎可用）" || echo "[ztjm]   uci: 缺（配置引擎不可用，请装 uci）"
+command -v rpcd >/dev/null 2>&1 && echo "[ztjm]   rpcd: 有（ubus 通道）" || echo "[ztjm]   rpcd: 缺 → 取数/切换自动走 CGI 双路径"
+command -v uhttpd >/dev/null 2>&1 && echo "[ztjm]   uhttpd: 有（界面可托管）" || echo "[ztjm]   uhttpd: 缺 → 界面需 LuCI/uhttpd，CLI 引擎仍可用"
+command -v jsonfilter >/dev/null 2>&1 && echo "[ztjm]   jsonfilter: 有" || echo "[ztjm]   jsonfilter: 缺 → 型号/IP/MAC 走 sed/awk 文本回退"
+command -v iwinfo >/dev/null 2>&1 && echo "[ztjm]   iwinfo: 有" || echo "[ztjm]   iwinfo: 缺 → 无线协商字段显示 --"
+if command -v iperf3 >/dev/null 2>&1 || command -v iperf >/dev/null 2>&1; then
+  echo "[ztjm]   iperf3: 有"
+else
+  echo "[ztjm]   iperf3: 缺 → 测速给明确原因，不编造 Mbps"
+fi
+[ -s /www/cgi-bin/ztjm-entry ] && echo "[ztjm]   根入口 CGI: 在" || echo "[ztjm]   根入口 CGI: 缺（包不完整）"
+
 exit 0

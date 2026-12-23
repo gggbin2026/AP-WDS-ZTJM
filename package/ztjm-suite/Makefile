@@ -27,7 +27,14 @@ define Package/ztjm-suite
   # R362：iwinfo 改为可选运行期能力（精简固件常不编该包），不再进入 Depends；
   #   缺 iwinfo 时无线协商速率/频点/噪声等字段取不到 → 显示 --，绝不编造、绝不阻断安装。
   #   其余四项是界面运行基础，21.02~25.12 全自带，离线 apk add 从 installed 即可满足。
-  DEPENDS:=+rpcd +uci +uhttpd +jsonfilter
+  # R366「任意 OpenWrt 一装即用」：零额外硬依赖。
+  # rpcd / uhttpd / jsonfilter / iwinfo / iperf3 在精简或第三方 OpenWrt 上可能没编，
+  # 写进 DEPENDS 会让 opkg/apk 在安装期直接判 "no such package"（R362 的 iwinfo
+  # 就是这么炸的）。现全部降为运行期能力探测：缺 rpcd 走 CGI 双路径、缺 jsonfilter
+  # 走 awk/sed 文本回退、缺 iwinfo 无线字段留 --、缺 iperf3 测速给明确原因、
+  # 缺 uhttpd 时 CLI 引擎仍可用并在装后体检里如实提示（不假装界面已托管）。
+  # uci 是 OpenWrt 定义性基础组件，保留唯一一项；其余文件全部物理随包。
+  DEPENDS:=+uci
   # R320：不再 +ip-full。取数侧已做 busybox ip 文本 / sysfs 三级回退，
   # 老 5.4 QSDK 没编 ip-full（.config 里 is not set）也能拿到 self.ip / self.mac 真值；
   # 去掉可让"退一步真用 opkg install"的依赖解析也不被 ip-full 卡住。

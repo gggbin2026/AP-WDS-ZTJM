@@ -9,7 +9,7 @@
     "R357"
   ],
   "baseline_round": "R357",
-  "baseline_note": "R360 累计补丁用户已确认上传、并经线上 raw + sha256 全量核验；但线上仍有 6 个累计包内文件（release.yml / 3 份 cascade.css / ztjm-role / 99-ztjm-lan-fallback）与 10 个旧护栏脚本、8 张截图未覆盖，属注释级/不参与 CI。为防漏，基线保守保持 R357 不推进，累计补丁仍按 diff(R357, 当前轮) 计算，把这些未覆盖项一并带上。 R362 包体已变（DEPENDS/S96），需推 v* 重编；累计补丁仍按保守基线计算。",
+  "baseline_note": "R360 累计补丁用户已确认上传、并经线上 raw + sha256 全量核验；但线上仍有 6 个累计包内文件（release.yml / 3 份 cascade.css / ztjm-role / 99-ztjm-lan-fallback）与 10 个旧护栏脚本、8 张截图未覆盖，属注释级/不参与 CI。为防漏，基线保守保持 R357 不推进，累计补丁仍按 diff(R357, 当前轮) 计算，把这些未覆盖项一并带上。 R362 包体已变（DEPENDS/S96），需推 v* 重编；累计补丁仍按保守基线计算。 R365：线上核验发现两条实现线混着，已用 force_include 一次收敛；基线仍保守保持 R357。",
   "rounds": [
     {
       "round": "R354",
@@ -74,9 +74,57 @@
     {
       "round": "R364",
       "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（线上日志/清单/README 为 R364；核心代码另由 6.18 仓库项修复线覆盖）"
+    },
+    {
+      "round": "R365",
+      "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（用户已上传，待推 v* 重编）"
+    },
+    {
+      "round": "R366",
+      "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（用户已上传）"
+    },
+    {
+      "round": "R367",
+      "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "未提交"
     }
   ],
-  "cumulative_hint": "已核验：上轮 R363 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R361、R362、R363、R364 与线上未覆盖项一并叠加，只传本次这一个补丁包即可。推 v* 重编并确保固件仓重新拉最新 Release 后，修复才进镜像（TTL 用 grep -c ui-entry-pending 确证）。"
+  "cumulative_hint": "已核验：上轮 R366 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R367（公开安装须知 / 测速 iperf3 前置写入 README 与下载页）与线上未覆盖项一并叠加，只传本次这一个补丁包即可；本轮文档级改动，推 v* 后下载页才会上线新须知。",
+  "force_include": [
+    "docs/screenshots/AP界面-浅色.png",
+    "docs/screenshots/AP界面-深色.png",
+    "docs/screenshots/WDS界面-浅色.png",
+    "docs/screenshots/WDS界面-深色.png",
+    "docs/screenshots/上联拓扑卡-局部高清.png",
+    "docs/screenshots/信号三色条-局部高清.png",
+    "docs/screenshots/登录页.png",
+    "docs/screenshots/系统后台-深色.png",
+    "package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm",
+    "package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm",
+    "package/ztjm-rpcd/files/usr/bin/ztjm-data.sh",
+    "package/ztjm-suite/files/etc/hotplug.d/iface/99-ztjm-lan-fallback",
+    "package/ztjm-suite/files/www/cgi-bin/ztjm-entry",
+    "resources-5.4/resources/luci-static/ztjm/ap.htm",
+    "resources-5.4/resources/luci-static/ztjm/css/cascade.css",
+    "resources-6.18/resources/luci-static/ztjm/ap.ut",
+    "resources-6.18/resources/luci-static/ztjm/css/cascade.css",
+    "scripts/verify-build-cache.sh",
+    "scripts/verify-display-chain.sh",
+    "scripts/verify-kernel-format-separation.sh",
+    "scripts/verify-package-naming.sh",
+    "scripts/verify-post-cover.sh",
+    "scripts/verify-public-usage.sh",
+    "scripts/verify-r335-ntp-correction.sh",
+    "scripts/verify-r339-ownership-perf.sh",
+    "scripts/verify-single-log.sh",
+    "scripts/verify-standalone-install.sh",
+    "scripts/verify-ui-entry-routing.sh"
+  ]
 }

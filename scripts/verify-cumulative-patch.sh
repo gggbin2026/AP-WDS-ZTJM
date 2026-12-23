@@ -6,7 +6,7 @@
 #   ① 台账真值：schema1、基线目录存在、基线等于最后一次已确认上传补丁、
 #      未上传轮次恰为当前轮、核验提示语写清"已核验 + 只传本次这一个"
 #   ② 累计包唯一：glob 只 1 个 ZTZM-累计补丁包-*；命名合规（ZTZM/MB/文件数/8 位 sha）
-#   ③ 包内每个真实文件逐字节 == 当前轮文件；文件集 == diff(基线, 当前轮) 改动+新增
+#   ③ 包内每个真实文件逐字节 == 当前轮文件；文件集 == diff(基线, 当前轮) 改动+新增 + 台账 force_include
 #   ④ PATCH-INDEX.md 含核验结果、只传一个、删除项说明、用法与全量清单
 #   ⑤ 出包脚本不再为每轮单独产补丁 zip；根目录 4 文档、唯一日志改增当前轮
 # ============================================================
@@ -60,10 +60,10 @@ def walk(root): return sorted(os.path.relpath(os.path.join(dp,f),root) for dp,_,
 cur=walk(R); old=walk(BASE)
 changed=sorted(f for f in cur if f in old and open(os.path.join(R,f),'rb').read()!=open(os.path.join(BASE,f),'rb').read())
 added=sorted(f for f in cur if f not in old)
-exp=sorted(changed+added)
+exp=sorted(set(changed+added+LED.get('force_include',[])))
 got=sorted(x for x in names if x!='PATCH-INDEX.md')
-chk(got==exp, '累计包文件集 == diff(%s,%s) 的改动+新增（%d+%d=%d，不多不少）'%(
-    LED['baseline_round'],NOW,len(changed),len(added),len(exp)))
+chk(got==exp, '累计包文件集 == diff(%s,%s) 的改动+新增 + 线上不符强制补齐（%d 项，不多不少）'%(
+    LED['baseline_round'],NOW,len(exp)))
 chk(all(z.read(f)==open(os.path.join(R,f),'rb').read() for f in got),
     '累计包内每个文件与当前轮逐字节一致（覆盖即等价于逐轮打完补丁）')
 chk('累计补丁包' in CONV and '叠加' in CONV and '只传最后一次' in CONV,

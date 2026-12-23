@@ -50,7 +50,58 @@
 
 ---
 
+## 🔴 安装前须知：需要什么、不需要什么（R367）
+
+**结论先说：装这个包只要 `uci` 一项硬依赖**，其余都是"缺了也能装、只是某项功能降级"。固件仓**不用为了装包改任何文件**；下面把门槛、可选插件、测速前置一次写清，照着准备就不会报错。
+
+### ① 必须满足（不满足会直接安装失败）
+
+| 项 | 要求 | 不满足时 |
+|---|---|---|
+| 包格式与包管理器 | **21.02 / 22.03 / 23.05 / 24.10 → `.ipk` 用 `opkg install`；25.12+ / snapshot → `.apk` 用 `apk add`** | 交叉下包必失败；21.02 没有 `apk` 命令 |
+| `uci` | OpenWrt 基础配置工具（合包唯一 `DEPENDS`） | 安装器明确报「缺 uci」；标准 OpenWrt 都有 |
+| `opkg` 架构允许 | `opkg print-architecture` 里要有 `all`（noarch `Architecture: all`） | opkg 拒装；可用 `opkg install --force-architecture` 自行评估 |
+| 本地包签名 | `.apk` 未预置公钥时用 `apk add --allow-untrusted` | 报 `UNTRUSTED signature`；一键安装器自动处理 |
+| 无外网设备装 `.apk` | 安装期停用 feed 索引（一键安装器自动备份+恢复） | 刷 `packages.adb unexpected end of file` / `wget Operation not permitted` warning |
+| 剩余空间 | 包体约 130~140 KB，解包后数百 KB | opkg/apk 报空间不足 |
+
+### ② 建议具备（不是安装依赖，决定"装完能不能看到界面"）
+
+- **`uhttpd` / LuCI**：静态界面与 CGI 由 Web 服务器托管。没有它时**包仍能装、CLI 引擎仍可切角色**，但界面需先有 LuCI；装后能力体检会如实打印。
+- CGI 可执行位、`uhttpd.main.cgi_prefix=/cgi-bin`、根入口 `index_page` **都由包内 30/33/34 脚本只在缺时补齐**，不用手改。
+
+### ③ 可选插件（缺了不阻断安装，只降级对应功能）
+
+| 插件 | 缺了会怎样 | 想全功能就在固件仓编 |
+|---|---|---|
+| `rpcd` | 取数/切换自动走 CGI 双路径 | `CONFIG_PACKAGE_rpcd=y` |
+| `jsonfilter` | 型号/IP/MAC 走 sed/awk 文本回退 | `CONFIG_PACKAGE_jsonfilter=y` |
+| `iwinfo` | 无线协商速率/频点/噪声显示 `--`，不编造 | `CONFIG_PACKAGE_iwinfo=y` |
+| `ebtables` 或 `nft` | AP 的 DHCP Snooping 降级为"仅本机不开 DHCP"并记日志 | 按固件分支编其一 |
+| **`iperf3`**（测速专用） | **界面「⇅ 测速」用不了**（见下），装包本身不受影响 | **`CONFIG_PACKAGE_iperf3=y`** |
+
+### ④ 测速要能出数，固件仓得装 `iperf3`
+
+主题包是 noarch 纯文本，**不带任何测速二进制**。`⇅ 测速` 测的是**本端 ↔ 对端 WDS 无线桥接链路吞吐**（3 秒单流），不是外网宽带速度。四个前置缺一不可：
+
+1. **本端固件编 `iperf3`**：在固件仓 `.config` / seed 里加 `CONFIG_PACKAGE_iperf3=y`（老分支可用 `iperf` 包，引擎会依次探测 `iperf3` → `iperf`）；两个 WDS 端**都要编**。
+2. **对端临时起服务端**：`iperf3 -s`（或 `timeout 60 iperf3 -s -1` 一次即退）。**不建议写进开机自启**——与"零常驻、不死机"口径冲突，测的时候起一次即可。
+3. **两端 IP 互通**：留空目标自动取对端（WDS 主 → `.242`、客户端 → `.241`），与 Ping 窗口同口径。
+4. **防火墙不拦端口**：本仓出厂已关防火墙；对端若是别的固件需自行放行 `5201`。
+
+缺 `iperf3`、对端没起 `-s`、两端不通、测完取不到数值，界面**逐种给明确原因，绝不编造 Mbps**。固件仓把 `iperf3` 编进去后，这台设备刷新页面即可用，主题包不用重编。
+
+### ⑤ 装得上 ≠ 无线模式能跑
+
+切 AP/WDS 与 160MHz 表述还需要**固件自身有无线驱动**（`qca-wifi` / `mac80211` / `ath11k` / `mt76`）且驱动支持 4addr WDS。主题包只负责**写对 uci 表述、尊重 radio 真值上限**，不替任何平台编驱动、不改 DTS/BDF、不保证 160M 真协商。驱动不支持时界面不会白屏，但无线功能仍由固件决定。
+
+---
+
 ## 最新修复日志（R351 · 21.02~25.12+ 全版本带支持）
+
+> **R367 补充（安装须知）**：上面新增「安装前须知」，把安装硬门槛、建议具备的 `uhttpd`、可选插件降级表、测速所需的 `iperf3` 与固件仓照抄配置行一次写清；下载页同步同口径。详见唯一日志 `## R367`。
+
+> **R366 补充（最终目标口径）**：**固件仓什么都不用改**，一个安装包在任意 OpenWrt 上装完就能用、也能切 AP/WDS 模式；不非得用我们编的固件。合包 `DEPENDS` 只剩 `uci`，`rpcd`/`uhttpd`/`jsonfilter`/`iwinfo`/`iperf3` 缺了都有明确降级通道并在装后能力体检里打印；`opkg install`（21.02~24.10）、`apk add --allow-untrusted`（25.12+）、一键 `ztjm-install-offline.sh` 三种入口同一套包。详见唯一日志 `## R366`。
 
 > **R364 补充（首刷流程）**：刷机后第一次输 IP **先显示登录界面**，登录正确才进系统后台；在后台选 AP/WDS 模式**保存并重启**后，再输 IP 才默认进对应模式界面。AP 页删掉 WDS 主/客胶囊、WDS 页删掉 AP 胶囊，两界面零跨模式按钮；切换后不再自动刷新页面。**包体已变，推 `v*` 重编并让固件仓重新拉最新 Release**；TTL 里 `grep -c ui-entry-pending /usr/sbin/ztjm-role` 为 0 即镜像里还是旧包。详见唯一日志 `## R364`。
 
@@ -100,7 +151,7 @@
 
 ## 🔴 发布侧包体真值修复（R340）
 
-- 主题仓发布侧**不再只信扩展名与 buildinfo 文本**：`scripts/verify-package-magic.py` 读实际字节（5.4 `.ipk` 必须 `!<arch>` ar + `Architecture: all`；6.18 `.apk` 必须 gzip-tar 且排除 ar），收集步与发布汇总双层断言，`latest-release.json` 的 `magic_actual` 由包体读出、与 `expected_magic` 不符即判红。
+- 主题仓发布侧**不再只信扩展名与 buildinfo 文本**：`scripts/verify-package-magic.py` 读实际字节（5.4 `.ipk` 允许 `!<arch>` ar 或 24.10 `ipkg-build` 的 gzip-tar 三件套 + `Architecture: all`；6.18 `.apk` 允许 apk-tools v3 ADB 容器 `ADBd` 或 v2 gzip-tar 段），收集步与发布汇总双层断言，`latest-release.json` 的 `magic_actual` 由包体读出、与 `expected_magic` 不符即判红。
 - `prepare` 加 SDK 系列硬断言（5.4→24.10、6.18→25.12），收集步 `find` 结尾锚定；拉包侧与清单真值对接，两主件解包失败打印前 16 字节 hex + `file`。
 - 修的是 5.4 run #12「不是 opkg ipk(ar) 包」：**坏包由主题仓发布，固件仓无需改代码**；主题仓推一次 `v*` 重编，畸形包在主题仓 CI 当场被拦并给出 hex/SDK 诊断。逐条见 `修改日志.md`。
 
@@ -148,7 +199,7 @@
 | **5.4 / 24.10 / QSDK / Lua LuCI** | `sdk54`：24.10.8/7/6（`qualcommax/ipq50xx` 优先，`x86/64` 兜底） | `opkg` → **`.ipk`**（`Architecture: all`） | `ztjm-suite_<版本>-r1_all.ipk` |
 | **6.18 / 25.12 / NSS / ucode LuCI** | `sdk618`：25.12.6/5/4 | `apk` → **`.apk`** | `ztjm-suite-<版本>-r1.apk` |
 
-同一份 noarch `ztjm-suite/Makefile`，由**不同 SDK** 决定格式（**内核↔格式**四层硬隔离）；收集步、发布汇总、固定清单 `formats`、拉包 magic 四层硬隔离，5.4 拉到 apk 或 SDK 串了会当场判红并明确报"格式与内核不符"。**5.4 固件仓若报"格式不符合它这个内核"**：根因在拉取侧（旧 `install-ztjm-pkgs.sh` 拼 `v1.0` 三个旧 ipk 名 404 回退 vendor 旧皮，或把 6.18 的 apk 当 ipk 拉），按 R331 两件减法停旧步骤即可；两件减法仍需两仓 `build.yml` 执行。详见 `修改日志.md`。
+同一份 noarch `ztjm-suite/Makefile`，由**不同 SDK** 决定格式（**内核↔格式**四层硬隔离）；收集步、发布汇总、固定清单 `formats`、拉包 magic 四层硬隔离，5.4 拉到 apk 或 SDK 串了会当场判红并明确报"格式与内核不符"。**5.4 固件仓若报"格式不符合它这个内核"**：根因在拉取侧（旧 `install-ztjm-pkgs.sh` 拼 `v1.0` 三个旧 ipk 名 404 回退 vendor 旧皮，或把 6.18 的 apk 当 ipk 拉），按 R331 两件减法停旧步骤即可；该减法已于 R331 完成，**固件仓当前零动作**。详见 `修改日志.md`。
 
 ---
 

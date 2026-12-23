@@ -33,9 +33,9 @@ chk('name="redir" value="/luci-static/ztjm/admin.htm"' in LOGIN
 G34=rd('package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard')
 chk('/www/luci-static/ztjm/login.htm' in G34 and 'usr/lib/lua/luci/view/ztjm/login.htm' in G34,
     '34 脚本：登录页只补缺，保证首刷 302 目标不会被可达性检查回退成后台')
-chk('UNCONFIRMED=$STATE/role-unconfirmed' in CGI and 'LOGIN=/luci-static/ztjm/login.htm' in CGI
-    and 'HTTP_COOKIE' in CGI,
-    '根入口：首刷模式未选定 → 登录界面；已登录 cookie 兜底回后台')
+chk('case "${HTTP_COOKIE:-}" in' in CGI and 'redir "$LUCI"' in CGI
+    and 'http-equiv="refresh"' not in CGI and 'CHOSEN=$STATE/ui-entry-chosen' in CGI,
+    'R365 根入口：未登录单次 302 到 LuCI sysauth 登录页（无 meta 回环），登录后按 chosen/role 分流')
 chk('ui-entry-pending' in ROLEJS or '保存并重启设备' in ROLEJS,
     '切换提示：保存并重启后才分流，不再自动 reload 造成"点什么都在刷新"')
 chk('location.reload()' not in ROLEJS.split('callRole(m,')[1].split('});')[0],
@@ -132,7 +132,7 @@ chk('set wireless.radio0.htmode' in U(),
 r=run('boot')
 chk(r.returncode==0 and exists('ui-entry-chosen') and not exists('ui-entry-pending'),
     '实桩 重启后 boot：pending 提升为 ui-entry-chosen、删 pending')
-chk('提升 ui-entry-chosen' in L(),'实桩 重启后 boot：日志明确记录提升')
+chk('ui-entry-pending → ui-entry-chosen' in L(),'实桩 重启后 boot：日志明确记录提升')
 
 # ---- 3. 分流 CGI 串联 ----
 WWW=T+'/www'; os.makedirs(WWW+'/luci-static/ztjm')
@@ -140,21 +140,26 @@ for pg in ['ap','wds','admin','login']:
     open(WWW+'/luci-static/ztjm/'+pg+'.htm','w').write('<html>ztjm</html>')
 c=CGI.replace('STATE=/etc/ztjm','STATE='+T+'/state').replace('WWW=/www','WWW='+WWW)
 cp=T+'/ztjm-entry'; open(cp,'w').write(c); os.chmod(cp,0o755)
-def loc(cookie=''):
+C='sysauth=stub'
+def loc(cookie=C):
     r=subprocess.run(['sh',cp],capture_output=True,text=True,env=dict(os.environ,HTTP_COOKIE=cookie))
-    m=re.search(r'Location: (\S+)',r.stdout); return m.group(1) if m else ''
-chk(loc()=='/luci-static/ztjm/wds.htm',
+    m=re.search(r'Location: (\S+)',r.stdout); return (m.group(1) if m else ''),r.stdout
+loc0,out0=loc()
+chk(loc0=='/luci-static/ztjm/wds.htm',
     '实桩 分流：角色已选定且重启后 → 输 IP 进 WDS 界面')
 open(T+'/state/role','w').write('ap\n')
-chk(loc()=='/luci-static/ztjm/ap.htm','实桩 分流：角色 ap → 输 IP 进 AP 界面')
-open(T+'/state/role-unconfirmed','w').write('')
-chk(loc()=='/luci-static/ztjm/login.htm','实桩 分流：模式未选定 → 首刷登录界面')
-chk(loc('sysauth=stub')=='/luci-static/ztjm/admin.htm',
-    '实桩 分流：已登录 cookie 兜底 → 系统后台，不卡登录页')
+loc1,_=loc(); chk(loc1=='/luci-static/ztjm/ap.htm','实桩 分流：角色 ap → 输 IP 进 AP 界面')
+_an,ao=loc('')
+chk(_an=='/cgi-bin/luci' and 'http-equiv="refresh"' not in ao,
+    '实桩 分流：未登录 → LuCI sysauth 登录界面，单次 302 无 meta 回环')
+open(T+'/state/ui-entry-chosen','w').write('')
+os.remove(T+'/state/ui-entry-chosen')
+chk(loc('sysauth=stub')[0]=='/luci-static/ztjm/admin.htm',
+    '实桩 分流：已登录但未选模式 → 系统后台，不卡登录页')
 
 # ---- 4. 文档与不变量 ----
-chk('## R364' in LG and 'role-unconfirmed' in LG and 'ui-entry-pending' in LG,
-    '唯一日志 R364 写清首刷流程与两个标记')
+chk('## R365' in LG and 'role-unconfirmed' in LG and 'ui-entry-pending' in LG,
+    '唯一日志 R365 写清两套修复线收敛与两个标记')
 chk(hashlib.sha256(open('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh','rb').read()).hexdigest()
     =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
     '6.18 主件 sha 不变（接线补丁锚点不动，固件仓零动作）')

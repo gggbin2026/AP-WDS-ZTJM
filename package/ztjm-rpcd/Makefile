@@ -18,7 +18,7 @@ define Package/ztjm-rpcd
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=ZTJM theme data backend (read-only)
-  DEPENDS:=+uci +jsonfilter
+  DEPENDS:=+uci  # R366：与合包同口径，零额外硬依赖
   # R320：不再 +ip-full（取数脚本已自带老系统回退）；本 Makefile 仅作合包 install 的源码来源，
   # CI 不编译、不发布，口径与合包保持一致以免看源码的人误会。
 endef
