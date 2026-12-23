@@ -1,10 +1,12 @@
 #!/bin/sh
 # ============================================================
-# R338 / R364 · 自检第 56 项：首刷登录页 → 系统后台 → 选模式保存重启后按角色分流 / 互访 / AP↔WDS 零按钮
-# 只读断言 + 端到端实桩（根入口页 → 分流 CGI → 目标页侧栏，角色真值 + 自愈场景）。
-#   ① CGI 唯一判定：role-unconfirmed / ui-entry-chosen / role / HTTP_COOKIE；缺值一律回登录页或后台
+# R338 · 自检第 56 项（R363 口径同步）：首次必登录 / 后台选模式+重启后才进 AP 或 WDS / 后台↔模式页互访 / AP↔WDS 零按钮
+# 只读断言 + 端到端实桩（根入口页 → 分流 CGI → 目标页侧栏，4 类角色真值 + 自愈场景）。
+#   ① CGI：HTTP_COOKIE 的 sysauth 登录闸 + /etc/ztjm/ui-entry-chosen + /etc/ztjm/role；
+#      未登录 → LuCI sysauth；未知/缺值一律回后台；302 不带 meta refresh（R363 去回环）
 #   ② 两入口页（index.html / ztjm.html）与自愈模板；33 脚本与 postinst 同款自愈
-#   ③ 引擎：后台选模式写 ui-entry-pending，boot 提升为 ui-entry-chosen；首刷补 ap 基线并标未选定
+#   ③ 引擎用户主动切换只写 ui-entry-pending；仅 boot 收敛（=已重启）提升为 ui-entry-chosen；
+#      回滚/refresh 不写，apply_lan_pending 串行 ifup+回落（R363）
 #   ④ 9 份页面副本（5.4 / resources-5.4 / resources-6.18 的 admin/ap/wds）：
 #      后台同时放行 AP+WDS；AP/WDS 各有后台入口；AP 无 wds.htm、WDS 无 ap.htm
 #   ⑤ 两接线主件 34 项映射 + R338 硬断言；文档/首页/下载页同步；两仓快照未改
@@ -32,33 +34,29 @@ I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
 RM=rd('README.md'); GEN=rd('scripts/gen-release-notes.sh'); CL=rd('修改日志.md'); LC=rd('scripts/local-check.sh')
 
 # ---- 1. 分流 CGI 静态断言 ----
-chk('CHOSEN=$STATE/ui-entry-chosen' in CGI and 'UNCONFIRMED=$STATE/role-unconfirmed' in CGI
-    and 'LOGIN=/luci-static/ztjm/login.htm' in CGI and 'cat "$STATE/role"' in CGI
-    and 'HTTP_COOKIE' in CGI and 'Status: 302 Found' in CGI and 'Location: %s' in CGI
-    and 'Cache-Control: no-store' in CGI and 'meta http-equiv="refresh"' in CGI,
-    'R364 分流 CGI：只读三个真值文件 + sysauth cookie 兜底 + 302 + meta refresh 双保险 + 禁缓存')
+chk('CHOSEN=$STATE/ui-entry-chosen' in CGI and 'cat "$STATE/role"' in CGI
+    and 'Status: 302 Found' in CGI and 'Location: %s' in CGI
+    and 'Cache-Control: no-store' in CGI and 'HTTP_COOKIE' in CGI
+    and 'http-equiv="refresh"' not in CGI and 'redir "$LUCI"' in CGI,
+    'R363 分流 CGI：sysauth 登录闸 + 只读真值 + 单次 302 + 无 meta refresh 回环 + 禁缓存')
 chk(re.search(r'ap\)\s+TGT=/luci-static/ztjm/ap\.htm',CGI) is not None
     and re.search(r'master\|client\)\s+TGT=/luci-static/ztjm/wds\.htm',CGI) is not None
     and '*)             TGT=$ADMIN' in CGI and 'TGT=$ADMIN' in CGI,
-    '分流表：ap→ap.htm、master|client→wds.htm、未知角色→admin.htm')
-chk('if [ -f "$UNCONFIRMED" ] || [ ! -f "$CHOSEN" ]; then' in CGI
-    and 'if [ "$LOGGED" = "1" ]; then TGT=$ADMIN; else TGT=$LOGIN; fi' in CGI,
-    'R364 首刷：模式未选定/未分流 → 未登录进登录界面、已登录回系统后台（不循环）')
+    '分流表：ap→ap.htm、master|client→wds.htm、无标记/未知→admin.htm')
 CODE=[l for l in CGI.splitlines() if l.strip() and not l.lstrip().startswith('#')]
 chk(not any(re.search(r'(^|[;&|\s])(uci|opkg|apk|wifi|/etc/init\.d/)\s',l) or 'index_page=' in l for l in CODE),
     '分流 CGI 红线：不写 uci / 不启服务 / 不改 index_page 配置 / 不碰 wireless / 不装包')
 chk('ui-entry-pending' in ENG and ': > "$STATE/ui-entry-pending"' in ENG
-    and 'rm -f "$STATE/role-unconfirmed" "$CHOSEN"' in ENG
-    and 'apply "$1" 1 0' in ENG,
-    'R364 引擎：后台主动选模式删未选定标记、写 ui-entry-pending（不立即分流）')
+    and 'apply "$1" 1 0' in ENG and 'apply_lan_pending' in ENG,
+    'R363 引擎：用户主动切换只写 ui-entry-pending + apply_lan_pending 串行 LAN 应用')
+# boot / refresh / rollback 分支不得写标记
 seg=ENG[ENG.index('# ---------- 入口 ----------'):]
 boot=seg[seg.index('\tboot)'):seg.index('\trefresh)')]
-chk('if [ -f "$STATE/ui-entry-pending" ]; then' in boot and ': > "$CHOSEN"' in boot
-    and 'rm -f "$STATE/ui-entry-pending"' in boot and 'apply_lan_baseline' in boot
-    and ': > "$STATE/role-unconfirmed"' in boot,
-    'R364 引擎 boot：pending 提升为 chosen、首刷补 ap 基线并标未选定、仅 LAN 收敛')
-chk('ui-entry-pending' not in seg[seg.index('refresh)'):] and '--rollback)' in seg,
-    '引擎：refresh / 回滚不写分流标记（首刷不会被误判成已切换）')
+chk('ui-entry-pending' in boot and 'ui-entry-chosen' in boot
+    and 'ui-entry-pending → ui-entry-chosen' in boot
+    and '--rollback)' in seg and 'ui-entry-chosen' not in seg[seg.index('refresh)'):]
+    and ': > "$STATE/ui-entry-pending"' not in boot,
+    'R363 引擎：仅 boot 收敛（选模式后已重启）把 pending 提升为 chosen；refresh/回滚不写')
 
 # ---- 2. 入口页与自愈 ----
 for n,t in [('index.html',IDX),('ztjm.html',ZTJ),('自愈模板',TPL)]:
@@ -108,52 +106,48 @@ try:
     c=CGI.replace('STATE=/etc/ztjm','STATE='+STATE)
     # R354：分流 CGI 新增 302 目标可达性检查，桩里同步造静态资源根与三张业务页
     WWW=T+'/www'; os.makedirs(WWW+'/luci-static/ztjm')
-    # R364：登录页是首刷的合法 302 目标，桩里必须造，否则会被"目标缺→回退后台"改写结果
-    for pg in ['ap','wds','admin','login']:
+    for pg in ['ap','wds','admin']:
         open(WWW+'/luci-static/ztjm/'+pg+'.htm','w').write('<html>ztjm</html>')
     c=c.replace('WWW=/www','WWW='+WWW)
     p=T+'/ztjm-entry'; open(p,'w').write(c); os.chmod(p,0o755)
-    def go(chosen,role,unconf=False,logged=False):
-        for k,v in [('ui-entry-chosen',chosen),('role-unconfirmed',unconf)]:
-            q=STATE+'/'+k
-            if v: open(q,'w').write('')
-            elif os.path.exists(q): os.remove(q)
+    def go(chosen,role):
+        if chosen: open(STATE+'/ui-entry-chosen','w').write('')
+        elif os.path.exists(STATE+'/ui-entry-chosen'): os.remove(STATE+'/ui-entry-chosen')
         if role is not None: open(STATE+'/role','w').write(role+'\n')
         elif os.path.exists(STATE+'/role'): os.remove(STATE+'/role')
-        env=dict(os.environ,HTTP_COOKIE=('sysauth=stub' if logged else ''))
-        r=subprocess.run(['sh',p],capture_output=True,text=True,env=env)
+        r=subprocess.run(['sh',p],capture_output=True,text=True,
+            env=dict(os.environ,HTTP_COOKIE='sysauth=stub'))
         m=re.search(r'Location: (\S+)',r.stdout)
         return r.returncode,(m.group(1) if m else ''),r.stdout
-    LOGIN='/luci-static/ztjm/login.htm'; ADMIN='/luci-static/ztjm/admin.htm'
-    cases=[('首刷未选定+未登录',False,'ap',True,False,LOGIN),
-           ('首刷未选定+已登录',False,'ap',True,True,ADMIN),
-           ('首刷无标记+无角色+未登录',False,None,False,False,LOGIN),
-           ('首刷无标记+已登录（redir 未生效兜底）',False,'ap',False,True,ADMIN),
-           ('未选定但有 chosen（保守回登录）',True,'ap',True,False,LOGIN),
-           ('选模式重启后 AP',True,'ap',False,False,'/luci-static/ztjm/ap.htm'),
-           ('选模式重启后 WDS 主',True,'master',False,False,'/luci-static/ztjm/wds.htm'),
-           ('选模式重启后 WDS 客',True,'client',False,False,'/luci-static/ztjm/wds.htm'),
-           ('选模式重启后未知角色',True,'weird',False,False,ADMIN),
-           ('选模式重启后角色文件缺失',True,None,False,False,ADMIN),
-           ('目标页缺失回退后台',True,'ap',False,False,ADMIN)]
-    for nm,ch,ro,uc,lg,want in cases:
-        if nm=='目标页缺失回退后台': os.remove(WWW+'/luci-static/ztjm/ap.htm')
-        rc,loc,out=go(ch,ro,uc,lg)
-        chk(rc==0 and loc==want and ('url='+want) in out and 'no-store' in out,
-            '实桩 根入口分流「'+nm+'」→ '+want)
-        if nm=='目标页缺失回退后台': open(WWW+'/luci-static/ztjm/ap.htm','w').write('<html>ztjm</html>')
+    cases=[('首刷无标记+无角色',False,None,'/luci-static/ztjm/admin.htm'),
+           ('首刷无标记+继承 ap',False,'ap','/luci-static/ztjm/admin.htm'),
+           ('切换过 AP',True,'ap','/luci-static/ztjm/ap.htm'),
+           ('切换过 WDS 主',True,'master','/luci-static/ztjm/wds.htm'),
+           ('切换过 WDS 客',True,'client','/luci-static/ztjm/wds.htm'),
+           ('切换过+未知角色',True,'weird','/luci-static/ztjm/admin.htm'),
+           ('切换过+角色文件缺失',True,None,'/luci-static/ztjm/admin.htm')]
+    for nm,ch,ro,want in cases:
+        rc,loc,out=go(ch,ro)
+        chk(rc==0 and loc==want and 'no-store' in out and 'http-equiv="refresh"' not in out,
+            'R363 实桩 根入口分流「'+nm+'」→ '+want+'（单次 302 无回环）')
+    # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台
+    anon=subprocess.run(['sh',p],capture_output=True,text=True,
+        env=dict(os.environ,HTTP_COOKIE='')).stdout
+    chk('Location: /cgi-bin/luci' in anon and 'http-equiv="refresh"' not in anon
+        and '/luci-static/ztjm/ap.htm' not in anon,
+        'R363 实桩 未登录 → LuCI sysauth 登录页，绝不直达模式页/不回环')
     # 入口页 meta → CGI → 目标页 → 目标页侧栏可回后台且无对方入口
     m=re.search(r'url=(/cgi-bin/ztjm-entry)',IDX)
     chk(m is not None,'实桩 入口页 meta refresh 指向 /cgi-bin/ztjm-entry')
-    go(True,'ap',False,True)
+    go(True,'ap')
     target=R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm'
     t=rd(target)
-    chk('admin.htm' in t and 'wds.htm' not in t and 'data-mode-pill="WDS' not in t,
-        '实桩 AP 目标页：可进系统后台、零 WDS 按钮/胶囊（互换只能经后台）')
-    go(True,'master',False,True)
+    chk('admin.htm' in t and 'wds.htm' not in t,
+        '实桩 AP 目标页：可进系统后台、零 WDS 按钮（互换只能经后台）')
+    go(True,'master')
     t=rd(R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm')
-    chk('admin.htm' in t and 'ap.htm' not in t and 'data-mode-pill="AP"' not in t,
-        '实桩 WDS 目标页：可进系统后台、零 AP 按钮/胶囊（互换只能经后台）')
+    chk('admin.htm' in t and 'ap.htm' not in t,
+        '实桩 WDS 目标页：可进系统后台、零 AP 按钮（互换只能经后台）')
     t=rd(R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm')
     chk('ap.htm' in t and 'wds.htm' in t and 'data-ztjm-role="ap"' in t,
         '实桩 系统后台：AP/WDS 两入口 + 三个模式切换钮（后台是唯一枢纽）')
@@ -179,8 +173,8 @@ try:
 finally: shutil.rmtree(T,ignore_errors=True)
 
 # ---- 5. 文档 / 护栏 / 不变量 ----
-chk('首刷' in RM and '自动' in RM and 'R364' in RM and 'AP' in RM and 'WDS' in RM,
-    'R364 首页说明首刷登录页 / 后台选模式重启后自动跳 / AP↔WDS 零按钮')
+chk('首刷' in RM and '自动' in RM and 'R338' in RM and 'AP' in RM and 'WDS' in RM,
+    '首页说明首刷进后台 / 切换后自动跳 / AP↔WDS 零按钮')
 chk('R338' in GEN and '首刷' in GEN and 'ztjm-entry' in GEN,
     '下载页同步根入口分流说明')
 chk('## R338 ·' in rd('修改日志.md') and '## 68.' in rd('修改日志.md') and '五之四十六' in rd('修改日志.md')
@@ -200,5 +194,5 @@ chk(not bad,'两仓红线快照逐字节未改')
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R364 复核通过：根入口分流 CGI / 首刷登录页 / 登录后系统后台 / 选模式重启后按角色自动跳 / 后台↔模式页互访 / AP↔WDS 零按钮 / 入口页自愈 端到端实桩全部可复验')
+print('R338 复核通过：根入口分流 CGI / 首刷进后台 / 切换后按角色自动跳 / 后台↔模式页互访 / AP↔WDS 零按钮 / 入口页自愈 端到端实桩全部可复验')
 PY

@@ -358,18 +358,16 @@ board_model() {
   m="$(cat /tmp/sysinfo/model 2>/dev/null)"
   [ -z "$m" ] && m="$(uci -q get system.@system[0].pretty_hostname 2>/dev/null)"
   [ -z "$m" ] && m="$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0')"
-  # R363：精简固件 /tmp/sysinfo 常缺，补两级只读真值（ubus system board 的 model、
-  # /etc/board.json 的 model.name）；全取不到仍输出 null → 页面 --，绝不编造机型。
-  [ -z "$m" ] && m="$(ubus call system board 2>/dev/null | sed -n 's/.*"model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
-  [ -z "$m" ] && m="$(sed -n 's/.*"model"[[:space:]]*:[[:space:]]*{[^}]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /etc/board.json 2>/dev/null | head -1)"
+  # 🔴 R363 / 实机「没读取到设备型号」：精简固件首次开机 /tmp/sysinfo/model 可能还没生成，
+  #   DTS model 也被裁掉 → 三处全空显示 --。补 /etc/board.json 的 model.name 只读真值回退
+  #   （board.d 与 netifd 都用它；jsonfilter 已是合包 DEPENDS），仍不写死任何机型常量、
+  #   不按 OUI/MAC 猜厂商、取不到一律留空 → 页面 --（主题仓铁律 1）。
+  [ -z "$m" ] && [ -s /etc/board.json ] && \
+    m="$(jsonfilter -i /etc/board.json -e '@.model.name' 2>/dev/null | tr -d '"\r\n')"
+  [ -z "$m" ] && m="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
   printf '%s' "$m"
 }
-board_name() {
-  local b
-  b="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
-  [ -z "$b" ] && b="$(ubus call system board 2>/dev/null | sed -n 's/.*"board_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
-  printf '%s' "$b"
-}
+board_name() { cat /tmp/sysinfo/board_name 2>/dev/null; }
 firmware() { cat /etc/openwrt_release 2>/dev/null | awk -F"'" '/DISTRIB_RELEASE/{print $2; exit}'; }
 kernel() { uname -r 2>/dev/null; }
 hostname() { uci -q get system.@system[0].hostname 2>/dev/null || uname -n 2>/dev/null; }

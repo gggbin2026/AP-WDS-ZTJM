@@ -1,0 +1,21 @@
+AP-WDS-ZTJM · R363 候选补丁文件清单（逐文件字节数 + SHA256）
+生成时间: 2026-12-23
+基线: 主题仓 main = R362 / 最新 Release v1.0.44
+本轮：修实机「每一秒都在刷新 / 没设备型号 / 仍是 192.168.1.1」+ 落实首次登录→后台选模式→重启后才进模式界面
+修改 9 / 新增 0 / 删除 0
+
+── 修改 ──
+  ~     18834  7a3aa899737146bce00c12cfc08a08ea43e602298055c681e85fb17812587636  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+  ~     18876  7db7061888a0e0cc9b46b37994229d539a52b0b120a438a7ca6fdb887b471240  package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+  ~     65723  c848eba6a0665a432081eee91fb2b0437f1fa291db5c59460ba4463258f8479d  package/ztjm-role/files/usr/sbin/ztjm-role
+  ~     35192  897d09c1fc87534542188aa96de19918da93baa94512ea7ca2d593fc81406331  package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
+  ~      3490  4df3ebcc74516502dc04b7273aa57f7e849aec1c309941b9deb2e4aad98bcb8f  package/ztjm-suite/files/www/cgi-bin/ztjm-entry
+  ~     18701  917e0a3a8c83bafcb37eded758279b87fb175dab20b6c31bfbac24f871989a44  resources-5.4/resources/luci-static/ztjm/ap.htm
+  ~     18767  6463517a2ca1d7366077843b0f43471cdb727e6aee30fb6b85fd22f8cb111606  resources-6.18/resources/luci-static/ztjm/ap.ut
+  ~     10613  e5be0380cc55781c9c22e09a02439f6e9ee6027d5259399834e3a3411ee093dd  scripts/verify-display-chain.sh
+  ~     13385  3bce397cfa95661fd7b4b36665f7f6480bc793f22e86bb4f498835fd39195187  scripts/verify-ui-entry-routing.sh
+
+── 说明 ──
+  · 9 个文件均为主题仓真实文件，按 zip 内相对路径覆盖到主题仓根即可
+  · 覆盖后按主题仓流程推进：更新 修改日志.md / PATCH-INDEX.md / scripts/patch-ledger.json / SHA256SUMS.txt，再推 v* 发版
+  · 固件仓重编时由 ztjm-prefetch-api.py 走 /releases/latest 自动拉新包

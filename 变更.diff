@@ -1,0 +1,203 @@
+主题仓 R362 → R363 变更 diff（unified）
+
+--- package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm ---
+--- R362/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
++++ R363/package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
+@@ -32,7 +32,7 @@
+     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
+     <div class="uf-segmented" role="group" aria-label="运行模式">
++      <!-- 🔴 R363 用户口径：AP 界面零 WDS 按钮（AP/WDS 互切只在系统后台）。
++           ztjm-role.js 的 ALLOWED.ap=[] 只拦点击、不隐藏按钮，故此处直接不留 DOM。 -->
+       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+-      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+-      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+     </div>
+     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+@@ -46,5 +46,5 @@
+     <span data-pwd-item="sys">系统登录密码</span>
+     <span data-pwd-item="wifi">WiFi 密码</span>
+-    <span data-pwd-item="wds">网桥/WDS 密码</span>
++    <!-- R363：AP 界面不显示网桥/WDS 密码项 -->
+   </div>
+   <div class="pwd-guard-a">
+
+--- package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm ---
+--- R362/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
++++ R363/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
+@@ -31,7 +31,7 @@
+     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
+     <div class="uf-segmented" role="group" aria-label="运行模式">
++      <!-- 🔴 R363 用户口径：AP 界面零 WDS 按钮（AP/WDS 互切只在系统后台）。
++           ztjm-role.js 的 ALLOWED.ap=[] 只拦点击、不隐藏按钮，故此处直接不留 DOM。 -->
+       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+-      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+-      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+     </div>
+     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+@@ -45,5 +45,5 @@
+     <span data-pwd-item="sys">系统登录密码</span>
+     <span data-pwd-item="wifi">WiFi 密码</span>
+-    <span data-pwd-item="wds">网桥/WDS 密码</span>
++    <!-- R363：AP 界面不显示网桥/WDS 密码项 -->
+   </div>
+   <div class="pwd-guard-a">
+
+--- package/ztjm-rpcd/files/usr/bin/ztjm-data.sh ---
+--- R362/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
++++ R363/package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
+@@ -359,4 +359,11 @@
+   [ -z "$m" ] && m="$(uci -q get system.@system[0].pretty_hostname 2>/dev/null)"
+   [ -z "$m" ] && m="$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0')"
++  # 🔴 R363 / 实机「没读取到设备型号」：精简固件首次开机 /tmp/sysinfo/model 可能还没生成，
++  #   DTS model 也被裁掉 → 三处全空显示 --。补 /etc/board.json 的 model.name 只读真值回退
++  #   （board.d 与 netifd 都用它；jsonfilter 已是合包 DEPENDS），仍不写死任何机型常量、
++  #   不按 OUI/MAC 猜厂商、取不到一律留空 → 页面 --（主题仓铁律 1）。
++  [ -z "$m" ] && [ -s /etc/board.json ] && \
++    m="$(jsonfilter -i /etc/board.json -e '@.model.name' 2>/dev/null | tr -d '"\r\n')"
++  [ -z "$m" ] && m="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
+   printf '%s' "$m"
+ }
+
+--- resources-5.4/resources/luci-static/ztjm/ap.htm ---
+--- R362/resources-5.4/resources/luci-static/ztjm/ap.htm
++++ R363/resources-5.4/resources/luci-static/ztjm/ap.htm
+@@ -31,7 +31,6 @@
+     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
+     <div class="uf-segmented" role="group" aria-label="运行模式">
++      <!-- R363 用户口径：AP 界面零 WDS 按钮（AP/WDS 互切只在系统后台）。 -->
+       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+-      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+-      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+     </div>
+     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+@@ -45,5 +44,5 @@
+     <span data-pwd-item="sys">系统登录密码</span>
+     <span data-pwd-item="wifi">WiFi 密码</span>
+-    <span data-pwd-item="wds">网桥/WDS 密码</span>
++    <!-- R363：AP 界面不显示网桥/WDS 密码项 -->
+   </div>
+   <div class="pwd-guard-a">
+
+--- resources-6.18/resources/luci-static/ztjm/ap.ut ---
+--- R362/resources-6.18/resources/luci-static/ztjm/ap.ut
++++ R363/resources-6.18/resources/luci-static/ztjm/ap.ut
+@@ -31,7 +31,6 @@
+     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
+     <div class="uf-segmented" role="group" aria-label="运行模式">
++      <!-- R363 用户口径：AP 界面零 WDS 按钮（AP/WDS 互切只在系统后台）。 -->
+       <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+-      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+-      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+     </div>
+     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+@@ -45,5 +44,5 @@
+     <span data-pwd-item="sys">系统登录密码</span>
+     <span data-pwd-item="wifi">WiFi 密码</span>
+-    <span data-pwd-item="wds">网桥/WDS 密码</span>
++    <!-- R363：AP 界面不显示网桥/WDS 密码项 -->
+   </div>
+   <div class="pwd-guard-a">
+
+--- scripts/verify-display-chain.sh ---
+--- R362/scripts/verify-display-chain.sh
++++ R363/scripts/verify-display-chain.sh
+@@ -91,5 +91,9 @@
+     if chosen: open(ST+'/ui-entry-chosen','w').write('1\n')
+     if role: open(ST+'/role','w').write(role+'\n')
+-    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,env=dict(os.environ,IPKG_INSTROOT='')).stdout
++    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,
++        env=dict(os.environ,IPKG_INSTROOT='',HTTP_COOKIE='sysauth=stub')).stdout
++def runent_anon():
++    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,
++        env=dict(os.environ,IPKG_INSTROOT='',HTTP_COOKIE='')).stdout
+ try:
+     # 3a 三页全缺 → 33 自愈补齐；已有页面不被覆盖
+@@ -105,6 +109,13 @@
+         'R354 实桩 33 自愈：取数/分流 CGI 可执行位补齐（数值全 -- 常见断点）')
+     # 3b ztjm-entry 7 形态
++    # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台；
++    #    且 302 不再带 <meta refresh>（R338 双保险是「每秒都在刷新」回环源）。
++    a=runent_anon()
++    chk('Status: 302' in a and '/cgi-bin/luci' in a and 'http-equiv="refresh"' not in a,
++        'R363 实桩 未登录 → LuCI sysauth 登录页，且无 meta refresh 回环')
++    chk('/luci-static/ztjm/ap.htm' not in a and '/luci-static/ztjm/wds.htm' not in a,
++        'R363 实桩 未登录绝不直达模式页（选模式在后台、登录后）')
+     o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
+-        'R354 实桩 首刷（无 chosen）→ 后台 admin.htm 302')
++        'R354 实桩 已登录+首刷（无 chosen）→ 后台 admin.htm 302')
+     o=runent(True,'master'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
+         'R354 实桩 WDS 主 → wds.htm 302')
+
+--- scripts/verify-ui-entry-routing.sh ---
+--- R362/scripts/verify-ui-entry-routing.sh
++++ R363/scripts/verify-ui-entry-routing.sh
+@@ -1,9 +1,11 @@
+ #!/bin/sh
+ # ============================================================
+-# R338 · 自检第 56 项：首刷进后台 / 切换后输 IP 自动进 AP 或 WDS / 后台↔模式页互访 / AP↔WDS 零按钮
++# R338 · 自检第 56 项（R363 口径同步）：首次必登录 / 后台选模式+重启后才进 AP 或 WDS / 后台↔模式页互访 / AP↔WDS 零按钮
+ # 只读断言 + 端到端实桩（根入口页 → 分流 CGI → 目标页侧栏，4 类角色真值 + 自愈场景）。
+-#   ① CGI 唯一判定：/etc/ztjm/ui-entry-chosen + /etc/ztjm/role；未知/缺值一律回后台
++#   ① CGI：HTTP_COOKIE 的 sysauth 登录闸 + /etc/ztjm/ui-entry-chosen + /etc/ztjm/role；
++#      未登录 → LuCI sysauth；未知/缺值一律回后台；302 不带 meta refresh（R363 去回环）
+ #   ② 两入口页（index.html / ztjm.html）与自愈模板；33 脚本与 postinst 同款自愈
+-#   ③ 引擎只在"用户主动切换"写标记，boot/回滚/refresh 不写
++#   ③ 引擎用户主动切换只写 ui-entry-pending；仅 boot 收敛（=已重启）提升为 ui-entry-chosen；
++#      回滚/refresh 不写，apply_lan_pending 串行 ifup+回落（R363）
+ #   ④ 9 份页面副本（5.4 / resources-5.4 / resources-6.18 的 admin/ap/wds）：
+ #      后台同时放行 AP+WDS；AP/WDS 各有后台入口；AP 无 wds.htm、WDS 无 ap.htm
+@@ -35,6 +37,7 @@
+ chk('CHOSEN=$STATE/ui-entry-chosen' in CGI and 'cat "$STATE/role"' in CGI
+     and 'Status: 302 Found' in CGI and 'Location: %s' in CGI
+-    and 'Cache-Control: no-store' in CGI and 'meta http-equiv="refresh"' in CGI,
+-    '分流 CGI：只读两个真值文件 + 302 + meta refresh 双保险 + 禁缓存')
++    and 'Cache-Control: no-store' in CGI and 'HTTP_COOKIE' in CGI
++    and 'http-equiv="refresh"' not in CGI and 'redir "$LUCI"' in CGI,
++    'R363 分流 CGI：sysauth 登录闸 + 只读真值 + 单次 302 + 无 meta refresh 回环 + 禁缓存')
+ chk(re.search(r'ap\)\s+TGT=/luci-static/ztjm/ap\.htm',CGI) is not None
+     and re.search(r'master\|client\)\s+TGT=/luci-static/ztjm/wds\.htm',CGI) is not None
+@@ -44,12 +47,15 @@
+ chk(not any(re.search(r'(^|[;&|\s])(uci|opkg|apk|wifi|/etc/init\.d/)\s',l) or 'index_page=' in l for l in CODE),
+     '分流 CGI 红线：不写 uci / 不启服务 / 不改 index_page 配置 / 不碰 wireless / 不装包')
+-chk('ui-entry-chosen' in ENG and ': > "$STATE/ui-entry-chosen"' in ENG
+-    and 'apply "$1" 1 0' in ENG,
+-    '引擎：用户主动切换分支写 ui-entry-chosen 标记')
++chk('ui-entry-pending' in ENG and ': > "$STATE/ui-entry-pending"' in ENG
++    and 'apply "$1" 1 0' in ENG and 'apply_lan_pending' in ENG,
++    'R363 引擎：用户主动切换只写 ui-entry-pending + apply_lan_pending 串行 LAN 应用')
+ # boot / refresh / rollback 分支不得写标记
+ seg=ENG[ENG.index('# ---------- 入口 ----------'):]
+ boot=seg[seg.index('\tboot)'):seg.index('\trefresh)')]
+-chk('ui-entry-chosen' not in boot and '--rollback)' in seg and 'ui-entry-chosen' not in seg[seg.index('refresh)'):],
+-    '引擎：boot 收敛 / refresh / 回滚都不写标记（首刷不会被误判成已切换）')
++chk('ui-entry-pending' in boot and 'ui-entry-chosen' in boot
++    and 'ui-entry-pending → ui-entry-chosen' in boot
++    and '--rollback)' in seg and 'ui-entry-chosen' not in seg[seg.index('refresh)'):]
++    and ': > "$STATE/ui-entry-pending"' not in boot,
++    'R363 引擎：仅 boot 收敛（选模式后已重启）把 pending 提升为 chosen；refresh/回滚不写')
+ 
+ # ---- 2. 入口页与自愈 ----
+@@ -110,5 +116,6 @@
+         if role is not None: open(STATE+'/role','w').write(role+'\n')
+         elif os.path.exists(STATE+'/role'): os.remove(STATE+'/role')
+-        r=subprocess.run(['sh',p],capture_output=True,text=True)
++        r=subprocess.run(['sh',p],capture_output=True,text=True,
++            env=dict(os.environ,HTTP_COOKIE='sysauth=stub'))
+         m=re.search(r'Location: (\S+)',r.stdout)
+         return r.returncode,(m.group(1) if m else ''),r.stdout
+@@ -122,6 +129,12 @@
+     for nm,ch,ro,want in cases:
+         rc,loc,out=go(ch,ro)
+-        chk(rc==0 and loc==want and ('url='+want) in out and 'no-store' in out,
+-            '实桩 根入口分流「'+nm+'」→ '+want)
++        chk(rc==0 and loc==want and 'no-store' in out and 'http-equiv="refresh"' not in out,
++            'R363 实桩 根入口分流「'+nm+'」→ '+want+'（单次 302 无回环）')
++    # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台
++    anon=subprocess.run(['sh',p],capture_output=True,text=True,
++        env=dict(os.environ,HTTP_COOKIE='')).stdout
++    chk('Location: /cgi-bin/luci' in anon and 'http-equiv="refresh"' not in anon
++        and '/luci-static/ztjm/ap.htm' not in anon,
++        'R363 实桩 未登录 → LuCI sysauth 登录页，绝不直达模式页/不回环')
+     # 入口页 meta → CGI → 目标页 → 目标页侧栏可回后台且无对方入口
+     m=re.search(r'url=(/cgi-bin/ztjm-entry)',IDX)
+

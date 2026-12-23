@@ -90,7 +90,11 @@ def runent(chosen=None,role=None):
         if os.path.exists(p): os.remove(p)
     if chosen: open(ST+'/ui-entry-chosen','w').write('1\n')
     if role: open(ST+'/role','w').write(role+'\n')
-    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,env=dict(os.environ,IPKG_INSTROOT='')).stdout
+    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,
+        env=dict(os.environ,IPKG_INSTROOT='',HTTP_COOKIE='sysauth=stub')).stdout
+def runent_anon():
+    ent(); return subprocess.run(['sh',T+'/entry'],capture_output=True,text=True,
+        env=dict(os.environ,IPKG_INSTROOT='',HTTP_COOKIE='')).stdout
 try:
     # 3a 三页全缺 → 33 自愈补齐；已有页面不被覆盖
     mk33(); run33()
@@ -104,8 +108,15 @@ try:
     chk(os.access(W+'/cgi-bin/ztjm-data',os.X_OK) and os.access(W+'/cgi-bin/ztjm-entry',os.X_OK),
         'R354 实桩 33 自愈：取数/分流 CGI 可执行位补齐（数值全 -- 常见断点）')
     # 3b ztjm-entry 7 形态
-    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/login.htm' in o,
-        'R364 实桩 首刷（无 chosen、模式未选定）→ 登录界面 login.htm 302')
+    # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台；
+    #    且 302 不再带 <meta refresh>（R338 双保险是「每秒都在刷新」回环源）。
+    a=runent_anon()
+    chk('Status: 302' in a and '/cgi-bin/luci' in a and 'http-equiv="refresh"' not in a,
+        'R363 实桩 未登录 → LuCI sysauth 登录页，且无 meta refresh 回环')
+    chk('/luci-static/ztjm/ap.htm' not in a and '/luci-static/ztjm/wds.htm' not in a,
+        'R363 实桩 未登录绝不直达模式页（选模式在后台、登录后）')
+    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
+        'R354 实桩 已登录+首刷（无 chosen）→ 后台 admin.htm 302')
     o=runent(True,'master'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
         'R354 实桩 WDS 主 → wds.htm 302')
     o=runent(True,'client'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
