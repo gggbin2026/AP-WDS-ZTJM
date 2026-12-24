@@ -8,7 +8,7 @@
 #   ③ 重启后再输 IP → 才默认进入 ap.htm / wds.htm 对应模式界面；
 #   ④ 后台 ↔ 模式页互相能访问，AP 与 WDS 两界面之间零按钮（页面侧栏口径）。
 # 真值（只读，不写 uci / 不读口令 / 不启服务）：
-#   HTTP_COOKIE 的 sysauth      —— LuCI 标准 sysauth 会话（口令校验仍由 LuCI 负责）
+#   HTTP_COOKIE 的 sysauth / sysauth_http —— LuCI 标准会话（口令校验仍由 LuCI 负责）
 #   /etc/ztjm/ui-entry-chosen   —— 用户切过模式且**已重启**（boot 收敛时由 pending 提升）
 #   /etc/ztjm/role              —— ap / master / client；master|client 都归 WDS 界面
 # 🔴 R363 修「每一秒都在刷新 / 不能点任何东西」：R338 的 302 + `<meta refresh>` 双保险
@@ -33,14 +33,31 @@ redir() {
 }
 
 # ---- ① 登录闸：未登录一律先到 LuCI 标准 sysauth 登录页 ----
+# R372：6.18 / 25.12 是 ucode LuCI，登录成功的 redir 与 Referer 都不保证回传，
+#   仅靠 ?admin=1 / referer 判"登录回流"会被 chosen+role 弹回模式页 → 登录循环。
+#   改为运行期状态标记：未登录时写 login-pending，登录后第一次到本 CGI 一律先落
+#   系统后台并消费标记。不写 uci、不读口令、不启服务、不动固件仓。
+#   R373：6.18 ucode LuCI 会话 cookie 是 sysauth_http 且 HttpOnly。与 ztjm-role CGI
+#   的 admin_gate() 同口径认两种 cookie 名，CGI 端能读到 HttpOnly（HTTP_COOKIE 由
+#   uhttpd 传入），不再出现"已登录却永远判未登录 → 无限 302 到登录页"。
 case "${HTTP_COOKIE:-}" in
-	*sysauth=*) : ;;
-	*) redir "$LUCI" ;;
+	*sysauth=*|*sysauth_http=*) : ;;
+	*)
+		mkdir -p "$STATE" 2>/dev/null
+		: > "$STATE/login-pending" 2>/dev/null
+		redir "$LUCI"
+		;;
 esac
 
 # ---- ② 已登录但未「选模式后重启」→ 系统后台 ----
 TGT=$ADMIN
-if [ -f "$CHOSEN" ]; then
+# R372 后台优先最高档：本次会话刚登录过 → 必进系统后台，chosen 不生效
+if [ -f "$STATE/login-pending" ]; then
+	rm -f "$STATE/login-pending" 2>/dev/null
+	TGT=$ADMIN
+	SKIP_CHOSEN=1
+fi
+if [ "${SKIP_CHOSEN:-0}" != "1" ] && [ -f "$CHOSEN" ]; then
 	R="$(cat "$STATE/role" 2>/dev/null | head -1 | tr -d '\r\n ')"
 	case "$R" in
 		ap)            TGT=/luci-static/ztjm/ap.htm ;;

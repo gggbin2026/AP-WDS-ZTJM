@@ -22,7 +22,8 @@ config global 'global'
 	option ntp_client '172.10.10.254'
 	option ntp_mode 'client'
 	option time_format '24h'
-	# ---- R326 LED：开机绿灯（口径声明，实际由固件仓开机 LED 脚本执行）----
+	# ---- R326 LED：开机绿灯（只读口径声明；R373：绿灯由固件仓 DTS default-state
+	#      + aliases 编译期归一，主题包不写 sysfs、不新增运行期点灯写者）----
 	option led_boot 'green'
 	# ---- R326 射频口径：只 AX / 28 dBm / 自动信道 / 5G 160M / 2.4G 40M（兼容 20M）----
 	option txpower '28'

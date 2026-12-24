@@ -116,11 +116,23 @@
     {
       "round": "R371",
       "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交"
+    },
+    {
+      "round": "R372",
+      "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交"
+    },
+    {
+      "round": "R373",
+      "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "未提交"
     }
   ],
-  "cumulative_hint": "已核验：R370 累计包已上传且 v1.0.47 已发版；基线保守保持 R357，本次唯一累计补丁已把 R371（参考 5.4 仓 R246 建议：根入口页单写契约 / entry_ready_check 页面自愈 / 插件清单文件头如实化 / B3 降级拍板 / B4 验收段 / 第 79 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编，固件仓装包层面零动作，5.4 仓 A1/A2 属其自身待修项，不在本包内。",
+  "cumulative_hint": "已核验：R372 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R373（sysauth_http+HttpOnly 三处 cookie 同口径 / authed 服务端真值 / 5G 射频接口错位 / LED 注释 / dhcp 早退加固 / 验收串 / 第 81 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编，固件仓装包层面零动作，6.18 仓编译期网口映射 / index.html 接线 / chosen 预置 / 无线 BDF 属其自身待核项，不在本包内。",
   "force_include": [
     "docs/screenshots/AP界面-浅色.png",
     "docs/screenshots/AP界面-深色.png",

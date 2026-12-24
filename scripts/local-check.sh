@@ -564,7 +564,10 @@ grep -q "'port-mac'" "$Z" && { echo "FAIL 网口仍在显示 MAC"; fail=1; }
 grep -q "grep -v '\^br-'" "$D" || { echo "FAIL 数据脚本未排除虚拟网桥"; fail=1; }
 for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.18 \
             -name 'ap.htm' -o -name 'ap.ut' -o -name 'wds.htm' -o -name 'wds.ut'); do
-  grep -q '低于 1G 标红、已连接恒绿' "$f" || { echo "FAIL $f 网口说明未更新"; fail=1; }
+  case "$f" in
+    resources-*) grep -q '低于 1G 标红、已连接恒绿' "$f" || { echo "FAIL $f 红线快照网口说明漂移"; fail=1; } ;;
+    *) grep -q '速率未知显示 -- 不算低速' "$f" && grep -q '已连接恒绿' "$f" || { echo "FAIL $f 网口说明未更新"; fail=1; } ;;
+  esac
 done
 echo "OK  网口：只速率+状态 / <1G 标红 / 已连接恒绿 / 无 MAC / 只实际物理端口"
 # AP 射频对调 + 滑动统计 + 信号彩条
@@ -1239,6 +1242,10 @@ echo "== 78. R370 实机意见单对照修复（STP 角色自适应 / 开机必�
 sh scripts/verify-r370-field-fixes.sh || fail=1
 echo "== 79. R371 两仓核验建议对照（入口页契约 / 引擎兜底 / 清单口径如实化） =="
 sh scripts/verify-r371-two-repo-advice.sh || fail=1
+echo "== 80. R372 网口真值 / -1M 假值 / 登录回流不弹回 AP =="
+sh scripts/verify-r372-ports-and-login.sh || fail=1
+echo "== 81. R373 两仓建议收敛（cookie 口径 / authed / 5G 射频接口 / LED / dhcp 早退） =="
+sh scripts/verify-r373-cookie-and-band.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

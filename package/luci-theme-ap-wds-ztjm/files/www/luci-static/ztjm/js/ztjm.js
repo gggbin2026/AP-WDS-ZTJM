@@ -65,11 +65,22 @@
    * （R364：登录页带 redir 回 ZTJM 系统后台，不再跳 LuCI 原生后台），
    * 口令校验仍由 LuCI 标准 sysauth 负责；主题仓不存口令、不写 hash、不做鉴权。
    * 登录页可通过 data-no-auth 关闭门禁（供固件仓自定义入口）。 */
+  /* R373：6.18 ucode LuCI 是 sysauth_http + HttpOnly，document.cookie 读不到。
+     取数 CGI 的 system.authed 由服务端判 HTTP_COOKIE，是权威会话真值；
+     只有该字段缺失（旧包/半包）才回退本地 document.cookie 双名探测。 */
+  function ztjmAuthed(d) {
+    var S = (d && d.system) || {};
+    if (S.authed === true) return true;
+    if (S.authed === false) return false;
+    try { return /(?:^|;\s*)sysauth(?:_http)?=/.test(document.cookie); }
+    catch (e) { return false; }
+  }
+  function ztjmData() { return (typeof window !== 'undefined' && window.ZTJM_DATA) || null; }
   function requireLogin() {
     if (document.documentElement.hasAttribute('data-no-auth')) return;
     try {
       var k = 'ztjm-login-redirect';
-      if (/(?:^|;\s*)sysauth=/.test(document.cookie)) {
+      if (ztjmAuthed(ztjmData())) {
         try { sessionStorage.removeItem(k); } catch (e) {}
         return;
       }
@@ -92,7 +103,7 @@
   function adminAuthed() {
     try {
       if (document.documentElement.hasAttribute('data-no-auth')) return true;
-      if (/(?:^|;\s*)sysauth=/.test(document.cookie)) return true;
+      if (ztjmAuthed(ztjmData())) return true;
     } catch (e) {}
     return false;
   }
@@ -416,7 +427,7 @@
     fillClients(clientRows(d));
     paintSparks();
     fillClientMeta(d);
-    fillPortCards(d);
+    ztjmCache(d); fillPortCards(d);
     fillTable('#tblIfaces', I, ['name', 'proto', 'ip', 'mac', 'rx', 'tx']);
     fillTable('#tblRoutes', d.routes || [], ['dst', 'gw', 'dev', 'metric']);
     fillTable('#tblLeases', d.leases || [], ['mac', 'ip', 'host', 'expire']);
@@ -649,8 +660,10 @@
     lk('[data-lk-noise]', (W.noise === null || W.noise === undefined) ? NA : W.noise + ' dBm');
     lk('[data-lk-snr]', (W.snr_db === null || W.snr_db === undefined) ? NA : W.snr_db + ' dB');
   }
-  /* R304 网口卡片：只 网口名 / 速率 / 状态；<1G 标红、已连接恒绿、不显示 MAC */
-  function fillPortCards(d) {
+  /* R304/R372/R373 网口卡片：按后端桥成员真值行数渲染（无硬上限）；真实 <1G 标红、取不到速率显示 --、已连接恒绿、不显示 MAC */
+    /* R373：批量响应挂一份到 window 供会话门禁读（同一份对象，零新增请求） */
+  function ztjmCache(d) { try { window.ZTJM_DATA = d || null; } catch (e) {} }
+function fillPortCards(d) {
     var box = $('#portGrid'); if (!box) return;
     var rows = (((d && d.network) || {}).ports) || [];
     var sig = sigOf(rows);
@@ -661,9 +674,9 @@
       var e = document.createElement('div'); e.className = 'port-empty'; e.textContent = NA;
       box.appendChild(e); return;
     }
-    rows.slice(0, 12).forEach(function (r) {
+    rows.forEach(function (r) {
       var c = document.createElement('div'), el, i, vals,
-          sp = (r.speed_mbps === null || r.speed_mbps === undefined || isNaN(Number(r.speed_mbps))) ? null : Number(r.speed_mbps);
+          sp = (r.speed_mbps === null || r.speed_mbps === undefined || isNaN(Number(r.speed_mbps)) || Number(r.speed_mbps) <= 0) ? null : Number(r.speed_mbps);
       c.className = 'port-card';
       vals = [['port-name', v(r.name)],
               ['port-speed', sp === null ? NA : ((sp >= 1000 ? (sp / 1000).toFixed(1) + 'G' : sp + 'M') + ' 全双工')],

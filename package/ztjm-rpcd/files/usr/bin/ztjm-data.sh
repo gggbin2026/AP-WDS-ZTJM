@@ -180,18 +180,49 @@ kv_b() { printf '"%s":%s' "$1" "${2:-false}"; }
 num_or_null() { case "$1" in ''|*[!0-9.\-]*) printf 'null' ;; *) printf '%s' "$1" ;; esac; }
 
 # ---------- 无线 ----------
-WL_IF="$(uci -q get wireless.@wifi-iface[0].device 2>/dev/null)"
+# R373：不再假定 @wifi-iface[0] 是 5G（实机第一段常是 2.4G radio0）。
+#   按 uci 真值找 5G 段，判据按可靠度排序：band > hwmode > iwinfo 频段 > htmode+信道。
+#   全取不到才退"非 radio0 的最后一个 iface"，仍不用机型常量；radio 名一律取该段 .device。
+w5_iface() {
+  local s d b hw ht ch last
+  for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
+    d="$(uci -q get wireless.@wifi-iface[$s].device 2>/dev/null)" || continue
+    [ -n "$d" ] || continue
+    last="wireless.@wifi-iface[$s]"
+    b="$(uci -q get wireless.$d.band 2>/dev/null)"
+    case "$b" in 5g|5G|a|11a|ax*) printf '%s' "$last"; return ;; esac
+    hw="$(uci -q get wireless.$d.hwmode 2>/dev/null)"
+    case "$hw" in 11a|11axa|11ac|a) printf '%s' "$last"; return ;; esac
+    # iwinfo 真值：5G 的 Channel 行带 5GHz / 频点 > 5000
+    case "$(iwinfo "$d" info 2>/dev/null | grep -i 'Channel' | head -1)" in
+      *5GHz*|*5[0-9][0-9][0-9]*) printf '%s' "$last"; return ;;
+    esac
+    ht="$(uci -q get wireless.$d.htmode 2>/dev/null)"
+    ch="$(uci -q get wireless.$d.channel 2>/dev/null)"
+    case "$ht" in
+      HE*|VHT*) case "$ch" in 3[6-9]|[4-9][0-9]|1[0-6][0-9]) printf '%s' "$last"; return ;; esac ;;
+    esac
+  done
+  # 兜底：多 radio 时取非零号 iface（2.4G 常在 radio0），单 radio 则退首段。
+  # 此处不调 radio_count()（定义在本函数之后），只数 wifi-device 段，零前置依赖。
+  _n="$(uci -q show wireless 2>/dev/null | grep -c '=wifi-device' 2>/dev/null)"
+  case "$_n" in ''|0|1) printf 'wireless.@wifi-iface[0]' ;;
+                   *)   printf '%s' "${last:-wireless.@wifi-iface[0]}" ;;
+  esac
+}
+W5_IF="$(w5_iface)"
+WL_IF="$(uci -q get "$W5_IF.device" 2>/dev/null)"
 [ -z "$WL_IF" ] && WL_IF="radio0"
 STA_MAC=""      # 对端(客户端模式时的上级 / 主模式时的已关联)
 
 wlan_mode() {
   local m w
-  m="$(uci -q get wireless.@wifi-iface[0].mode 2>/dev/null)"
+  m="$(uci -q get "$W5_IF".mode 2>/dev/null)"
   [ -z "$m" ] && return
   # WDS 判定：option wds '1' 时，ap→wds-ap(WDS主)，sta→wds-sta(WDS客户端)
   # 只输出一次；旧版先 printf "$m" 再 printf 'wds-*' 会拼成 "apwds-ap"，
   # 前端 MODE_MAP 正则匹配不到，主客标识会退化成 "--"（R287 修复）
-  w="$(uci -q get wireless.@wifi-iface[0].wds 2>/dev/null)"
+  w="$(uci -q get "$W5_IF".wds 2>/dev/null)"
   if [ "$w" = "1" ] || [ "$w" = "true" ]; then
     case "$m" in
       ap) printf 'wds-ap'; return ;;
@@ -226,7 +257,7 @@ wlan_freq() {
       printf "%d\n", v*1000; exit } }'
 }
 wlan_ssid() {
-  uci -q get wireless.@wifi-iface[0].ssid 2>/dev/null
+  uci -q get "$W5_IF".ssid 2>/dev/null
 }
 wlan_rssi() {
   dump_stations | awk '/signal:[[:space:]]*-?[0-9]/{v=$2; gsub(/[^0-9.\-]/,"",v); print v; exit}'
@@ -285,18 +316,31 @@ station_stats() {
 }
 
 # ---------- R303：2.4G 无线真值（AP 页「本机信息」整体换成 2.4G 射频信息） ----------
-# 现有 WL_IF 是 @wifi-iface[0]（5G，radio1）；2.4G 取 device=radio0 的那段 iface。
+# R373：WL_IF 由 w5_iface() 按 5G 真值段给出；2.4G 取非 5G 段（优先 device=radio0）。
 # 全部只读 uci / iwinfo 真值，取不到输出 null→页面 --，不复制 5G 值、不猜频段。
-w24_iface() { # 返回 device=radio0 的 iface 全名，如 wireless.@wifi-iface[1]
-	uci -q show wireless 2>/dev/null | awk -F'[.=]' '
-		/wireless\.@wifi-iface\[[0-9]+\]\.device=.radio0./ { print "wireless." $2; exit }'
+# R373：2.4G 段按真值取"非 5G 段"，不再写死 radio0（实机 radio0 也可能是 5G）。
+#   优先 device=radio0 且不等于 $W5_IF；否则取第一个不等于 $W5_IF 的 iface。
+w24_iface() {
+	local s i d
+	for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
+		i="wireless.@wifi-iface[$s]"
+		[ "$i" = "$W5_IF" ] && continue
+		d="$(uci -q get "$i.device" 2>/dev/null)" || continue
+		[ -n "$d" ] || continue
+		case "$d" in radio0) printf '%s' "$i"; return ;; esac
+		[ -n "${W24_FALLBACK:-}" ] || W24_FALLBACK="$i"
+	done
+	printf '%s' "${W24_FALLBACK:-}"
 }
+W24_IF="$(w24_iface)"
+W24_DEV="$(uci -q get "$W24_IF.device" 2>/dev/null)"
+[ -z "$W24_DEV" ] && W24_DEV=radio0
 w24_ssid() {
 	local i; i="$(w24_iface)"; [ -z "$i" ] && return
 	uci -q get "$i.ssid" 2>/dev/null
 }
-w24_info() { # $1=关键字(Channel 括号GHz / Noise)，走 iwinfo radio0 info
-	iwinfo radio0 info 2>/dev/null | awk -v k="$1" '
+w24_info() { # $1=关键字(Channel 括号GHz / Noise)，走 iwinfo $W24_DEV info
+	iwinfo "$W24_DEV" info 2>/dev/null | awk -v k="$1" '
 		$0 ~ k { print; exit }'
 }
 w24_chan() {
@@ -312,9 +356,9 @@ w24_freq() {
 			printf "%d\n", v*1000; exit } }'
 }
 w24_noise() { w24_info 'Noise' | awk '/Noise/{print $2; exit}'; }
-w24_txpower() { iwinfo radio0 txpower 2>/dev/null | awk '/Current/{print $2; exit}'; }
-w24_assoc() { # 2.4G 已关联终端数：iw radio0 station dump 的真实 Station 行数
-	iw dev radio0 station dump 2>/dev/null | grep -c '^Station'
+w24_txpower() { iwinfo "$W24_DEV" txpower 2>/dev/null | awk '/Current/{print $2; exit}'; }
+w24_assoc() { # 2.4G 已关联终端数：iw $W24_DEV station dump 的真实 Station 行数
+	iw dev "$W24_DEV" station dump 2>/dev/null | grep -c '^Station'
 }
 # R303 布局细节：射频数量 / 频宽 / 2.4G SNR 全部读本机配置或内核真值
 radio_count() { # uci 里实际存在的 radioX 段数（不是写死 2）
@@ -594,8 +638,8 @@ esac
 # R303：2.4G 段与网口流量段（真值，缺则 null）
 V24_ssid="$(w24_ssid)"; V24_chan="$(w24_chan)"; V24_freq="$(w24_freq)"
 V24_noise="$(w24_noise)"; V24_txp="$(w24_txpower)"; V24_assoc="$(w24_assoc)"
-V24_if="$(w24_iface)"; V24_ht="$(ht_mhz radio0)"; V24_snr="$(w24_snr)"
-V_RADIO_COUNT="$(radio_count)"; V_HT_MHZ="$(ht_mhz radio1)"
+V24_if="$W24_IF"; V24_ht="$(ht_mhz "$W24_DEV")"; V24_snr="$(w24_snr)"
+V_RADIO_COUNT="$(radio_count)"; V_HT_MHZ="$(ht_mhz "$WL_IF")"
 V_POLL="$(poll_interval)"; V_UP="$(uplink_info)"
 V_upip="${V_UP%% *}"; V_updev="${V_UP#* }"
 V_TR_if="$(traffic_if)"; V_TR_rx="$(traffic_rx)"; V_TR_tx="$(traffic_tx)"
@@ -686,17 +730,43 @@ printf '"coord":%s' "$V_coord"
 printf ',"need_passwd_change":%s' "$([ -f /etc/ztjm/need-passwd-change ] && echo true || echo false)"
 printf ',"need_wifi_passwd_change":%s' "$([ -f /etc/ztjm/need-wifi-passwd-change ] && echo true || echo false)"
 printf ',"need_wds_passwd_change":%s' "$([ -f /etc/ztjm/need-wds-passwd-change ] && echo true || echo false)"
+# R373：会话真值由服务端判（HTTP_COOKIE 能读 HttpOnly 的 sysauth_http），随同一次
+#   批量响应下发，不新增请求/定时器/常驻；前端不再靠 document.cookie 猜登录态。
+case "${HTTP_COOKIE:-}" in
+	*sysauth=*|*sysauth_http=*) printf ',"authed":true' ;;
+	*)                          printf ',"authed":false' ;;
+esac
 printf '},'
 # --- network：网口只报网口速率 ---
 printf '"network":{'
 printf '"ports":['
 first=1
-# R304：只列实际物理网口，排除 br-* 虚拟网桥（traffic 段仍可用 br-lan 取累计字节）
-for p in $(ls /sys/class/net 2>/dev/null | grep -E '^(eth|wan|lan)' | grep -v '^br-' | head -8); do
+# R304 / R372：只列"实际内网物理网口"真值，绝不按名字猜口。
+#   ① 首选 br-lan 的桥成员（/sys/class/net/br-lan/brif/*）——DSA 下正好是 lan1..lan4
+#      四个用户口；eth1 是 DSA conduit（lan*@eth1）、wan 不在桥内，天然不出现。
+#   ② 无桥成员时退到 lan[0-9]* 物理口；再退到 eth[0-9]* 但排除 DSA master。
+#   ③ 只报真实网口数量：不补假口、不显示虚拟桥、不显示非内网 WAN 口。
+#   ④ speed 取不到 / 为 -1（接口 down 时 sysfs 常见）/ <=0 / 非数字一律 null→页面 --，
+#      绝不把 -1 渲染成 "-1M 全双工" 这种假值。
+port_list() {
+  local p d
+  for d in /sys/class/net/br-lan/brif/*; do
+    [ -e "$d" ] || continue
+    p="$(basename "$d")"
+    case "$p" in br-*|wlan*|wifi*|ath*|gre*|gretap*|erspan*) continue ;; esac
+    printf '%s\n' "$p"
+  done | grep -v '^br-'
+}
+PL="$(port_list | sort -u | head -8)"
+[ -z "$PL" ] && PL="$(ls /sys/class/net 2>/dev/null | grep -E '^lan[0-9]+$' | sort -u | head -8)"
+[ -z "$PL" ] && PL="$(ls /sys/class/net 2>/dev/null | grep -E '^eth[0-9]+$' | sort -u | head -4)"
+for p in $PL; do
+  [ -d "/sys/class/net/$p" ] || continue
   sp="$(cat /sys/class/net/$p/speed 2>/dev/null)"
   op="$(cat /sys/class/net/$p/operstate 2>/dev/null)"
   ma="$(cat /sys/class/net/$p/address 2>/dev/null)"
   case "$sp" in ''|*[!0-9.\-]*) sp=null ;; esac
+  case "$sp" in null|''|-*|0|0.*) sp=null ;; esac
   [ -z "$sp" ] && sp=null
   [ "$first" = 0 ] && printf ','
   printf '{"name":"%s","speed_mbps":%s,"operstate":"%s","mac":"%s"}' \

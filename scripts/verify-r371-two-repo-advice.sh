@@ -69,11 +69,12 @@ chk('接受降级，5.4 仓保持 238 包精简基线不动' in LG,
 chk('5.4 侧重编验收' in GEN and 'ip -br link' in GEN
     and 'grep -q ztjm-entry /www/index.html' in GEN and 'grep -c \'R370\'' in GEN,
     'B4 发版说明补 5.4 侧验收命令段')
+NOW=os.path.basename(os.getcwd()).upper()
 chk('## R371' in LG and '== 79.' in LC and 'verify-r371-two-repo-advice.sh' in LC
-    and any(x['round']=='R371' and not x['uploaded'] for x in LED['rounds'])
-    and any(x['round']=='R370' and x['uploaded'] for x in LED['rounds'])
+    and any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
+    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
     and LED['baseline_round']=='R357',
-    '唯一日志只改增 R371 / 自检第 79 项挂载 / 台账 R371 未提交、R370 已提交、基线 R357')
+    '唯一日志只改增 R371 / 自检第 79 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 # ---- 4. 不变量 ----
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
     =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
