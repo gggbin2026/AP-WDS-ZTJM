@@ -1237,6 +1237,8 @@ echo "== 77. R369 引擎 boot 自检（uci-defaults 缺失形态 / index_page �
 sh scripts/verify-r369-boot-selfcheck.sh || fail=1
 echo "== 78. R370 实机意见单对照修复（STP 角色自适应 / 开机必达 / 直落 .241 / 加密配套） =="
 sh scripts/verify-r370-field-fixes.sh || fail=1
+echo "== 79. R371 两仓核验建议对照（入口页契约 / 引擎兜底 / 清单口径如实化） =="
+sh scripts/verify-r371-two-repo-advice.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

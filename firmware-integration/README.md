@@ -113,7 +113,7 @@ ZTJM_STRICT=1 ZTJM_FILES=openwrt/files sh nwrt/scripts/ci/ztjm-install-suite.sh
 
 | 仓 | 现行分支 | 结构 | 主题接入真值 | 补丁该怎么给 |
 |---|---|---|---|---|
-| 5.4 | `main` | `.github/workflows/build.yml`、`tools/`、`config/`（`.config.vs010`）、`assets/`，**无 `nwrt/`** | `tools/fetch-ztjm-clean.sh`（`CHECKSUMS.sha256` = `bbdb0b10…`，build.yml 第 125 行调用），拉 `ztjm-suite*.ipk` 解包进 files/ | **零脚本覆盖**；旧 `5.4/nwrt/scripts/ci/*` 全部撤回 |
+| 5.4 | `main` | `.github/workflows/build.yml`、`tools/`、`config/`（`.config.vs010`）、`assets/`，**无 `nwrt/`** | `tools/fetch-ztjm-clean.sh`（R349 时点 `CHECKSUMS.sha256` = `bbdb0b10…`，仅作历史锚点登记；**现行以固件仓自身 `CHECKSUMS.sha256` 为准，不据此判当前一致性**，build.yml 第 125 行调用），拉 `ztjm-suite*.ipk` 解包进 files/ | **零脚本覆盖**；旧 `5.4/nwrt/scripts/ci/*` 全部撤回 |
 | 6.18 | `h3c-magic`（`214d05a`） | `nwrt/scripts/ci/`、`nwrt/scripts/ci-gate.sh`、`CHECKSUMS.sha256`（376 行） | `nwrt/scripts/ci/ztjm-install-suite.sh` + `ztjm-fetch-apk.sh` + `ztjm-apk-extract-shim.py`（build.yml 143 行三件断言） | 两脚本覆盖到 `nwrt/scripts/ci/`；主件升 R348 A/B/C 版并同步 ci-gate 6 处 sha 锚点 + 重算 CHECKSUMS |
 
 线上 6.18 仓当前主件 = 主题仓 R347 版（`8da5e495…`），主题仓现行 = R348 A/B/C 版（`9f937a9f…`）；`ci-gate.sh` 6 处主件锚点仍钉 `6debb210…`（R346 版），`CHECKSUMS.sha256` 也记 `6debb210…`。**覆盖后必须同步锚点并重算 CHECKSUMS**，否则门禁当场判红——这正是"路径对了但内容不同步"的坑。

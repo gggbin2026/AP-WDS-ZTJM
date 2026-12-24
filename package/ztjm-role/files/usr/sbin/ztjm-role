@@ -1147,11 +1147,30 @@ lan_baseline_selfcheck() {
 # 补一次，保证根入口稳定指向本仓 index.html（不假设固件仓原页长什么样）。
 entry_ready_check() {
 	[ -n "${IPKG_INSTROOT:-}" ] && return 0
-	[ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" = "index.html" ] && return 0
-	uci -q set uhttpd.main.index_page='index.html' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
-		[ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
-		log "R369 入口就绪自检：index_page 接管为 index.html（幂等校正）"
-	}
+	_fix=0
+	if [ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" != "index.html" ]; then
+		uci -q set uhttpd.main.index_page='index.html' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
+			_fix=1
+			log "R369 入口就绪自检：index_page 接管为 index.html（幂等校正）"
+		}
+	fi
+	# R371 / 5.4 仓 B0：uci-defaults 全缺或被跳过时，34/33 的"入口页不含 ztjm-entry
+	#   就从模板只补缺覆盖"也不会跑。引擎补同口径兜底：只处理缺失/被固件仓写坏的两页，
+	#   已有合规页一律不动；不写 uci、不启服务、不覆盖用户自定义入口页。
+	SRC=/usr/lib/ztjm/ztjm-entry-index.html
+	if [ -f "$SRC" ]; then
+		for p in /www/index.html /www/ztjm.html; do
+			if [ ! -e "$p" ] || ! grep -q 'ztjm-entry' "$p" 2>/dev/null; then
+				mkdir -p "$(dirname "$p")" 2>/dev/null
+				cp "$SRC" "$p" 2>/dev/null && {
+					_fix=1
+					log "R371 入口页自检：$p 从模板只补缺覆盖（根入口页由主题包单写）"
+				}
+			fi
+		done
+	fi
+	[ "$_fix" = "1" ] && [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+	return 0
 }
 
 # ---------- 应用 ----------

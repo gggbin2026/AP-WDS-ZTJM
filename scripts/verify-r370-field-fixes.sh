@@ -76,10 +76,12 @@ chk(not bad,'两仓红线快照逐字节未改（iperf3 消歧刻意不动）')
 chk("option ntp '172.10.10.254'" in CFG and 'NTP 就是 172.10.10.254' in LG
     and "option ntp '172.10.10.241'" not in CFG,
     'R370 用户拍板：NTP 服务端就是 172.10.10.254（非 .241），出厂与主件锚点均不改')
+NOW=os.path.basename(R).upper()
 chk('## R370' in LG and '== 78.' in LC and 'verify-r370-field-fixes.sh' in LC
-    and any(x['round']=='R370' and not x['uploaded'] for x in LED['rounds'])
+    and any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
+    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
     and LED['baseline_round']=='R357',
-    '唯一日志只改增 R370 / 自检第 78 项挂载 / 台账 R370 未提交、基线 R357')
+    '唯一日志只改增 R370 / 自检第 78 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 
 # ---- 2. 实桩：假 uci 真跑引擎函数 ----
 T=tempfile.mkdtemp(prefix='ztjm-r370-')

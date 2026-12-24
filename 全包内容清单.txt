@@ -1,6 +1,6 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 192
+文件数: 193
    42371  66539623ae3731a41f0ff3c5f782dd75aad08ae892d08aa37f449578d667a4db  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
    54649  79d30756ec51d1a72aa1bb256f5db35aeacab3104ebfffeb8b146091a8514cde  README.md
@@ -17,7 +17,7 @@
    20112  9443fc4d839e3ef3ddf801dd9cfcb274e5950c3420a1edf4711960c2c12eea89  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
     1780  ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
    24094  9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410  firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
-   15398  35e7664ae1259f2bedca2f1e9b882337a50fec05c21305424121c91138b4b8fa  firmware-integration/README.md
+   15524  590eb0075c5375945b13ae7d9ce117b93e01af48c707e0a2137fb029da4b717f  firmware-integration/README.md
     5084  6e9a8e98dd65d2a59e6b28a271d9ef65fa8aa3038a519e800c3ca42aa25d3399  firmware-integration/出厂配置口径-R326.md
     9772  027ef6cfd0603f332484df3ea3aaed252e2131d6d5bf3e1a4480c38dd9c3b947  firmware-integration/职责边界-R327.md
     2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
@@ -41,14 +41,14 @@
     5042  c2f612bc10bbdaad0e9a988fff7d9de95393a7f02e8b6125c87fa775f36ffa4a  package/ztjm-role/files/etc/uci-defaults/30_ztjm-role
     5368  a8cb455633edaeb11f6c4d32de3b087b356576abacc6be7547af53e1eab293b4  package/ztjm-role/files/etc/uci-defaults/31_ztjm-plugin-policy
     7577  5c96846ecbe7dd96a932e72efd59faac3e71d9fd1434230b93bc7b0f1e4dff87  package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt
-    7147  de8b5d5c61524a653410ee2ef45ab768e56b681c0536179bbd13a2acb3e3acf5  package/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf
+    7969  4acb2cb5a11aeee487c5b6af868a42664ef6c39c9fee876514efaf101535199e  package/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf
     4050  0d67339f41353794ff22ccd2d839b64274d3040d8cde19aeee971222846e6b27  package/ztjm-role/files/etc/ztjm/plugin-policy-6.18.conf
     9344  d0fe2f9ef0510ee6190664d56edb9f3ee2160353696c54951cd1f390e9aabef1  package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf
      659  27b054db33e488617fc97bbfd72ec1a3284fb3cc1374db1fc1605a1bc0766ca7  package/ztjm-role/files/lib/upgrade/keep.d/ztjm
      670  7028cfade1d6ab6b2757cb4c6d5b566caafb4e54e5a3f3b609c0e93897758458  package/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json
    17073  a353a3ef0d170114a58b58236465823a8098138e5618ef824e124317fb4f030e  package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js
     3607  7c207693e4e5db3b361b2092766bf947562da7b559d9afd3a8152ac0eb9b486f  package/ztjm-role/files/usr/libexec/rpcd/ztjm
-   73301  ac032ee41311a3cc40abafeb9a34d85083f93ff802cb1a429cc75e81afb15d2b  package/ztjm-role/files/usr/sbin/ztjm-role
+   74065  b0a65d9f7841e6f2d66d218062cd521e58a637beb5a145e83fbfefa3a432b9b6  package/ztjm-role/files/usr/sbin/ztjm-role
    11449  e76377cde33c6e268456e957df1838e06ca7ee76e301da1c5d442e945a9a3a21  package/ztjm-role/files/usr/sbin/ztjm-update
      429  0b304053f907fa17e23d898dc10991b2ea7816399e05468a377586b37a1b0b3d  package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json
    14841  865991ef870aa3e482ae2a6bab6178832056a94a0adedede311817e34647a9bc  package/ztjm-role/files/www/cgi-bin/ztjm-role
@@ -130,10 +130,10 @@
     5861  427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
     6975  bf6abd3d345b2201e791baa165c28d2ae33e00b94fe70a9f5805c3d08624d407  scripts/gen-cumulative-patch.py
-   33057  27960e37b9fdf76afd4efb86a3bdeb405b4018050e59e6fede24e431e789f982  scripts/gen-release-notes.sh
-   75903  76308dea407f8f611aa762181460d61c3f8e9e43cafe5e35774f2f744c359c28  scripts/local-check.sh
+   33830  72ecd3ca265af99bbca0dea0ea99bf004ee4d801d188b19c5cda21a01f769201  scripts/gen-release-notes.sh
+   76062  0bc4d8d6f3f38b50e51f73465883ea7227a6f575aad71eb9df65051b1a9fcded  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
-    6396  7f4a7b31963bf70cc1380538c124a16516aa5c728bada83ce33a9639ca3c2abe  scripts/patch-ledger.json
+    6602  960859a5c723289f11d49467dff32dafde5466bf5ce11438661ded12404caeba  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
    10091  4f29758161f2b9b548925e552dbd4d7665246915b937a0bc5774d8d1a8f04ed3  scripts/verify-any-openwrt-install.sh
@@ -171,8 +171,9 @@
    17508  9cdad34b20460e70c55192673af87b7c761b774e3c6d9b7398527674e851407f  scripts/verify-r335-ntp-correction.sh
    12752  2a8e4ef079229842d5b360d3841d8f340310a79b19ddb278eea4df1db547e346  scripts/verify-r339-ownership-perf.sh
     7543  41317b1e2c24edea06dac2072eeb77aa98da03811927bf4c47538493671d4089  scripts/verify-r368-boot-entry.sh
-    8818  50bfc3955ad75ee5bf38b75202f480e0347481b311e12d2241c51feb8d3a07cc  scripts/verify-r369-boot-selfcheck.sh
-    9065  0b48bc23cb55815518c93ea9e3e3f323dcbc7c2c9f1cea1d6a71b27f3db5ec89  scripts/verify-r370-field-fixes.sh
+    8852  f8dcc8ceaf5209c221767956ffa0b6271a86ed3876a0367babfd9f30d181ca4f  scripts/verify-r369-boot-selfcheck.sh
+    9199  aabb59371b9a64807d57b90be39346593ac873d537b10a90f8cfb95c7ca273f9  scripts/verify-r370-field-fixes.sh
+    9344  98f1d574f79bec8f5bd57e38703faef85ade2d372c1448e94e0c5d017d401646  scripts/verify-r371-two-repo-advice.sh
     5064  e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
    19627  c5d2cd63793836b0a6fdd295ad07e6d98b8e2d27f6af3ea154f2df9199b10e90  scripts/verify-release-magic.sh
@@ -190,7 +191,7 @@
     8999  bf339ecd1ec46c1700fd41be54de06477e2f9ccde6c439f0792b1a2fb80f9a42  scripts/ztjm-install-offline.sh
    13928  ffbe219e6f59a44ad3e43200920fd797e0e26da5b95c4f7d1532145ab30d1f83  scripts/ztjm-latest-fetch.sh
     6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
-  211271  f79413f7f0a8ace0aafc02e546861699f37099a755ce10508ffe1414bd53a6e6  修改日志.md
+  217129  bc85df96e5019f41b743c56402869b949102d7cbede450cf77c6543a5f9edd76  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 5836759
+原始总字节: 5854979

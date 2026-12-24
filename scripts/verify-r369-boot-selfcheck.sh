@@ -37,9 +37,10 @@ chk('R369 运行态同步：回落后 ifup lan 一次' in E
     and 'ip -4 addr show dev "$_dev"' in E
     and 'apply_lan_pending' in E[E.index('# ---------- R369：开机自检'):],
     'apply_lan_pending 运行态同步：回落后 uci 与 ip a 一致')
-chk("[ \"$(uci -q get uhttpd.main.index_page 2>/dev/null)\" = \"index.html\" ] && return 0" in E
-    and "uci -q set uhttpd.main.index_page='index.html'" in E,
-    '入口就绪兜底：仅 index_page 非 index.html 时幂等补一次')
+chk('[ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" != "index.html" ]' in E
+    and "uci -q set uhttpd.main.index_page='index.html'" in E
+    and 'R371 入口页自检' in E,
+    '入口就绪兜底：index_page 幂等校正 + R371 入口页内容只补缺自愈')
 chk('TARGET=index.html' in G34 and 'uhttpd.main.index_page' in G34
     and '## R369' in LG and '== 77.' in LC and 'verify-r369-boot-selfcheck.sh' in LC,
     '34 仍是 uci-defaults 唯一写者 / 唯一日志只改增 R369 / 自检第 77 项挂载')
