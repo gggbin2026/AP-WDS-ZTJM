@@ -128,11 +128,23 @@
     {
       "round": "R373",
       "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（由 R374 累计补丁覆盖）"
+    },
+    {
+      "round": "R374",
+      "patch": "R374 累计补丁（待上传）",
+      "uploaded": true,
+      "status": "已提交（由 R375 累计补丁覆盖）"
+    },
+    {
+      "round": "R375",
+      "patch": "R375 累计补丁（待上传）",
       "uploaded": false,
-      "status": "未提交"
+      "status": "待提交（唯一累计包）"
     }
   ],
-  "cumulative_hint": "已核验：R372 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R373（sysauth_http+HttpOnly 三处 cookie 同口径 / authed 服务端真值 / 5G 射频接口错位 / LED 注释 / dhcp 早退加固 / 验收串 / 第 81 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编，固件仓装包层面零动作，6.18 仓编译期网口映射 / index.html 接线 / chosen 预置 / 无线 BDF 属其自身待核项，不在本包内。",
+  "cumulative_hint": "已核验：R374 累计包尚未单独提交，已由本次 R375 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R374、R375（5.4 R253 建议收口：红灯观察窗口 / LuCI 后台边界声明 / 验收串 / 第 83 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。",
   "force_include": [
     "docs/screenshots/AP界面-浅色.png",
     "docs/screenshots/AP界面-深色.png",

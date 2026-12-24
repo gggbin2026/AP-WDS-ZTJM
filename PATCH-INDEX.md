@@ -1,13 +1,13 @@
-# 累计补丁包 · R373（唯一补丁交付物）
+# 累计补丁包 · R375（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：此前补丁包均已提交，本次累计补丁只含 R373 改动。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：此前补丁包均已提交，本次累计补丁只含 R375 改动。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R372 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R373（sysauth_http+HttpOnly 三处 cookie 同口径 / authed 服务端真值 / 5G 射频接口错位 / LED 注释 / dhcp 早退加固 / 验收串 / 第 81 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编，固件仓装包层面零动作，6.18 仓编译期网口映射 / index.html 接线 / chosen 预置 / 无线 BDF 属其自身待核项，不在本包内。
+> 已核验：R374 累计包尚未单独提交，已由本次 R375 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R374、R375（5.4 R253 建议收口：红灯观察窗口 / LuCI 后台边界声明 / 验收串 / 第 83 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R373`
-- 累计 = diff(基线, 当前轮) 的 **67 个改动 + 16 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R375`
+- 累计 = diff(基线, 当前轮) 的 **70 个改动 + 22 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -19,6 +19,8 @@ SHA256SUMS.txt
 firmware-integration/README.md
 firmware-integration/出厂配置口径-R326.md
 firmware-integration/职责边界-R327.md
+package/luci-theme-ap-wds-ztjm/Makefile
+package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
@@ -75,6 +77,7 @@ scripts/verify-standalone-install.sh
 scripts/verify-triple-repo-crosscheck.sh
 scripts/verify-ui-entry-routing.sh
 scripts/verify-ui-entry.sh
+scripts/verify-version-adapt.sh
 scripts/verify-version-band.sh
 交付包命名约定.md
 修改日志.md
@@ -84,6 +87,10 @@ scripts/verify-version-band.sh
 
 ## 新增文件
 ```
+package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
+package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
+package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
+package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
 scripts/verify-any-openwrt-install.sh
 scripts/verify-firstboot-chain.sh
 scripts/verify-firstboot-login-flow.sh
@@ -98,6 +105,8 @@ scripts/verify-r370-field-fixes.sh
 scripts/verify-r371-two-repo-advice.sh
 scripts/verify-r372-ports-and-login.sh
 scripts/verify-r373-cookie-and-band.sh
+scripts/verify-r374-luci-theme-template.sh
+scripts/verify-r375-luci-boundary.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -142,5 +151,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R373` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R375` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

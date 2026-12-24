@@ -76,7 +76,7 @@ chk(not re.search(r'vs010-|nwrt-',code('package/ztjm-role/files/lib/upgrade/keep
 
 # ---- 4. 16 页版本戳 + bump_assets 覆盖 .ut / login.htm ----
 pages=sorted(glob.glob(str(R/'**/*.htm'),recursive=True)+glob.glob(str(R/'**/*.ut'),recursive=True))
-pages=[p for p in pages if '/firmware-config/' not in p]
+pages=[p for p in pages if '/firmware-config/' not in p and '/view/themes/' not in p]
 withv=[p for p in pages if '?v='+VER in open(p,encoding='utf-8',errors='replace').read()]
 chk(len(pages)==17 and len(withv)==17, f'17 份页面全部带 ?v={VER} 版本戳（含 R324 独立登录页，防旧缓存白屏）')
 ut=[p for p in withv if p.endswith('.ut')]; login=[p for p in withv if p.endswith('login.htm')]

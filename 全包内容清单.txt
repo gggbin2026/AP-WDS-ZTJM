@@ -1,9 +1,9 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 195
+文件数: 201
    42371  66539623ae3731a41f0ff3c5f782dd75aad08ae892d08aa37f449578d667a4db  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   54649  79d30756ec51d1a72aa1bb256f5db35aeacab3104ebfffeb8b146091a8514cde  README.md
+   55364  514247bd8bdea5e2960e488663058ac53fd1e8653e723dbadf0b59b1ed65f302  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
@@ -20,9 +20,11 @@
    15524  590eb0075c5375945b13ae7d9ce117b93e01af48c707e0a2137fb029da4b717f  firmware-integration/README.md
     5084  6e9a8e98dd65d2a59e6b28a271d9ef65fa8aa3038a519e800c3ca42aa25d3399  firmware-integration/出厂配置口径-R326.md
     9772  027ef6cfd0603f332484df3ea3aaed252e2131d6d5bf3e1a4480c38dd9c3b947  firmware-integration/职责边界-R327.md
-    2546  4b3b551b994b2dc0fa694c0501440f3d2eed0529f80e8f695229d169296ad0ea  package/luci-theme-ap-wds-ztjm/Makefile
-     742  7a3b969d9d8b135dc035840dc62f0e9341018ae14c4275f3b6f5cb2ddf8db16d  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+    2913  f572d5b447bd3005855dd39d66ae7c00d9830fd1bd5e7499c28a66b54f71307c  package/luci-theme-ap-wds-ztjm/Makefile
+     969  b68882ef63c118ad2953e7177fc13b5b6111d92bb8e3362c962bbfa1ee752eec  package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm
      457  53f386080c233ef186875fcb08b339986a589a55811854d3b4a9a4820b1e2afb  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua
+      16  02ed54edc42fbbbc36988b2a184b67e49568be4807832538ba9b7edda53744d8  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
+     252  59993a3ef5fd9ec1b671f62f535a4c2a2388a8d100dcd12164c4e72f9f73c589  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
    23534  2d934f5a99bd0a532e2a8be2efcd8fc678e8578a0eff353585d59124b895f48f  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm
    18909  ab3469b95c97b812a55802a8e63a79783ff5543a13c101486f6948f1bb3ce5c7  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm
    22588  3cd57a88bfd2225fdedfe5fae0326af92b1e3c3ff2b7c1aff216762cb7ce8ef2  package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm
@@ -55,11 +57,13 @@
     2034  a13d66aa09aba479964c26eac1cd302b166d41f4bc55e44c7f18ca53fb8a1b7c  package/ztjm-rpcd/Makefile
       97  37ea9a38906425602424faf4049865ef5aef86f54e1ba9d95ace93939da2d875  package/ztjm-rpcd/files/etc/uci-defaults/30_ztjm-rpcd
    39119  3116212980d703357482b6f0a953dbb8d42300a89744526f4eb5fa40a3db2fab  package/ztjm-rpcd/files/usr/bin/ztjm-data.sh
-    9917  20d5b708f208cc59f02d13636486e0d7b74e6c6a9213eabeec162361a8709dc3  package/ztjm-suite/Makefile
+   10504  7b128550c6b0daabbf22ae5eb625a065a5bb176e06eeee7f1c71a0c4b4bf7d7e  package/ztjm-suite/Makefile
      874  82de84c316cbb38555ed4eca023578496ef70edc1dd3dbb93c6508e06bf465d0  package/ztjm-suite/files/etc/hotplug.d/iface/99-ztjm-lan-fallback
     2460  946968a75ac31ea0afe9aa10ce874cbbde52446fefd9a0958ae7e1c56e3a6f74  package/ztjm-suite/files/etc/uci-defaults/33_ztjm-ui-entry
     3037  70ce7e32517954a003072ad85f35bd2d6ad3aeaace5c06f055ef67a1c7bf458c  package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard
     1107  c1ecc9fe1337739bf611462ce3c3762c537a825c785d9269516a56ace16c8452  package/ztjm-suite/files/etc/ztjm/i18n/zh-cn.json
+      16  02ed54edc42fbbbc36988b2a184b67e49568be4807832538ba9b7edda53744d8  package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
+     252  59993a3ef5fd9ec1b671f62f535a4c2a2388a8d100dcd12164c4e72f9f73c589  package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
      257  1bc3c4b468d350c42b5b03ea876c4f659f6cd10e28a65d682c01c293710fca61  package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html
     4754  5af70a096b9d6b1aa7c43c5f69ec1119875be48e8493ac23cfd7c4114d2fa183  package/ztjm-suite/files/usr/lib/ztjm/ztjm-postinst.sh
      405  33477bf5b4bd9d275919d57b581178849411b5313b9248b24ebef995628dc55f  package/ztjm-suite/files/usr/share/luci/menu.d/ztjm-zh-cn.json
@@ -130,10 +134,10 @@
     5861  427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
     6975  bf6abd3d345b2201e791baa165c28d2ae33e00b94fe70a9f5805c3d08624d407  scripts/gen-cumulative-patch.py
-   34462  8e9db5c6116069533356bda9131905c09dfabf79af40fec4448484266ad8a749  scripts/gen-release-notes.sh
-   76544  4422742c5f6a96c96458b75a8bee4b1c4d887f621e97f823257db4a7b5d91111  scripts/local-check.sh
+   35774  fb525bbcb3098e6fa877fa38b2998e11d1ab6b5351ec2de560051ed04cbd4f21  scripts/gen-release-notes.sh
+   76908  7dad1a472593110a0774a48b832605f9c6b5fa52adffa028bf7b04d9dcc9b302  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
-    6913  fd936ba295168fbc54cba069a82d0543c06d12f83f0ea08a946338a7eb0355e9  scripts/patch-ledger.json
+    7125  a432a5f2d6341066ea3869949e0624e66135adb409328994251bf523a92a13d1  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
     8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
    10091  4f29758161f2b9b548925e552dbd4d7665246915b937a0bc5774d8d1a8f04ed3  scripts/verify-any-openwrt-install.sh
@@ -175,7 +179,9 @@
     9199  aabb59371b9a64807d57b90be39346593ac873d537b10a90f8cfb95c7ca273f9  scripts/verify-r370-field-fixes.sh
     9398  57a78c4468692248b10d44bc07aea12cb88b987f801a677f65e141171a63f4e1  scripts/verify-r371-two-repo-advice.sh
     9662  b3e381925eafe68d8d55e67a529710efa41714894ed0023b70fc3e93f39b5c17  scripts/verify-r372-ports-and-login.sh
-   13272  36c1090e368070e784fb4da97e604caa34866657a87a3cce4277640273ac2b48  scripts/verify-r373-cookie-and-band.sh
+   13363  1d635c3e625846fc51d5c9bdac260d24027dc5f45a0031b150799c2b2ea92067  scripts/verify-r373-cookie-and-band.sh
+    2534  9195726bee179fe7a66ad46662289df5b1b764c93abb1ab29361cd90907cf62d  scripts/verify-r374-luci-theme-template.sh
+    2411  cab6303ac15d8f0e26b297228f20dce0388ed7c8833fdc5d85d85367d992d472  scripts/verify-r375-luci-boundary.sh
     5064  e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
    19627  c5d2cd63793836b0a6fdd295ad07e6d98b8e2d27f6af3ea154f2df9199b10e90  scripts/verify-release-magic.sh
@@ -188,12 +194,12 @@
    13385  3bce397cfa95661fd7b4b36665f7f6480bc793f22e86bb4f498835fd39195187  scripts/verify-ui-entry-routing.sh
     7966  54bab89876caae47bf17706a869eec7a1085840e9181810eae04b2b73fdbafdf  scripts/verify-ui-entry.sh
     7428  bb0caeb0731b10495571d56d346642f7b3644d26d9ad04f753ba0cb1d36fd046  scripts/verify-ui-wording.sh
-    9342  0aea91112d81ec425f51f2beefe34cb7fced06ca76e9822db6cd529f6738eeab  scripts/verify-version-adapt.sh
+    9371  e1a1de324369e6135363ba11bf7562ddeeb86b344fc6d3bf6f5bd132a51c340a  scripts/verify-version-adapt.sh
    26247  f71e1a63c3608c87780ab7f5dd0f64923727acd328101604e65327a46e762d0c  scripts/verify-version-band.sh
     8999  bf339ecd1ec46c1700fd41be54de06477e2f9ccde6c439f0792b1a2fb80f9a42  scripts/ztjm-install-offline.sh
    13928  ffbe219e6f59a44ad3e43200920fd797e0e26da5b95c4f7d1532145ab30d1f83  scripts/ztjm-latest-fetch.sh
     6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
-  228762  b706d584137dc01dcc38310dc832a601077185f50357cbbf226b6b4769a1a6e7  修改日志.md
+  236391  96b4263bb2b7be8dd896393512c91dc8ff32d191178971e97d7d7b58e5bb098f  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 5899976
+原始总字节: 5916990

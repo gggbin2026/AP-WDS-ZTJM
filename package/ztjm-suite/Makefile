@@ -59,7 +59,7 @@ define Package/ztjm-suite/install
 	# R317：逐条等价于三包 install 段之和（同一绝对路径源、同一目标），
 	# 合包装完与"三包全装"文件布局一致；不依赖包管理器解析 DEPENDS。
 	$(INSTALL_DIR) $(1)/www/luci-static/ztjm/css $(1)/www/luci-static/ztjm/js
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller $(1)/usr/lib/lua/luci/view/ztjm
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller $(1)/usr/lib/lua/luci/view/ztjm $(1)/usr/lib/lua/luci/view/themes/ztjm
 	$(INSTALL_DIR) $(1)/etc/uci-defaults $(1)/etc/config $(1)/etc/ztjm $(1)/etc/ztjm/i18n
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/bin $(1)/usr/libexec/rpcd $(1)/usr/lib/ztjm
 	$(INSTALL_DIR) $(1)/usr/lib/rpcd/acl.d $(1)/usr/share/luci/menu.d $(1)/www/cgi-bin
@@ -69,6 +69,10 @@ define Package/ztjm-suite/install
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/. $(1)/www/luci-static/ztjm/
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/. $(1)/usr/lib/lua/luci/controller/
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/. $(1)/usr/lib/lua/luci/view/ztjm/
+	# R374：Lua LuCI 按 mediaurlbase basename 找 themes/ztjm/header.htm；纯 HTML 最小模板随包，
+	# 固件侧把 mediaurlbase 归一到 /luci-static/ztjm 时不再报 No valid theme found，固件仓零动作。
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/header.htm
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm $(1)/etc/uci-defaults/
 
 	# --- 取数后端 ztjm-rpcd ---

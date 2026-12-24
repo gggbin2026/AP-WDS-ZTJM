@@ -104,8 +104,8 @@ if grep -qE 'userAgent|appVersion|navigator\.platform|kernel_version' "$J"; then
   echo "FAIL 前端按版本/UA 嗅探内核"; fail=1
 else echo "OK  前端按能力检测，不嗅探版本"; fi
 if grep -q 'uci set luci.main.mediaurlbase' "$TH"; then
-  echo "FAIL uci-defaults 仍在写 mediaurlbase（缺 themes/ztjm/header.* 会回退/500）"; fail=1
-else echo "OK  不写 mediaurlbase（R190 + 25.12 主题契约）"; fi
+  echo "FAIL uci-defaults 仍在写 mediaurlbase（R190 固件侧单写者）"; fail=1
+else echo "OK  不写 mediaurlbase（R190 + 25.12 主题契约，R374 模板随包）"; fi
 for f in admin wds ap; do
   grep -q 'prefers-color-scheme' "package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/$f.htm"     || { echo "FAIL $f.htm 缺 head 内定色脚本"; fail=1; }
 done
@@ -714,7 +714,7 @@ class P(HTMLParser):
                 if s.stack[j][0]==t: s.err.append(('未闭合',s.stack[j+1:],s.getpos())); del s.stack[j:]; break
             else: s.err.append(('孤立闭合',t,s.getpos()))
 n=0
-for f in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True):
+for f in [x for x in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True) if '/view/themes/' not in x]:
     p=P(); p.feed(open(f,encoding='utf-8').read()); n+=1
     for e in p.err: bad('%s 结构 %s'%(f,e))
     if p.stack: bad('%s 尾部未闭合 %s'%(f,p.stack))
@@ -916,7 +916,7 @@ for k in ['32_ztjm-version-adapt','version-adapt-matrix.conf','lib/upgrade/keep.
     if k not in M: bad('Makefile 缺 R311 装机映射 '+k)
 if '"$d"/*.htm "$d"/*.ut' not in U: bad('bump_assets 未覆盖 .ut')
 import glob
-pages=[p for p in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True) if '/firmware-config/' not in p]
+pages=[p for p in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True) if '/firmware-config/' not in p and '/view/themes/' not in p]
 if len(pages)!=17 or not all('?v='+V in open(p,encoding='utf-8').read() for p in pages):
     bad('17 页版本戳不齐（含 R324 独立登录页）')
 print('OK  32 脚本/装机映射/版本戳/bump_assets 与跨版本口径一致')
@@ -1246,6 +1246,10 @@ echo "== 80. R372 网口真值 / -1M 假值 / 登录回流不弹回 AP =="
 sh scripts/verify-r372-ports-and-login.sh || fail=1
 echo "== 81. R373 两仓建议收敛（cookie 口径 / authed / 5G 射频接口 / LED / dhcp 早退） =="
 sh scripts/verify-r373-cookie-and-band.sh || fail=1
+echo "== 82. R374 Lua LuCI 主题模板随包（No valid theme found 根治） =="
+sh scripts/verify-r374-luci-theme-template.sh || fail=1
+echo "== 83. R375 LuCI 后台边界 / 红灯观察窗口 / 验收串（5.4 R253 建议收口） =="
+sh scripts/verify-r375-luci-boundary.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

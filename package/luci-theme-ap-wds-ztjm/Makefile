@@ -44,11 +44,13 @@ endef
 
 define Package/luci-theme-ap-wds-ztjm/install
 	$(INSTALL_DIR) $(1)/www/luci-static/ztjm/css $(1)/www/luci-static/ztjm/js
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller $(1)/usr/lib/lua/luci/view/ztjm
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller $(1)/usr/lib/lua/luci/view/ztjm $(1)/usr/lib/lua/luci/view/themes/ztjm
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/. $(1)/www/luci-static/ztjm/
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/. $(1)/usr/lib/lua/luci/controller/
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/. $(1)/usr/lib/lua/luci/view/ztjm/
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/header.htm
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm $(1)/etc/uci-defaults/
 endef
 

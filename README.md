@@ -187,6 +187,7 @@
 
 - **装完必读**：管理地址会变（AP 有 DHCP 自动获得、无 DHCP 回退 `172.10.10.241`；WDS 主 `.241` / 客 `.242`），当前连接会断；电脑设同段（如 `172.10.10.100` / `255.255.252.0`）后 `Ctrl+F5` 强刷。
 - **不回滚**：`/etc/config/ztjm` 只在缺失时写，用户改过的值开机不 force；不写 `mediaurlbase`、不碰登录口令、不启常驻。
+- **LuCI 后台边界（R375）**：`/cgi-bin/luci/` 高级后台由固件侧主题承载（5.4 仓 R253 起 `luci-theme-bootstrap=y`，默认 `/luci-static/bootstrap`）；本包只管 ZTJM 独立界面（`/www/index.html` → `/cgi-bin/ztjm-entry` → `/luci-static/ztjm/*.htm`）。R374 起随包带 `themes/ztjm/{header,footer}.htm` 纯 HTML 兜底模板，供固件侧把 `mediaurlbase` 归一到 `/luci-static/ztjm` 时用；**不写 `mediaurlbase`**，固件侧单写者契约不破。
 - **apk 侧兜底**：个别打包环境未挂 `.post-install` 时，手动 `sh /usr/lib/ztjm/ztjm-postinst.sh` 一次（幂等、不覆盖用户值）；该脚本随包落盘，也是两固件仓解包路径的补跑入口。
 - 逐条链路与两条安装路径对照见 `修改日志.md`。
 
@@ -225,7 +226,7 @@
 | **STP** | 角色自适应（R370） | AP 单上行 `stp=0`（避免端口 flap 时收敛反复重置导致有线不通）；WDS 主/客双路径 `stp=1` 防环，含 DSA `name='br-lan'` 段 |
 | **无线 DHCP Snooping** | AP `dhcp_snooping=1` **开** | AP 拦无线口 `udp sport 67`；有线口与 WDS 主/客不拦；`ebtables`/`nft` 能力检测，两者缺则降级记日志 |
 | **运行期停用服务** | 31 脚本按内核清单 | 5.4 **14** 项 / 6.18 **17** 项 `svc_off`（firewall、dnsmasq、odhcpd、cron、umdns、mdnsd、collectd、miniupnpd、ddns、sqm、adblock、autoreboot、blockd 等），`stop`+`disable`、幂等、不卸载包 |
-| **编译期裁掉** | 两仓 `is not set` | 5.4 **19** 项 / 6.18 **49** 项 `off`（ppp 系、IPv6 装饰、argon/bootstrap、firewall 页、dnsmasq、block-mount 等） |
+| **编译期裁掉** | 两仓 `is not set` | 5.4 **19** 项 / 6.18 **49** 项 `off`（ppp 系、IPv6 装饰、argon/bootstrap、firewall 页、dnsmasq、block-mount 等）；**注**：该表对齐主题仓内历史红线快照，5.4 仓 R253 起现行 `.config` 已把 `luci-theme-bootstrap` 改 `=y` 作后台兜底，属固件仓侧分叉，`keep/off` 只读声明、不参与运行期决策 |
 | **白名单绝不碰** | `never` 12 条 | `rpcd / uhttpd / sysntpd / dropbear / network / logd / procd / urngd / ubus / ztjm- / vs010- / nwrt-` |
 | **NTP 服务端** | 客户端指 **`172.10.10.254`**（R335 勘误回正） | `system.ntp.enable_server=0` + `server=172.10.10.254`；不查公网；24 小时制 |
 | **可核验报告** | 只读、非配置 | 开机/refresh 落 `/etc/ztjm/shutdown-audit`，逐项列出开关真值、UCI 落地值、服务存在性与 31 脚本报告 |
