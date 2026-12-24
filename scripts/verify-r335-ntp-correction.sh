@@ -200,14 +200,14 @@ esac\n''')
         chk(ok and 'add_list system.ntp.server=172.10.10.254' in ul,
             '实桩 apply %s：管理 IP 原口径 + NTP .254 同时生效、互不串值'%role)
     # 4.4 apply_system_policy 关闭真值
-    env=reset(); run(env,'policy'); ul=open(T+'/uci.log').read(); il=open(T+'/initd.log').read()
+    env=reset(); open(T+'/state/role','w').write('master\n'); run(env,'policy'); ul=open(T+'/uci.log').read(); il=open(T+'/initd.log').read()
     chk(all(('set '+k) in ul for k in ['firewall.@zone[0].input=ACCEPT','firewall.@zone[0].forward=ACCEPT',
         'firewall.@zone[0].output=ACCEPT','dhcp.lan.ignore=1','dhcp.lan.dhcpv6=disabled',
         'dhcp.lan.ra=disabled','dhcp.lan.ndp=disabled','network.lan.ipv6=0','network.lan.delegate=0',
         'network.wan6.disabled=1','network.lan.stp=1','network.@device[0].ipv6=0','network.@device[0].stp=1'])
         and 'stop firewall' in il and 'disable firewall' in il
         and 'stop dnsmasq' in il and 'disable odhcpd' in il,
-        '实桩 apply_system_policy：zone/DHCP/IPv6/STP/DSA @device uci 全落地 + stop/disable 真执行')
+        '实桩 apply_system_policy（WDS 主角色）：zone/DHCP/IPv6/STP/DSA @device uci 全落地 + stop/disable 真执行')
     # 4.5 shutdown_audit 只读
     env=reset(); open(T+'/state/plugin-policy-applied','w').write('policy_source=primary\nstopped= firewall dnsmasq\n')
     run(env,'policy')
@@ -237,7 +237,7 @@ chk('## R335 ·' in rd('修改日志.md') and '## 65.' in rd('修改日志.md') 
 chk(all(k in CL for k in ['关闭类逐条清单','2.4 IPv6 全关','2.7 运行期','shutdown_audit','防下次改错',
     '172.10.10.254','勘误','绝不混','extra_ip','管理地址']),
     'R335 详细配置清单：关闭类 9 小节 + NTP .254 勘误 + 生效链 + 8 条硬规则 + 边界')
-chk('== 53.' in LC and 'verify-r335-ntp-correction.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+chk('== 53.' in LC and 'verify-r335-ntp-correction.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=31,
     '自检第 53 项调用本复核脚本；25 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

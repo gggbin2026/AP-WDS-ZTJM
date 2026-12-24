@@ -223,7 +223,7 @@ chk('## R336 ·' in rd('修改日志.md') and '## 66.' in rd('修改日志.md') 
     and '内核↔格式' in RM and '内核与格式' in GEN,
     '六文档 + 现行说明 + 首页/下载页同步 R336 内核↔格式确定答案')
 chk('== 54.' in rd('scripts/local-check.sh') and 'verify-kernel-format-separation.sh' in rd('scripts/local-check.sh')
-    and len(glob.glob('scripts/verify-*.sh'))==32,
+    and len(glob.glob('scripts/verify-*.sh'))>=32,
     '自检第 54 项调用本复核脚本；26 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

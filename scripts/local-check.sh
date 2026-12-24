@@ -1231,6 +1231,12 @@ echo "== 74. R366 任意 OpenWrt 一个安装包解决全部（零额外硬依�
 sh scripts/verify-any-openwrt-install.sh || fail=1
 echo "== 75. R367 公开安装须知（依赖 / 插件 / 测速 iperf3 前置 / speed_once 三形态） =="
 sh scripts/verify-install-requirements.sh || fail=1
+echo "== 76. R368 登录回流不被弹回 AP 界面 / 首刷 LAN 基线前移（CGI 7 形态 + uci-defaults 实桩） =="
+sh scripts/verify-r368-boot-entry.sh || fail=1
+echo "== 77. R369 引擎 boot 自检（uci-defaults 缺失形态 / index_page 幂等校正 / 运行态同步） =="
+sh scripts/verify-r369-boot-selfcheck.sh || fail=1
+echo "== 78. R370 实机意见单对照修复（STP 角色自适应 / 开机必达 / 直落 .241 / 加密配套） =="
+sh scripts/verify-r370-field-fixes.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

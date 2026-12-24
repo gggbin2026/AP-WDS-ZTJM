@@ -18,7 +18,7 @@
 		}
 	},
 	"unauthenticated": {
-		"description": "未登录只读状态（便于门户页显示当前模式）",
+		"description": "未登录只读状态（便于登录前显示当前模式）",
 		"read": {
 			"ubus": { "ztjm": ["status"] }
 		}

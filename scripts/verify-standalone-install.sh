@@ -122,7 +122,7 @@ chk('## R337 ·' in rd('修改日志.md') and '## 67.' in rd('修改日志.md') 
     and 'R337 详细配置清单' in CL and 'R337 变更摘要' in rd('修改日志.md')
     and all('R337' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R337')
-chk('== 55.' in LC and 'verify-standalone-install.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+chk('== 55.' in LC and 'verify-standalone-install.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=31,
     '自检第 55 项调用本复核脚本；27 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

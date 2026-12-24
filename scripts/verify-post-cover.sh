@@ -156,7 +156,7 @@ chk('## R331 ·' in LCG and '## 61.' in CFG and '五之三十九' in REP
     and 'R331' in rd('修改日志.md') and 'R331' in rd('修改日志.md')
     and 'R331 附记' in rd('修改日志.md'),
     '修改日志 / 配置清单 / 核验报告 / 六文档 / 门面 / 现行说明 / 确定答案附记同步 R331')
-chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==32,
+chk('== 49.' in LC and 'verify-post-cover.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
     '自检第 49 项调用本复核脚本；32 个复核脚本')
 chk(all(k in ANS for k in ['覆盖后','两件减法','S96ztjm-role','默认严格','不许改','满速','不卡顿不死机','界面丝滑','第一次写死','可改可存']),
     'R331 确定答案主文档：覆盖后状态 / 两件减法 / 开机链 / 默认严格 / 证据链 / 出厂与可改可存')

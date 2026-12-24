@@ -82,13 +82,14 @@ s=s.replace('/lib/wifi/mac80211.sh',T+'/lib/wifi/mac80211.sh').replace('/sys/cla
 head=s[:s.index('# ---------- 入口 ----------')]
 open(T+'/engine','w').write(head+'''\ncase "${1:-}" in
   boot) boot_stub ;;
+  setip) set_ip "$(gv ip_ap "$D_IP_AP")" ap; apply_lan_pending ;;
   fallback) lan_fallback_check ;;
 esac\n''')
 # boot_stub = 入口 case 里 boot 分支同款逻辑（只截取该分支，避免整段 case 的其它分支）
 bootbody=E[E.index('\tboot)'):E.index('\trefresh)')]
 bootbody=bootbody.replace('\tboot)','boot_stub() {').replace('\t\t','  ')
 bootbody='\n'.join(l for l in bootbody.splitlines() if l.strip()!=';;')+'\n}\n'
-open(T+'/engine','w').write(head+'\n'+bootbody+'\ncase "${1:-}" in boot) boot_stub ;; fallback) lan_fallback_check ;; esac\n')
+open(T+'/engine','w').write(head+'\n'+bootbody+'\ncase "${1:-}" in boot) boot_stub ;; setip) set_ip "$(gv ip_ap "$D_IP_AP")" ap; apply_lan_pending ;; fallback) lan_fallback_check ;; esac\n')
 def reset(addr='192.168.1.1',with_role=False):
     open(T+'/uci.db','w').write(''.join('%s=%s\n'%(k,v) for k,v in base.items()))
     for p in ['/uci.log','/ifup.log','/state/log','/state/role','/state/lan-fallback','/state/lan-prev-ip','/state/user-config']:
@@ -100,20 +101,25 @@ def run(env,*a): return subprocess.run(['sh',T+'/engine']+list(a),capture_output
 ul=lambda: open(T+'/uci.log').read() if os.path.exists(T+'/uci.log') else ''
 lg=lambda: open(T+'/state/log').read() if os.path.exists(T+'/state/log') else ''
 
-# 2.1 boot 缺 role → 补 ap → 真的写 network.lan.proto=dhcp + 触发 ifup
+# 2.1-a boot 缺 role → 补 ap → R370 首刷直落 static .241/22 + 运行态同步
 env=reset(); r=run(env,'boot'); U=ul(); L=lg()
 chk(r.returncode==0 and open(T+'/state/role').read().strip()=='ap',
     '实桩 boot：/etc/ztjm/role 缺失时补默认 ap（与 30_ztjm-role 同口径）')
-chk('set network.lan.proto=dhcp' in U and 'delete network.lan.ipaddr' in U,
-    '实桩 boot：set_ip 真的把 uci 切到 dhcp、删掉旧静态 ipaddr（不再留 192.168.1.1 配置）')
+chk('set network.lan.proto=static' in U and 'set network.lan.ipaddr=172.10.10.241' in U
+    and 'set network.lan.proto=dhcp' not in U,
+    '实桩 boot：R370 首刷直落 static .241/22（不经 dhcp_fallback 先切 dhcp）')
 chk(os.path.isfile(T+'/ifup.log'),
-    '实桩 boot：proto 变化时触发 /sbin/ifup lan，netifd 立刻清旧静态地址')
+    '实桩 boot：运行态同步触发 /sbin/ifup lan，netifd 立刻配上地址')
+# 2.1-b R362 dhcp_fallback 链路仍完好（用户显式改 lan_proto / 切角色时走）
+env=reset(); r=run(env,'setip'); U=ul(); L=lg()
+chk('set network.lan.proto=dhcp' in U and 'delete network.lan.ipaddr' in U,
+    '实桩 set_ip：真的把 uci 切到 dhcp、删掉旧静态 ipaddr（不再留 192.168.1.1 配置）')
 chk(not os.path.isfile(T+'/state/lan-prev-ip') and '旧静态残留' in L,
-    '实桩 boot：旧静态残留真值用完即清，下次开机不会误判上游 DHCP')
+    '实桩 回落：旧静态残留真值用完即清，下次开机不会误判上游 DHCP')
 chk('set network.lan.ipaddr=172.10.10.241' in U,
-    '实桩 boot：同一次 refresh 的 lan_fallback_check 已回退 172.10.10.241/22')
+    '实桩 回落：lan_fallback_check 已回退 172.10.10.241/22')
 chk('旧静态残留' in L and '回退静态' in L,
-    '实桩 boot：明确记录"旧静态残留不保留 → 回退静态"，不再误判成上游 DHCP')
+    '实桩 回落：明确记录"旧静态残留不保留 → 回退静态"，不再误判成上游 DHCP')
 
 # 2.2 真·上游 DHCP 地址 != 旧静态值 → 保留，不抢地址
 env=reset(addr='10.20.30.40'); open(T+'/state/lan-fallback','w').write('ip=172.10.10.241\nmask=255.255.252.0\n')

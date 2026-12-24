@@ -222,7 +222,7 @@
 | **防火墙** | `firewall=0` 全关 | `firewall.@zone[0].input/forward/output=ACCEPT`；`firewall`(/`firewall4`) `stop`+`disable`；编译期 `off luci-app-firewall`、6.18 还 `off firewall/firewall4` |
 | **本机 DHCP 服务端** | `dhcpd=0` 全关（含 v6） | `dhcp.lan.ignore=1`、DHCPv6/RA/NDP 全 `disabled`；停 `dnsmasq`/`odhcpd`；**上游须有 DHCP 服务器** |
 | **IPv6** | `ipv6=0` 全关 | `network.lan.ipv6=0`、`delegate=0`、删 `ip6assign`/`ip6hint`/`ula_prefix`、`wan6.disabled=1`；**R335 补 DSA `@device` 段 `ipv6=0`**（25.12 桥在 @device） |
-| **STP** | `stp=1` **开**（唯一必开项） | `network.lan.stp=1` + DSA `name='br-lan'` 段 `stp=1`，防 WDS/有线双路径环路 |
+| **STP** | 角色自适应（R370） | AP 单上行 `stp=0`（避免端口 flap 时收敛反复重置导致有线不通）；WDS 主/客双路径 `stp=1` 防环，含 DSA `name='br-lan'` 段 |
 | **无线 DHCP Snooping** | AP `dhcp_snooping=1` **开** | AP 拦无线口 `udp sport 67`；有线口与 WDS 主/客不拦；`ebtables`/`nft` 能力检测，两者缺则降级记日志 |
 | **运行期停用服务** | 31 脚本按内核清单 | 5.4 **14** 项 / 6.18 **17** 项 `svc_off`（firewall、dnsmasq、odhcpd、cron、umdns、mdnsd、collectd、miniupnpd、ddns、sqm、adblock、autoreboot、blockd 等），`stop`+`disable`、幂等、不卸载包 |
 | **编译期裁掉** | 两仓 `is not set` | 5.4 **19** 项 / 6.18 **49** 项 `off`（ppp 系、IPv6 装饰、argon/bootstrap、firewall 页、dnsmasq、block-mount 等） |

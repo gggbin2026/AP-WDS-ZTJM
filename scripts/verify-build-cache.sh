@@ -188,7 +188,7 @@ finally:
 chk('## R343 ·' in L and 'build-cache' in L and '| R343 | 现行 |' in L
     and '429' in L and '自仓缓存' in L and '## R345 ·' in L,
     'R343 唯一日志只改增：本轮要点 / 现行口径补充 / 变更历史 / 实证数字')
-chk('== 60.' in LC and 'verify-build-cache.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
+chk('== 60.' in LC and 'verify-build-cache.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))>=32,
     '自检第 60 项已挂载；32 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

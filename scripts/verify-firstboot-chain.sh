@@ -4,7 +4,7 @@
 #   ① 34 脚本补 uhttpd.main.cgi_prefix（只补缺）→ 13 段 CGI 可达、型号能读
 #   ② requireLogin 只跳一次（sessionStorage 标记）→ 不形成每秒刷新重定向循环
 #   ③ board_model 多级只读真值（board.json 的 model.name / 板名）→ 机型不编造
-#   ④ 引擎离线实桩真跑 boot：STATE 无条件建、uci 最终 .241/22、ifup 恰好一次
+#   ④ 引擎离线实桩真跑 boot：STATE 无条件建、uci 最终 .241/22、ifup 串行 1~2 次（R369 回落后同步）
 #   ⑤ 三份 JS 逐字节一致、接线主件 sha 不变
 # ============================================================
 set -eu
@@ -112,15 +112,16 @@ DB=dict(l.split('=',1) for l in open(T+'/uci.db').read().splitlines() if '=' in 
 chk(r.returncode==0,'实桩 boot：uci-defaults 被跳过、STATE 不存在时仍完整跑完（'+r.stderr[:120]+'）')
 chk(os.path.isdir(T+'/state') and open(T+'/state/role').read().strip()=='ap',
     '实桩 boot：无条件建 STATE 并补默认角色 ap')
-chk('set network.lan.proto=dhcp' in U and 'set network.lan.proto=static' in U,
-    '实桩 boot：先切 dhcp 再回退 static，uci 链路真跑')
+chk('set network.lan.proto=static' in U and 'set network.lan.proto=dhcp' not in U,
+    '实桩 boot：R370 出厂直落 static（不经 dhcp_fallback 先切 dhcp），uci 链路真跑')
 chk(DB.get('network.lan.proto')=='static' and DB.get('network.lan.ipaddr')=='172.10.10.241'
     and DB.get('network.lan.netmask')=='255.255.252.0',
     '实桩 boot：uci 最终 = 静态 172.10.10.241/22（不再停在 192.168.1.1）')
-chk(len(IF)==1 and IF[0].strip()=='lan',
-    '实桩 boot：ifup lan 恰好一次（R363 标记去重，无两次并发读中间态）')
-chk(not os.path.isfile(T+'/state/lan-pending') and '串行完成' in L,
-    '实桩 boot：lan-pending 标记用完即清，hotplug refresh 不重复抖网络')
+chk(1 <= len(IF) <= 2 and all(x.strip()=='lan' for x in IF),
+    '实桩 boot：ifup lan 串行 1~2 次（R363 标记去重 + R369 回落后运行态同步，无并发）')
+chk(not os.path.isfile(T+'/state/lan-pending')
+    and ('串行完成' in L or '运行态同步' in L),
+    '实桩 boot：无 lan-pending 残留，运行态同步已跑，hotplug refresh 不重复抖网络')
 chk('apply_lan_pending()' in E and '$STATE/lan-pending' in E and 'apply_lan_baseline' in E,
     'R365 引擎：apply_lan_pending 串行应用 + apply_lan_baseline 首刷仅 LAN 收敛')
 

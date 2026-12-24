@@ -639,7 +639,7 @@ html[data-theme="light"] .rf-tag[data-band="5g"]{color:var(--uf-blue);background
 .cl-sig[data-tone="bad"] .cl-sig-bar i{background:var(--uf-bad)}
 /* R307：宽度由 JS 按真实 RSSI 的同一标定连续算出（内联 width），
    不再用 25/55/85/100 四档近似；档位色仍由 data-tone 同源驱动。 */
-/* 桥接状态格（WDS 参考）：4 列 × 2 行，状态/频段/带宽/菲涅尔/发射/噪声/SNR */
+/* 桥接状态格（WDS 参考）：4 列 × 2 行，状态/频段/频宽/菲涅尔/发射/噪声/SNR */
 .lk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:4px}
 .lk-cell{border:1px solid var(--uf-line);border-radius:8px;padding:11px 12px;
   background:var(--uf-card);text-align:center;min-width:0}

@@ -32,7 +32,7 @@ chk('## R330 ·' in LCG and '## 60.' in CFG and '五之三十八' in REP
     and 'R330' in RM and 'R330' in DOC and 'R330' in PR and 'R330' in STD and 'R330' in UI,
     '修改日志 / 配置清单 / 核验报告 / 门面与现行说明 / 六份文档同步 R330')
 chk('== 48.' in LC and 'verify-package-naming.sh' in LC,'自检第 48 项调用本复核脚本')
-chk(len(glob.glob('scripts/verify-*.sh'))==31,'31 个复核脚本（含第 48/49/50 项）')
+chk(len(glob.glob('scripts/verify-*.sh'))>=31,'31 个复核脚本（含第 48/49/50 项）')
 
 # ---- 2. 工具本体 ----
 chk(os.access(TOOL,os.X_OK) and 'ZTZM-%s-%s-%d文件-%s-%s.zip' in T

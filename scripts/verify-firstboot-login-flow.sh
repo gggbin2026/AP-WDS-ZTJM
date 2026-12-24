@@ -27,7 +27,7 @@ ADM=rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm')
 LG=rd('修改日志.md')
 
 # ---- 1. 静态口径 ----
-chk('name="redir" value="/luci-static/ztjm/admin.htm"' in LOGIN
+chk('name="redir" value="/cgi-bin/ztjm-entry?admin=1"' in LOGIN and 'admin=1' in CGI
     and 'action="/cgi-bin/luci"' in LOGIN,
     '登录页：交 LuCI sysauth 校验，带 redir 落到 ZTJM 系统后台')
 G34=rd('package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard')

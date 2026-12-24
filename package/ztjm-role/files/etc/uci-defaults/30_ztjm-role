@@ -41,6 +41,26 @@ config global 'global'
 	option reload_network '1'
 EOF
 
+# R368：首刷 LAN 基线前移到 uci-defaults（编译进 files/ 时由 /etc/init.d/boot 跑）
+# 真因：6.18 R213 等镜像里 S96 软链 / 接线主件为旧副本时，开机收敛链不跑，
+#   br-lan 停在出厂 192.168.1.1/24，根入口的 index_page 也可能未被接管。
+# 口径：只在「出厂默认态」写一次 static 172.10.10.241/255.255.252.0；
+#   已是 172.10.10.x/22（含用户自定义同段）一律不动；不下发无线、不改主机名、
+#   不启服务、不 ifup（避免与 R363 apply_lan_pending 的串行 ifup 并发）。
+#   S96 起来后 apply_lan_baseline() 会按 dhcp_fallback 真值接管，用户值永远优先。
+if [ -z "${IPKG_INSTROOT:-}" ]; then
+	LAN_IP=$(uci -q get network.lan.ipaddr 2>/dev/null | head -1)
+	case "$LAN_IP" in
+		172.10.10.*) : ;;
+		*)
+			uci -q set network.lan.proto='static' 2>/dev/null
+			uci -q set network.lan.ipaddr='172.10.10.241' 2>/dev/null
+			uci -q set network.lan.netmask='255.255.252.0' 2>/dev/null
+			uci -q commit network 2>/dev/null
+			;;
+	esac
+fi
+
 # 首次安装：标记需要改登录密码（包不碰密码本身，只提示）
 # R357 三项默认密码待改标记：只在缺失时补（用户改过哪个，重启后哪个不再提示）
 for _pf in need-passwd-change need-wifi-passwd-change need-wds-passwd-change; do
@@ -76,6 +96,15 @@ chmod +x /www/cgi-bin/ztjm-role 2>/dev/null
 chmod +x /usr/sbin/ztjm-role 2>/dev/null
 chmod +x /usr/sbin/ztjm-update 2>/dev/null
 chmod +x /usr/libexec/rpcd/ztjm 2>/dev/null
+
+# R370 / 意见单 P0-①：logread 无 S96 痕迹，但 uci-defaults 确实跑过（执行后被
+#   rm -f 是正常行为）。把开机收敛挂到这个"已证实的可靠触发点"，不再只赌 procd
+#   是否调 S96；同时落一个可读标记 + 引擎开机日志，便于 logread 定位。
+#   不启常驻、不写口令、不改角色；引擎 boot 自身幂等，S96 若也跑不会重复下发。
+if [ -z "${IPKG_INSTROOT:-}" ] && [ -x /usr/sbin/ztjm-role ]; then
+	/usr/sbin/ztjm-role boot >/dev/null 2>&1
+	: > "$STATE/boot-trigger" 2>/dev/null
+fi
 
 # R339：开机收敛链双保险。编译进 files/ 与独立包安装都由主题包自身接线
 # （postinst/接线主件补软链）；这里再 enable 一次（幂等、不启服务、不写 uci），

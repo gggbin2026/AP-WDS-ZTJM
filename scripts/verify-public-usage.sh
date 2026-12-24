@@ -146,8 +146,8 @@ esac\n'''
         '实桩 AP+ebtables：3 个无线口各下发 udp sport 67 DROP，有线口不拦')
     chk('snooping=ap engine=ebtables' in lg and 'dhcp.lan.ignore=1' in ul
         and 'dhcp.lan.dhcpv6=disabled' in ul and 'network.lan.ipv6=0' in ul
-        and 'firewall.@zone[0].input=ACCEPT' in ul and 'network.lan.stp=1' in ul,
-        '实桩 refresh：关 DHCP/DHCPv6/RA、关 IPv6、防火墙放行、STP 全落 uci，日志标 snooping=ap')
+        and 'firewall.@zone[0].input=ACCEPT' in ul and 'network.lan.stp=0' in ul,
+        '实桩 refresh：关 DHCP/DHCPv6/RA、关 IPv6、防火墙放行、AP 角色 STP 关（R370），日志标 snooping=ap')
     # 3.3 WDS 客户端：不下发规则，桥接不受影响
     reset('client'); run('refresh','client'); fw=open(T+'/fw.log').read(); lg=open(T+'/state/log').read()
     chk('--ip-sport 67' not in fw and 'WDS client' in lg and '桥接不受影响' in lg,

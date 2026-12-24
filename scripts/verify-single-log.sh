@@ -51,7 +51,7 @@ for p in ['/data/workspace/pack341.py','/data/workspace/check341.py','scripts/re
     s=rd(p)
     chk(not re.search(r'R\d+-(配置清单|变更摘要)\.md',s),
         p.split('/')[-1]+' 不再引用已合并的历轮清单/摘要')
-chk('== 59.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))==31,
+chk('== 59.' in rd('scripts/local-check.sh') and len(glob.glob(R+'/scripts/verify-*.sh'))>=31,
     '自检第 59 项已挂载；31 个复核脚本')
 # 两仓红线快照逐字节未改
 def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()

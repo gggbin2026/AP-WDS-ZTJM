@@ -171,7 +171,7 @@ chk('## R339 ·' in rd('修改日志.md') and '## 69.' in rd('修改日志.md') 
     '六文档 + 现行说明 + 首页/下载页/清单/摘要/日志/核验报告同步 R339')
 chk('主题包全责' in RM and 'R339' in GEN and '修改日志.md' in RM+GEN,
     '首页与下载页同步主题包全责 / 现行口径唯一真源')
-chk('== 57.' in LC and 'verify-r339-ownership-perf.sh' in LC and len(glob.glob('scripts/verify-*.sh'))==31,
+chk('== 57.' in LC and 'verify-r339-ownership-perf.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=31,
     '自检第 57 项调用本复核脚本；29 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:

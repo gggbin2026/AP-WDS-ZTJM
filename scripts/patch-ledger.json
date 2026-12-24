@@ -92,11 +92,29 @@
     {
       "round": "R367",
       "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（用户确认 + 线上 sha256 全量核验；下载页须知待推 v* 上线）"
+    },
+    {
+      "round": "R368",
+      "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（由 R369 累计补丁覆盖）"
+    },
+    {
+      "round": "R369",
+      "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（由 R370 累计补丁覆盖）"
+    },
+    {
+      "round": "R370",
+      "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "未提交"
     }
   ],
-  "cumulative_hint": "已核验：上轮 R366 累计包已上传；基线保守保持 R357，本次唯一累计补丁已把 R367（公开安装须知 / 测速 iperf3 前置写入 README 与下载页）与线上未覆盖项一并叠加，只传本次这一个补丁包即可；本轮文档级改动，推 v* 后下载页才会上线新须知。",
+  "cumulative_hint": "已核验：R369 累计包未确认提交；基线保守保持 R357，本次唯一累计补丁已把 R369、R370（对照 6.18 实机核验意见单：STP 角色自适应 / 减 reload flap / uci-defaults+hotplug 双触发点 / 出厂直落 static .241/22 / encryption 配套 / 第 78 项护栏）与线上未覆盖项一并叠加，只传本次这一个补丁包即可；包体已变，需推 v* 重编，固件仓零动作、只由 prefetch 走 /releases/latest 拉新包。",
   "force_include": [
     "docs/screenshots/AP界面-浅色.png",
     "docs/screenshots/AP界面-深色.png",

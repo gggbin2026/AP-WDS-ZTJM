@@ -240,7 +240,15 @@ wireless_ap() {
 		uci -q set wireless.$w5.disabled=0
 		pw=$(gv key_ap "")
 		[ -z "$pw" ] && pw=$(gv key_24 "")
-		[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+		# R370 / 意见单 P1-⑧：写了 key 却不写 encryption 会变成
+		#   encryption='none' + key='12345678' 半吊子组合；有密码就开 psk2，
+		#   无密码显式 none，二者始终配套。
+		if [ -n "$pw" ]; then
+			uci -q set wireless.$w5.key="$pw"
+			uci -q set wireless.$w5.encryption=psk2
+		else
+			uci -q set wireless.$w5.encryption=none
+		fi
 	}
 	# AP 模式 2.4G 打开（SSID/密码可与 5G 同）
 	[ -n "$w24" ] && {
@@ -251,7 +259,12 @@ wireless_ap() {
 		uci -q delete wireless.radio0.disabled 2>/dev/null
 		pw24=$(gv key_24 "")
 		[ -z "$pw24" ] && pw24=$(gv key_ap "")
-		[ -n "$pw24" ] && uci -q set wireless.$w24.key="$pw24"
+		if [ -n "$pw24" ]; then
+			uci -q set wireless.$w24.key="$pw24"
+			uci -q set wireless.$w24.encryption=psk2
+		else
+			uci -q set wireless.$w24.encryption=none
+		fi
 	}
 	apply_radio_defaults "$w5" "$w24"
 	log "wireless ap: 双频 $w5/$w24"
@@ -494,6 +507,16 @@ shutdown_audit() {
 # R293 对齐上游低占用口径：不只在 UCI 里"配置关"，还要 stop 掉常驻服务，
 # 否则 nftables / dnsmasq / odhcpd 仍在占内存与 CPU；disable 只管开机自启。
 # 全部可 uci 覆盖：firewall / dhcpd / ipv6 / stp，用户改过的值不被默认值回滚。
+# R370 / 意见单 P0-⑤：STP 不再全局恒开。AP 单上行无环，stp=1 下每次 topology
+#   change 要重走 listening 15s + learning 15s；而 apply() 末尾 network reload、
+#   wifi reload、NSS data-plane claim、ifup bounce 让端口反复 flap，收敛不断被
+#   重置，端口长期停在 listening/blocking → 帧不进桥、ARP 学不到、有线 ping 不通。
+#   只有 WDS 主/客双路径才需要防环开 STP；AP 与首刷一律关（当场可逆验证：
+#   echo 0 > /sys/class/net/br-lan/bridge/stp_state 后立即恢复）。
+stp_eff() {
+	local r=${1:-$(cat "$ROLE" 2>/dev/null)}
+	case "$r" in master|client) echo 1 ;; *) echo 0 ;; esac
+}
 apply_system_policy() {
 	[ "$(gv firewall "$D_FIREWALL")" = "0" ] && {
 		uci -q set firewall.@zone[0].input=ACCEPT 2>/dev/null
@@ -530,16 +553,25 @@ apply_system_policy() {
 			uci -q set network.$d.ipv6=0 2>/dev/null
 		done
 	}
-	# br-lan 开 STP：WDS/有线双路径时不开会环路打瘫全网（上游 netui 同口径）
-	[ "$(gv stp "$D_STP")" = "1" ] && {
+	# R370：STP 按角色自适应（AP/首刷关，WDS 双路径开）
+	_se=$(stp_eff)
+	if [ "$_se" = "1" ]; then
+		# WDS/有线双路径时不开会环路打瘫全网（上游 netui 同口径）
 		uci -q set network.lan.stp=1 2>/dev/null
 		# 25.12 DSA：桥在 @device 段，兼容老式 network.lan.stp
 		for d in $(uci show network 2>/dev/null \
 			| sed -n "s/^network\.\([^.=]*\)\.name='br-lan'.*/\1/p"); do
 			uci -q set network.$d.stp=1 2>/dev/null
 		done
-	}
-	log "system policy: firewall=$(gv firewall "$D_FIREWALL") dhcpd=$(gv dhcpd "$D_DHCPD") ipv6=$(gv ipv6 "$D_IPV6") stp=$(gv stp "$D_STP")"
+	else
+		# AP 单上行：显式关，避免端口 flap 期间 STP 收敛被反复重置
+		uci -q set network.lan.stp=0 2>/dev/null
+		for d in $(uci show network 2>/dev/null \
+			| sed -n "s/^network\.\([^.=]*\)\.name='br-lan'.*/\1/p"); do
+			uci -q set network.$d.stp=0 2>/dev/null
+		done
+	fi
+	log "system policy: firewall=$(gv firewall "$D_FIREWALL") dhcpd=$(gv dhcpd "$D_DHCPD") ipv6=$(gv ipv6 "$D_IPV6") stp=$_se（R370 角色自适应：AP 关 / WDS 双路径开）"
 }
 # ---------- 无线 DHCP Snooping（R294） ----------
 # 只拦"无线用户私开 DHCP 服务端"发出的 BOOTP reply（udp sport 67），
@@ -989,10 +1021,13 @@ confirm() {
 # 由 refresh() 内的 apply_lan_pending() 前台 ifup 一次后回落检查。
 apply_lan_baseline() {
 	apply_system_policy
-	set_ip "$(gv ip_ap "$D_IP_AP")" ap
+	# R370：首刷直接落 .241/22（静态），不先切 dhcp；apply_lan_pending 在
+	# refresh() 内串行 ifup + 运行态同步，保证 uci 与 ip a 一致。
+	set_ip_static_baseline
 	set_ntp ap
 	commit_all
-	log "R365 boot 仅 LAN 基线收敛（模式未选定，不下发无线/主机名）"
+	apply_lan_pending
+	log "R365/R370 boot 仅 LAN 基线收敛（模式未选定，不下发无线/主机名）"
 }
 
 # ---------- R332 开机/无线口晚起时的防护重下发 ----------
@@ -1044,12 +1079,79 @@ lan_fallback_check() {
 # 只在 set_ip 真的改过 proto 时留下 $STATE/lan-pending 标记；本函数把它变成
 # 一次确定的「通知 netifd → 检查回落」顺序，杜绝 R362 的后台 ifup 竞态。
 # 不写 uci 出厂值、不新增 cron/常驻、不联网；标记用完即删，下次开机不重复。
+# R370：运行态同步抽成独立函数，供"有 pending / 无 pending（出厂直落 static）"
+# 两条路径共用。出厂直落不产生 lan-pending，若 apply_lan_pending 早退就没人
+# 通知 netifd，正是意见单 P0-②「uci 有 .241/22、ip a 里 br-lan 无 inet」的形态。
+sync_lan_runtime() {
+	[ "$(uci -q get network.lan.proto 2>/dev/null)" = "static" ] || return 0
+	_want=$(uci -q get network.lan.ipaddr 2>/dev/null | head -1)
+	_dev=$(uci -q get network.lan.device 2>/dev/null); [ -n "$_dev" ] || _dev=br-lan
+	if [ -n "$_want" ] && ! ip -4 addr show dev "$_dev" 2>/dev/null \
+		| grep -qF "inet $_want/"; then
+		[ -x /sbin/ifup ] && /sbin/ifup lan >/dev/null 2>&1
+		log "R369 运行态同步：回落后 ifup lan 一次（uci=$_want，旧运行态已替换）"
+	fi
+}
 apply_lan_pending() {
-	[ -f "$STATE/lan-pending" ] || { lan_fallback_check; return 0; }
+	[ -f "$STATE/lan-pending" ] || { lan_fallback_check; sync_lan_runtime; return 0; }
 	rm -f "$STATE/lan-pending" 2>/dev/null
 	[ -x /sbin/ifup ] && /sbin/ifup lan >/dev/null 2>&1
 	lan_fallback_check
+	sync_lan_runtime
 	log "R363 apply_lan_pending：ifup → lan_fallback_check 串行完成"
+}
+
+# ---------- R370：出厂直落静态管理地址（不经过 dhcp_fallback 的"先切 dhcp"） ----------
+# 意见单 P0-⑥：出厂 lan_proto=dhcp_fallback 时 set_ip() 先 proto=dhcp + 删 ipaddr，
+# 只有 lan_fallback_check 判"上级无有效 IPv4"才回落 .241/22；用户口径是刷完实际
+# 管理地址就是 172.10.10.241。这里在首刷基线/自检路径直接写 static .241/22：
+# 不改 etc/config/ztjm 的 lan_proto（R333 两主件硬断言 + 固件仓 sha 锚点不动），
+# 用户日后显式改 lan_proto 并走 apply() 仍可按 dhcp_fallback 自动获得上游地址。
+set_ip_static_baseline() {
+	local ip mask
+	ip=$(gv ip_ap "$D_IP_AP"); mask=$(gv mask "$D_MASK")
+	# 回落真值文件照常写，供 hotplug refresh / lan_fallback_check 后续判定
+	printf 'ip=%s\nmask=%s\n' "$ip" "$mask" > "$STATE/lan-fallback" 2>/dev/null
+	uci -q set network.lan.proto=static 2>/dev/null
+	uci -q set network.lan.ipaddr="$ip" 2>/dev/null
+	uci -q set network.lan.netmask="$mask" 2>/dev/null
+	uci -q delete network.lan.gateway 2>/dev/null
+	uci -q delete network.lan.dns 2>/dev/null
+	uci -q commit network 2>/dev/null
+	log "R370 出厂直落静态 $ip/$mask（不经 dhcp_fallback 先切 dhcp）"
+}
+
+# ---------- R369：开机自检（不依赖 uci-defaults / 不依赖 apply() 是否跳过） ----------
+# 6.18 R213 实机形态：uci-defaults 未进镜像或被跳过，S96 只跑 refresh，
+#   apply() 命中"已是 ap"或 force 路径后仍留下出厂 192.168.1.1/24；
+#   手动跑 /etc/init.d/ztjm-role boot 也 exit=0 但 IP 不变。
+# 故 boot 自己核一次真值：用户没改过配置、且 LAN 不是出厂 .241/22 段时，直接收敛。
+# 只读判定 + 复用既有 set_ip / commit_all / apply_lan_pending，不新增写者、不启常驻。
+lan_baseline_selfcheck() {
+	[ -f "$USERCFG" ] && return 0          # 用户改过配置，永远优先、不抢
+	_p=$(uci -q get network.lan.proto 2>/dev/null)
+	[ "$_p" = "static" ] || return 0        # dhcp 且上游真给了地址 → 保留，不动
+	_i=$(uci -q get network.lan.ipaddr 2>/dev/null | head -1)
+	case "$_i" in
+		172.10.10.*) return 0 ;;           # 已是出厂段（含用户自定义同段），零改写
+	esac
+	# R370：首刷/自检一律直落 static，不再先切 dhcp 再等回落
+	set_ip_static_baseline
+	commit_all
+	apply_lan_pending   # R369 运行态同步：uci 写 static 后再 ifup lan 让 ip a 跟上
+	log "R369 boot LAN 基线自检：$([ -n "$_i" ] && echo "$_i" || echo '空') → $(gv ip_ap "$D_IP_AP")/$(gv mask "$D_MASK")（uci-defaults 缺失也落地）"
+}
+
+# 入口就绪兜底：与 34_ztjm-entry-guard 同口径、幂等、仅 index_page 一项。
+# 34 仍是 uci-defaults 层唯一写者；这里只在 34 没跑过（index_page 未接管）时
+# 补一次，保证根入口稳定指向本仓 index.html（不假设固件仓原页长什么样）。
+entry_ready_check() {
+	[ -n "${IPKG_INSTROOT:-}" ] && return 0
+	[ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" = "index.html" ] && return 0
+	uci -q set uhttpd.main.index_page='index.html' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
+		[ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+		log "R369 入口就绪自检：index_page 接管为 index.html（幂等校正）"
+	}
 }
 
 # ---------- 应用 ----------
@@ -1078,9 +1180,15 @@ apply() { # apply <role> <是否起看门狗> <是否回滚> <是否强制重灌
 	set_hostname "$role"
 	commit_all
 
-	# reload：只动无线用 wifi reload（不断全网）；动了 IP 才 network reload
-	if need wifi; then wifi reload >/dev/null 2>&1 || wifi up >/dev/null 2>&1; fi
-	[ "$(gv reload_network 1)" = "1" ] && /etc/init.d/network reload >/dev/null 2>&1
+	# R370 / 意见单 P0-⑤：network reload 本身会把无线带起，与 wifi reload 叠加
+	#   会让 VAP 进出桥、DSA 反复 drop/重建 vlan 节点（vid 3073~3088），不断触发
+	#   topology change。故一轮 apply 最多一次重载：能走 network reload 就只走它。
+	_rn=$(gv reload_network 1)
+	if [ "$_rn" = "1" ]; then
+		/etc/init.d/network reload >/dev/null 2>&1
+	else
+		if need wifi; then wifi reload >/dev/null 2>&1 || wifi up >/dev/null 2>&1; fi
+	fi
 	# 只有用户显式开启防火墙时才 reload；策略关闭时 reload 会把刚 stop 的服务拉起
 	[ "$(gv firewall "$D_FIREWALL")" != "0" ] && [ -x /etc/init.d/firewall ] \
 		&& /etc/init.d/firewall reload >/dev/null 2>&1
@@ -1325,6 +1433,7 @@ case "${1:-}" in
 	confirm) confirm ;;
 	show|status) show ;;
 	boot)
+		log "R370 boot 进入（触发点：uci-defaults / S96 / hotplug，三处幂等）"
 		# R328：出厂首次按已存角色强制回灌一次（force=1，不切角色、不起看门狗）；
 		# 用户已通过界面/uci 改过配置（$USERCFG 标记）→ 不 force，绝不回滚用户值。
 		# 两路都只走 apply() 内的 gv() 读取，uci 用户值天然优先。
@@ -1353,6 +1462,10 @@ case "${1:-}" in
 		# R332：apply() 命中"已是目标角色"会提前 already 跳过，而 ebtables/nft
 		# 规则是运行态、重启即失；故每次开机再轻量重下发一次系统策略与防护规则。
 		refresh "$r"
+		# R369：最后兜底 —— 上面任何一步没落地 uci-defaults / index_page / LAN 基线，
+		# 这里按只读真值补齐，不依赖 30/34 脚本是否被 boot 消费过。
+		lan_baseline_selfcheck
+		entry_ready_check
 		;;
 	refresh)
 		# R332：开机 / 无线口晚起时重下发防护，不切角色、不 force、不 reload 网络。

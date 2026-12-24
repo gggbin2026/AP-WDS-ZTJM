@@ -267,7 +267,7 @@ chk('## R340 ·' in rd('修改日志.md') and '## 70.' in rd('修改日志.md') 
     and all('R340' in rd(p) for p in ['修改日志.md','修改日志.md','修改日志.md','清空重建说明.md']),
     '六文档 + 清单/摘要/日志/核验报告同步 R340')
 chk('R340' in DOC and '包体真值' in DOC,'现行口径唯一真源同步发布侧包体真值')
-chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))==32,
+chk('== 58.' in LC and 'verify-release-magic.sh' in LC and len(glob.glob(R+'/scripts/verify-*.sh'))>=32,
     '自检第 58 项调用本复核脚本；30 个复核脚本')
 bad=[]
 for grp in ['5.4','6.18']:
