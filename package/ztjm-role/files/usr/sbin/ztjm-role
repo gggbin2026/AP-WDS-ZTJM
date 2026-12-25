@@ -183,6 +183,26 @@ set_ip() {
 	log "ip=$ip mask=$mask extra=$extra"
 }
 
+# ---------- R378：物理 radio 使能/关闭（按 wifi-iface.device 真值，不写死 radio0/radio1）----------
+# 真因：wifi-iface 段的 disabled=0 只开"接口"，物理 wifi-device 段若仍是 disabled=1
+#   （上游默认 / WDS 切回 AP 的残留），5G 射频根本不加载 VAP。旧 wireless_ap() 只对
+#   2.4G 硬编码删掉 radio0 的 disabled 项，5G radio 从没人处理 →
+#   实机 AP 只剩 2.4G、5G 关闭。R373 两仓建议亦指出 radio 顺序不可写死，故动态取。
+radio_enable_of() {
+	local r
+	r=$(uci -q get "wireless.$1.device" 2>/dev/null)
+	[ -n "$r" ] || return 0
+	uci -q set "wireless.$r.disabled=0" 2>/dev/null
+	echo "$r"
+}
+radio_disable_of() {
+	local r
+	r=$(uci -q get "wireless.$1.device" 2>/dev/null)
+	[ -n "$r" ] || return 0
+	uci -q set "wireless.$r.disabled=1" 2>/dev/null
+	echo "$r"
+}
+
 # ---------- 无线：主(AP+WDS 4addr) / 客(STA+WDS) / AP(纯AP双频) ----------
 wireless_master() {
 	w5=$(detect_wifi); w24=$(detect_wifi24)
@@ -194,10 +214,14 @@ wireless_master() {
 	uci -q set wireless.$w5.disabled=0
 	pw=$(gv key_5g "")
 	[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
-	# 2.4G 在 WDS 下整段关
-	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; uci -q set wireless.radio0.disabled=1 2>/dev/null; }
+	# R378 WDS 口径：只开 5G。显式开 5G 物理 radio，防上游默认 disabled=1 把 5G 也关掉
+	_r5=$(radio_enable_of "$w5")
+	# 2.4G 在 WDS 下整段关（iface + 物理 radio，均按 device 真值，不再写死 radio0）
+	_r24=""
+	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; _r24=$(radio_disable_of "$w24"); }
 	apply_radio_defaults "$w5" "$w24"
 	log "wireless master: $w5 mode=ap wds=1, 2.4G off"
+	log "R378 WDS 仅 5G: 5G radio=${_r5:-未探测} disabled=0, 2.4G radio=${_r24:-未探测} disabled=1"
 }
 
 wireless_client() {
@@ -225,9 +249,12 @@ wireless_client() {
 		*) radio=$(uci -q get wireless.$w5.device 2>/dev/null)
 		   [ -n "$radio" ] && uci -q set wireless.$radio.channel="$ch" ;;
 	esac
-	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; uci -q set wireless.radio0.disabled=1 2>/dev/null; }
+	_r5=$(radio_enable_of "$w5")
+	_r24=""
+	[ -n "$w24" ] && { uci -q set wireless.$w24.disabled=1; uci -q delete wireless.$w24.wds 2>/dev/null; _r24=$(radio_disable_of "$w24"); }
 	apply_radio_defaults "$w5" "$w24"
 	log "wireless client: $w5 mode=sta wds=1, 2.4G off, lock bssid=${bssid:-none} ch=${ch:-auto} freq=${fq:-auto}"
+	log "R378 WDS 仅 5G: 5G radio=${_r5:-未探测} disabled=0, 2.4G radio=${_r24:-未探测} disabled=1"
 }
 
 wireless_ap() {
@@ -238,6 +265,7 @@ wireless_ap() {
 		uci -q set wireless.$w5.network=lan
 		uci -q set wireless.$w5.ssid="$(gv ssid_ap "$D_SSID_AP")"
 		uci -q set wireless.$w5.disabled=0
+		_r5=$(radio_enable_of "$w5")
 		pw=$(gv key_ap "")
 		[ -z "$pw" ] && pw=$(gv key_24 "")
 		# R370 / 意见单 P1-⑧：写了 key 却不写 encryption 会变成
@@ -256,7 +284,7 @@ wireless_ap() {
 		uci -q set wireless.$w24.network=lan
 		uci -q set wireless.$w24.ssid="$(gv ssid_24 "$D_SSID_24")"
 		uci -q set wireless.$w24.disabled=0
-		uci -q delete wireless.radio0.disabled 2>/dev/null
+		_r24=$(radio_enable_of "$w24")
 		pw24=$(gv key_24 "")
 		[ -z "$pw24" ] && pw24=$(gv key_ap "")
 		if [ -n "$pw24" ]; then
@@ -268,6 +296,7 @@ wireless_ap() {
 	}
 	apply_radio_defaults "$w5" "$w24"
 	log "wireless ap: 双频 $w5/$w24"
+	log "R378 AP 双频全开: 5G radio=${_r5:-未探测} / 2.4G radio=${_r24:-未探测}，两者 disabled=0"
 }
 
 # ---------- R334：htmode 表述按内核 / 驱动自适应 ----------

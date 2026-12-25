@@ -58,9 +58,11 @@ chk('if [ -f "$USERCFG" ]; then' in E and 'apply "$r" 0 0 0' in E and 'apply "$r
     'boot 双分支：出厂首次 force 回灌 / 用户改过不 force（R328 改过不回滚）')
 chk("printf 'ntp_mode=%s" in E and 'led_boot=%s' in E and 'htmode_5g=%s' in E,
     'show() 输出 R326 口径，便于真机逐项核验')
-chk('wireless.$w24.disabled=1' in E and 'uci -q set wireless.radio0.disabled=1' in E
-    and 'uci -q delete wireless.radio0.disabled' in E,
-    'WDS 2.4G 关 / 5G 开、AP 双频开：引擎既有口径未破（用户"其它保持不变"）')
+chk('radio_enable_of()' in E and 'radio_disable_of()' in E
+    and '"wireless.$1.device"' in E and '"wireless.$r.disabled=0"' in E
+    and 'R378 AP 双频全开' in E and 'R378 WDS 仅 5G' in E
+    and 'uci -q set wireless.radio0.disabled=1' not in E,
+    'R378 AP 双频全开 / WDS 只开 5G：按 wifi-iface.device 真值动态使能物理 radio，不再写死 radio0')
 chk('wifi reload' in E and 'apply_snooping' in E and 'backup_state' in E,
     '切换引擎既有 reload / Snooping / 备份链未破')
 

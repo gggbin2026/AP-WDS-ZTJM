@@ -26,7 +26,7 @@ grep -q "R373 LAN 基线落地|R376 LAN 落地自愈" "$G" && grep -q '本机不
 # 不变量
 grep -q 'themes/ztjm/header.htm' package/ztjm-suite/Makefile; chk $? "R374 LuCI 主题模板未在 R376 回退（与 5.4 R253 互补）"
 ! grep -q 'uci set luci.main.mediaurlbase' package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm; chk $? "R190/R292 单写者契约不破"
-grep -q '## R376 ·' "$LG" && grep -q '| R376 | 现行 |' "$LG" && grep -q '## R376 · 唯一日志（现行）' "$LG"; chk $? "唯一日志只改增 R376（要点/变更历史/现行节）"
+grep -q '## R376 ·' "$LG" && grep -q '| R376 | 现行 |' "$LG" && grep -q '## R378 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R376 段保留 / 现行节按轮次推进到 R378"
 grep -q 'verify-r376-lan-landing-selfheal.sh' scripts/local-check.sh; chk $? "第 84 项护栏已挂 local-check"
 # ---- 实桩：真跑 lan_landing_log 自愈 ----
 python3 - <<'PY'

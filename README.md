@@ -62,6 +62,9 @@
 | `uci` | OpenWrt 基础配置工具（合包唯一 `DEPENDS`） | 安装器明确报「缺 uci」；标准 OpenWrt 都有 |
 | `opkg` 架构允许 | `opkg print-architecture` 里要有 `all`（noarch `Architecture: all`） | opkg 拒装；可用 `opkg install --force-architecture` 自行评估 |
 | 本地包签名 | `.apk` 未预置公钥时用 `apk add --allow-untrusted` | 报 `UNTRUSTED signature`；一键安装器自动处理 |
+| **无线双频口径（R378）** | AP = 2.4G + 5G **双频全开**；WDS 主/客 = **只开 5G**、2.4G 整段关。引擎按 `wifi-iface.device` 真值动态下发物理 radio 的 `disabled`，不写死 `radio0`/`radio1`；`wifi status` 与 `uci show wireless \| grep disabled` 可核 |
+| **LED 灯颜色（R378 用户拍板）** | **归固件仓**：编译期 DTS `default-state` + aliases 归一。主题包不写 `brightness`、不设 `trigger`、不改 DTS，`option led_boot 'green'` 只是只读口径声明 |
+| **装到已带 `luci-base` 的系统（R377）** | 包内 `/www/index.html` 与 `luci-base` 同名 → `opkg` 报 `check_data_file_clashes` | 用 `opkg install --force-reinstall --force-overwrite <包>` 或一键安装器（已带该参数）；**不要**手删 `luci-base` 文件、不要卸包 |
 | 无外网设备装 `.apk` | 安装期停用 feed 索引（一键安装器自动备份+恢复） | 刷 `packages.adb unexpected end of file` / `wget Operation not permitted` warning |
 | 剩余空间 | 包体约 130~140 KB，解包后数百 KB | opkg/apk 报空间不足 |
 
@@ -69,6 +72,7 @@
 
 - **`uhttpd` / LuCI**：静态界面与 CGI 由 Web 服务器托管。没有它时**包仍能装、CLI 引擎仍可切角色**，但界面需先有 LuCI；装后能力体检会如实打印。
 - CGI 可执行位、`uhttpd.main.cgi_prefix=/cgi-bin`、根入口 `index_page` **都由包内 30/33/34 脚本只在缺时补齐**，不用手改。
+- **怎么查「主题有没有编进固件」（R377）**：固件仓接线是**把 ipk 解包进 `openwrt/files/`**，不走 `opkg install`，所以 `opkg list-installed | grep ztjm` 为空是**正常的，不能当判据**。看文件真值：`ls -l /www/cgi-bin/ztjm-entry /www/cgi-bin/ztjm-data /usr/sbin/ztjm-role /usr/lib/ztjm/ztjm-entry-index.html`，`grep -q ztjm-entry /www/index.html && echo 入口页OK`，`uci get uhttpd.main.index_page`，`ls /usr/lib/lua/luci/view/themes/ztjm/`，`head -30 /var/log/ztjm-role.log`。前者缺 → 接线没落地，回固件仓重编，不用在实机装包。
 
 ### ③ 可选插件（缺了不阻断安装，只降级对应功能）
 

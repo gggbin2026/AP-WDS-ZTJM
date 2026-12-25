@@ -123,8 +123,12 @@ else
   command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径）"
   # R366：任意 OpenWrt 装前只核最基础能力，不替用户装别的包、不改 feed 配置。
   command -v uci >/dev/null 2>&1 || die "缺 uci（OpenWrt 基础配置工具，装包前请先具备）"
-  opkg install --force-reinstall "$PKG" >/dev/null 2>&1 \
-    || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够"
+  # R377：装到已带 luci-base 的运行时系统时，包内 /www/index.html 与 luci-base
+  # 同名 → opkg check_data_file_clashes 拒绝安装。--force-overwrite 是 opkg 对该
+  # 检查的官方解法（覆盖他包同名文件）；随后 postinst/33/34 会按"只补缺/覆盖
+  # 非本仓页"同口径自愈，不手动删 luci-base 文件、不卸载任何包。
+  opkg install --force-reinstall --force-overwrite "$PKG" >/dev/null 2>&1 \
+    || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够；若报 check_data_file_clashes 请确认 opkg 支持 --force-overwrite"
 fi
 restore_repos
 say "安装完成（本次 apk add 未拉任何 feed 索引，无 UNTRUSTED 报错）"

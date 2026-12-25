@@ -1252,6 +1252,10 @@ echo "== 83. R375 LuCI 后台边界 / 红灯观察窗口 / 验收串（5.4 R253 
 sh scripts/verify-r375-luci-boundary.sh || fail=1
 echo "== 84. R376 LAN 落地自愈 / 事件兜底 / cgi_prefix 复检（5.4 R256 建议） =="
 sh scripts/verify-r376-lan-landing-selfheal.sh || fail=1
+echo "== 85. R377 luci-base 文件冲突 / force-overwrite / 编进固件核验串 =="
+sh scripts/verify-r377-force-overwrite.sh || fail=1
+echo "== 86. R378 AP 双频全开 / WDS 只开 5G / LED 归固件仓 =="
+sh scripts/verify-r378-dualband-radio.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

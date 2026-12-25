@@ -82,7 +82,8 @@ chk('本界面任何修改保存，需先正确登录系统后台后才能修改
 
 # ---- 形态 2：ipk 常规 ----
 reset(); r=run([IPK]); c=calls()
-chk(r.returncode==0 and '--force-reinstall' in c and IPK in c,'桩 2：ipk 形态 opkg --force-reinstall 本地包')
+chk(r.returncode==0 and '--force-reinstall' in c and '--force-overwrite' in c and IPK in c,
+    '桩 2：ipk 形态 opkg --force-reinstall --force-overwrite（解 luci-base /www/index.html 冲突）')
 chk(rd(REPOS)==REPOS_ORIG and not os.path.exists(BAK),'桩 2：ipk 形态不动 repositories')
 chk(os.path.isfile(os.path.join(T,'postinst.ran')),'桩 2：ipk 形态同样补跑收敛链')
 
