@@ -34,29 +34,31 @@ I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
 RM=rd('README.md'); GEN=rd('scripts/gen-release-notes.sh'); CL=rd('修改日志.md'); LC=rd('scripts/local-check.sh')
 
 # ---- 1. 分流 CGI 静态断言 ----
-chk('CHOSEN=$STATE/ui-entry-chosen' in CGI and 'cat "$STATE/role"' in CGI
+chk('cat "$STATE/role"' in CGI and 'INTENT=0' in CGI
     and 'Status: 302 Found' in CGI and 'Location: %s' in CGI
     and 'Cache-Control: no-store' in CGI and 'HTTP_COOKIE' in CGI
     and 'http-equiv="refresh"' not in CGI and 'redir "$LUCI"' in CGI,
-    'R363 分流 CGI：sysauth 登录闸 + 只读真值 + 单次 302 + 无 meta refresh 回环 + 禁缓存')
-chk(re.search(r'ap\)\s+TGT=/luci-static/ztjm/ap\.htm',CGI) is not None
-    and re.search(r'master\|client\)\s+TGT=/luci-static/ztjm/wds\.htm',CGI) is not None
-    and '*)             TGT=$ADMIN' in CGI and 'TGT=$ADMIN' in CGI,
-    '分流表：ap→ap.htm、master|client→wds.htm、无标记/未知→admin.htm')
+    'R384 分流 CGI：后台意图闸 + 只读角色真值 + 单次 302 + 无 meta refresh 回环 + 禁缓存')
+chk(re.search(r'master\|client\)\s+TGT=/luci-static/ztjm/wds\.htm',CGI) is not None
+    and '*)             TGT=/luci-static/ztjm/ap.htm' in CGI
+    and 'TGT=$ADMIN' in CGI and 'SKIP_ROLE=1' in CGI,
+    'R384 分流表：ap/未知→ap.htm、master|client→wds.htm、显式后台意图→admin.htm')
 CODE=[l for l in CGI.splitlines() if l.strip() and not l.lstrip().startswith('#')]
 chk(not any(re.search(r'(^|[;&|\s])(uci|opkg|apk|wifi|/etc/init\.d/)\s',l) or 'index_page=' in l for l in CODE),
     '分流 CGI 红线：不写 uci / 不启服务 / 不改 index_page 配置 / 不碰 wireless / 不装包')
-chk('ui-entry-pending' in ENG and ': > "$STATE/ui-entry-pending"' in ENG
-    and 'apply "$1" 1 0' in ENG and 'apply_lan_pending' in ENG,
-    'R363 引擎：用户主动切换只写 ui-entry-pending + apply_lan_pending 串行 LAN 应用')
+chk('apply "$1" 1 0' in ENG and 'apply_lan_pending' in ENG
+    and ': > "$STATE/ui-entry-pending"' not in ENG
+    and 'rm -f "$STATE/role-unconfirmed" "$STATE/ui-entry-chosen" "$STATE/ui-entry-pending"' in ENG,
+    'R384 引擎：切换即 apply + 清理旧 chosen/pending 标记；apply_lan_pending 串行 LAN 应用')
 # boot / refresh / rollback 分支不得写标记
 seg=ENG[ENG.index('# ---------- 入口 ----------'):]
 boot=seg[seg.index('\tboot)'):seg.index('\trefresh)')]
 chk('ui-entry-pending' in boot and 'ui-entry-chosen' in boot
-    and 'ui-entry-pending → ui-entry-chosen' in boot
+    and 'ui-entry-pending → ui-entry-chosen' not in boot
     and '--rollback)' in seg and 'ui-entry-chosen' not in seg[seg.index('refresh)'):]
-    and ': > "$STATE/ui-entry-pending"' not in boot,
-    'R363 引擎：仅 boot 收敛（选模式后已重启）把 pending 提升为 chosen；refresh/回滚不写')
+    and ': > "$STATE/ui-entry-pending"' not in boot
+    and 'apply "$r" 0 0 1' in boot and 'role-unconfirmed' not in boot.split('refresh')[0],
+    'R384 引擎：boot 默认 AP 直接 apply force=1，不再标 role-unconfirmed / 提升 chosen')
 
 # ---- 2. 入口页与自愈 ----
 for n,t in [('index.html',IDX),('ztjm.html',ZTJ),('自愈模板',TPL)]:
@@ -119,23 +121,31 @@ try:
             env=dict(os.environ,HTTP_COOKIE='sysauth=stub'))
         m=re.search(r'Location: (\S+)',r.stdout)
         return r.returncode,(m.group(1) if m else ''),r.stdout
-    cases=[('首刷无标记+无角色',False,None,'/luci-static/ztjm/admin.htm'),
-           ('首刷无标记+继承 ap',False,'ap','/luci-static/ztjm/admin.htm'),
+    cases=[('首刷无标记+无角色',False,None,'/luci-static/ztjm/ap.htm'),
+           ('首刷无标记+继承 ap',False,'ap','/luci-static/ztjm/ap.htm'),
            ('切换过 AP',True,'ap','/luci-static/ztjm/ap.htm'),
            ('切换过 WDS 主',True,'master','/luci-static/ztjm/wds.htm'),
            ('切换过 WDS 客',True,'client','/luci-static/ztjm/wds.htm'),
-           ('切换过+未知角色',True,'weird','/luci-static/ztjm/admin.htm'),
-           ('切换过+角色文件缺失',True,None,'/luci-static/ztjm/admin.htm')]
+           ('切换过+未知角色',True,'weird','/luci-static/ztjm/ap.htm'),
+           ('切换过+角色文件缺失',True,None,'/luci-static/ztjm/ap.htm')]
     for nm,ch,ro,want in cases:
         rc,loc,out=go(ch,ro)
         chk(rc==0 and loc==want and 'no-store' in out and 'http-equiv="refresh"' not in out,
-            'R363 实桩 根入口分流「'+nm+'」→ '+want+'（单次 302 无回环）')
+            'R384 实桩 根入口分流「'+nm+'」→ '+want+'（单次 302 无回环）')
     # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台
     anon=subprocess.run(['sh',p],capture_output=True,text=True,
         env=dict(os.environ,HTTP_COOKIE='')).stdout
-    chk('Location: /cgi-bin/luci' in anon and 'http-equiv="refresh"' not in anon
-        and '/luci-static/ztjm/ap.htm' not in anon,
-        'R363 实桩 未登录 → LuCI sysauth 登录页，绝不直达模式页/不回环')
+    chk('Location: /luci-static/ztjm/ap.htm' in anon and 'http-equiv="refresh"' not in anon
+        and 'Location: /cgi-bin/luci' not in anon,
+        'R384 实桩 裸根 IP 未登录 → 默认 AP 界面，不登录/不回环')
+    adm=subprocess.run(['sh',p],capture_output=True,text=True,
+        env=dict(os.environ,HTTP_COOKIE='',QUERY_STRING='admin=1')).stdout
+    chk('Location: /cgi-bin/luci' in adm and os.path.isfile(STATE+'/login-pending'),
+        'R384 实桩 显式后台意图 ?admin=1 未登录 → LuCI 登录页 + login-pending 标记')
+    ok=subprocess.run(['sh',p],capture_output=True,text=True,
+        env=dict(os.environ,HTTP_COOKIE='sysauth_http=stub',QUERY_STRING='admin=1')).stdout
+    chk('Location: /luci-static/ztjm/admin.htm' in ok and not os.path.isfile(STATE+'/login-pending'),
+        'R384 实桩 sysauth_http + admin=1 → 系统后台（标记已消费，不循环）')
     # 入口页 meta → CGI → 目标页 → 目标页侧栏可回后台且无对方入口
     m=re.search(r'url=(/cgi-bin/ztjm-entry)',IDX)
     chk(m is not None,'实桩 入口页 meta refresh 指向 /cgi-bin/ztjm-entry')

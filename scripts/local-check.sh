@@ -1264,6 +1264,10 @@ echo "== 89. R381 独立安装到普通 OpenWrt 端到端全链路核验（装�
 sh scripts/verify-r381-e2e-install.sh || fail=1
 # R382：信任锚让 apk add 零参数，detached 才显式降级
 sh scripts/verify-r382-apk-trust.sh || fail=1
+# R383：LuCI 点一下上传安装，两格式零命令成功
+sh scripts/verify-r383-zero-command-install.sh || fail=1
+echo "== 92. R384 5.4.213 备份对齐 / 默认 AP 界面 / 主客 IP 随切 / 清单与主页 =="
+sh scripts/verify-r384-baseline-align.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

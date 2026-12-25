@@ -95,6 +95,12 @@
   function requireLogin() {
     ztjmLuciPathGuard();
     if (document.documentElement.hasAttribute('data-no-auth')) return;
+    /* R384：输 IP 默认就是 AP 界面，模式页只读展示、免登录；仅系统后台页要 sysauth。
+       写 / 存 / 切换类动作仍由 ztjm-role CGI 的 admin_gate 拦截，不静默放行。 */
+    try {
+      var _scope = (document.body && document.body.getAttribute('data-ztjm-scope')) || '';
+      if (_scope && _scope !== 'admin') return;
+    } catch (e) {}
     try {
       var k = 'ztjm-login-redirect';
       if (ztjmAuthed(ztjmData())) {

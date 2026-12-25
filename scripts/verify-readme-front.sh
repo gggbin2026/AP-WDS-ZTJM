@@ -49,7 +49,7 @@ keys=['ip_master','ip_client','ip_ap','mask','gw','extra_ip','ssid_5g','ssid_ap'
 missing=[k for k in keys if k not in RM]
 chk(not missing, f'README 配置介绍覆盖 {len(keys)} 个关键配置项'+('；缺 '+','.join(missing) if missing else ''))
 for k,v in [('ip_master','172.10.10.241'),('ip_client','172.10.10.242'),('mask','255.255.252.0'),
-            ('ssid_5g','WDS_AP'),('poll_interval','5'),('rollback_sec','30'),('dhcp_snooping','1')]:
+            ('ssid_5g','WDS-Z'),('poll_interval','5'),('rollback_sec','30'),('dhcp_snooping','1')]:
     chk(("option %s '%s'"%(k,v)) in CFG and ('`%s`'%k in RM) and (v in RM),
         '配置表默认值与 /etc/config/ztjm 真值一致：%s=%s'%(k,v))
 chk('uci set ztjm.global' in RM and 'uci commit ztjm' in RM, '给出可 copy 的 uci 改配置示例')

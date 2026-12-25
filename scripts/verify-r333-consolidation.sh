@@ -36,8 +36,8 @@ chk('## 最新修复日志（R351' in RM and '### 历史 · R333' in RM and RM.i
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
 chk(len(rows)>=10,'首页「重要配置清单（标红速览）」≥10 行（R332 7 行 + NTP/主机名细化 + R351 版本带 + R359 后台登录闸 + R361 自行安装）')
 chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','NTP 客户端','服务端 `172.10.10.254`',
-    '有 DHCP 服务器就自动获得','回退静态','AP` + 完整 MAC','DTS/BDF','其余全部配置由本主题仓的安装包解决']),
-    '标红块与清单含现行全部真值：NTP .254 / DHCP 回退 / AP+MAC / 两仓只精简 / 配置全由主题包')
+    'R384 起三态','`AP_WIFI`','`WDS-Z`','DTS/BDF','其余全部配置由本主题仓的安装包解决']),
+    '标红块与清单含现行全部真值：NTP .254 / R384 三态 static / 备份 SSID / 两仓只精简 / 配置全由主题包')
 chk('NTP 客户端指 `172.10.10.241`' not in RM and 'NTP 客户端 `172.10.10.241`' not in RM,
     '首页无 R333 误改的 NTP .241 口径（R335 勘误回正 .254）')
 chk('本轮修复 / 装完找不到设备' in RM and '修改日志.md' in RM,
@@ -45,26 +45,26 @@ chk('本轮修复 / 装完找不到设备' in RM and '修改日志.md' in RM,
 
 # ---- 2. 下载页提示（含桩生成） ----
 chk('🔴 装完必读：IP / DHCP / NTP 都会变' in GEN and '装完 IP 变了 / 找不到设备' in GEN
-    and all(k in GEN for k in ['172.10.10.241','自动获得','AP` + 完整 MAC','DHCP 服务端被关','255.255.252.0']),
-    'gen-release-notes.sh 有「🔴 装完必读」段 + 重要的事导航行 + IP/DHCP/NTP/AP+MAC 真值')
+    and all(k in GEN for k in ['172.10.10.241','三态','AP_WIFI','DHCP 服务端被关','255.255.252.0']),
+    'gen-release-notes.sh 有「🔴 装完必读」段 + 重要的事导航行 + IP/DHCP/NTP/备份 SSID 真值')
 T=tempfile.mkdtemp(prefix='ztjm-r333-notes-')
 try:
     for n in ['ztjm-suite_1.0.999-r1_all.ipk','ztjm-suite-1.0.999-r1.apk']: open(T+'/'+n,'wb').write(b'x')
     r=subprocess.run(['sh','scripts/gen-release-notes.sh','1.0.999','gggbin2026/AP-WDS-ZTJM',T],capture_output=True,text=True)
     notes=rd(T+'/RELEASE_NOTES.md')
     chk(r.returncode==0 and '## 🔴 装完必读' in notes
-        and all(k in notes for k in ['172.10.10.241','自动获得','回退静态','DHCP 服务端被关',
-            'AP` + 完整 MAC','172.10.10.100','Ctrl+F5']),
-        '下载页桩实生成：装完必读段含 .241 / 自动获得 / 回退 / 同段示例 / AP+MAC / 强刷')
+        and all(k in notes for k in ['172.10.10.241','三态','AP_WIFI','DHCP 服务端被关',
+            '172.10.10.100','Ctrl+F5']),
+        '下载页桩实生成：装完必读段含 .241 / R384 三态 static / 备份 SSID / 同段示例 / 强刷')
 finally: shutil.rmtree(T,ignore_errors=True)
 
 # ---- 3. 代码与接线 ----
-chk('D_NTP=172.10.10.254' in E and 'D_LAN_PROTO=dhcp_fallback' in E
+chk('D_NTP=172.10.10.254' in E and 'D_LAN_PROTO=static' in E
     and "option ntp '172.10.10.254'" in U30 and "option ntp_client '172.10.10.254'" in U30
-    and "option lan_proto 'dhcp_fallback'" in U30,
-    'NTP 服务端与客户端 .254（R335 勘误回正，引擎 + 出厂配置）；lan_proto 默认 dhcp_fallback')
-chk('mac_id()' in E and 'hn="AP-$mid"' in E and 'R334: AP / WDS_Z 主 / WDS_C 客' in E,
-    'AP 主机名 = AP + 完整 MAC')
+    and "option lan_proto 'static'" in U30,
+    'NTP 服务端与客户端 .254（R335 勘误回正，引擎 + 出厂配置）；lan_proto R384 默认 static')
+chk('mac_id()' in E and 'hn="AP" ;;' in E and 'R384 备份真值' in E,
+    'R384 AP 主机名 = AP（备份真值）')
 chk('lan_fallback_check()' in E and 'proto=dhcp' in E and '$STATE/lan-fallback' in E
     and '169\\.254' in E and '/sbin/ifup lan' in E,
     '有 DHCP 自动获得 / 无 DHCP 回退 .241 的引擎逻辑齐（排除 169.254 自协商）')
@@ -75,8 +75,8 @@ chk('lan_proto' in E and 'dhcp_fallback|static' in E and 'lan_fallback_check' in
     'lan_proto 进配置白名单 + 校验 + refresh 重下发链')
 chk('ztjm-role refresh' in HOT and '99-ztjm-lan-fallback' in MK and 'INSTALL_DIR) $(1)/etc/hotplug.d/iface' in MK,
     'hotplug 快速响应（只调 refresh，不重复逻辑）+ 合包装机')
-chk(all(k in I5+I6 for k in ['34 项映射齐','R335 NTP 服务端未回正 .254','R333 LAN DHCP 回退口径缺失',
-    'R333 AP+MAC 主机名缺失','R333 无 DHCP 回退逻辑缺失','R333 hotplug 快速响应缺失',
+chk(all(k in I5+I6 for k in ['34 项映射齐','R335 NTP 服务端未回正 .254','R384 LAN static 口径缺失',
+    'R384 AP 主机名缺失','R333 无 DHCP 回退逻辑缺失','R333 hotplug 快速响应缺失',
     'etc/hotplug.d/iface/99-ztjm-lan-fallback']),
     '两接线主件 34 项映射 + 各 5 条 R333 硬断言（装进旧包拒编）')
 
@@ -167,11 +167,11 @@ esac\n'''
     chk('add_list system.ntp.server=172.10.10.254' in ul and 'ntp client: 172.10.10.254' in lg
         and 'set system.ntp.enable_server=0' in ul,
         '实桩 NTP 客户端指向 172.10.10.254，关本机 NTP 服务端')
-    # 4.6 AP 主机名 AP+完整 MAC
+    # 4.6 AP 主机名（R384 备份真值）
     os.makedirs(T+'/net/br-lan',exist_ok=True); open(T+'/net/br-lan/address','w').write('aa:bb:cc:dd:ee:ff\n')
     env=reset('ap'); run(env,'host','ap'); ul=open(T+'/uci.log').read()
-    chk('set system.@system[0].hostname=AP-AABBCCDDEEFF' in ul,
-        '实桩 AP 主机名 = AP + 完整 MAC（AP-AABBCCDDEEFF，多台不重名）')
+    chk('set system.@system[0].hostname=AP' in ul,
+        '实桩 AP 主机名 = AP（R384 备份真值；本机 MAC 由界面设备卡区分多台）')
     # 4.7 校验拒非法 lan_proto
 finally: shutil.rmtree(T,ignore_errors=True)
 

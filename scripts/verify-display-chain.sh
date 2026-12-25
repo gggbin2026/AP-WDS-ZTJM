@@ -111,20 +111,20 @@ try:
     # 🔴 R363 用户口径：刷机后第一次输 IP 务必先见登录界面，登录正确才进后台；
     #    且 302 不再带 <meta refresh>（R338 双保险是「每秒都在刷新」回环源）。
     a=runent_anon()
-    chk('Status: 302' in a and '/cgi-bin/luci' in a and 'http-equiv="refresh"' not in a,
-        'R363 实桩 未登录 → LuCI sysauth 登录页，且无 meta refresh 回环')
-    chk('/luci-static/ztjm/ap.htm' not in a and '/luci-static/ztjm/wds.htm' not in a,
-        'R363 实桩 未登录绝不直达模式页（选模式在后台、登录后）')
-    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
-        'R354 实桩 已登录+首刷（无 chosen）→ 后台 admin.htm 302')
+    chk('Status: 302' in a and '/luci-static/ztjm/ap.htm' in a and 'http-equiv="refresh"' not in a,
+        'R384 实桩 裸根 IP 未登录 → 默认 AP 界面，无 meta refresh 回环')
+    chk('/cgi-bin/luci' not in a,
+        'R384 实桩 裸根 IP 未登录绝不强制去登录页（登录只在后台路径）')
+    o=runent(); chk('Status: 302' in o and '/luci-static/ztjm/ap.htm' in o,
+        'R384 实桩 已登录+首刷（无 chosen）→ 默认 AP 界面 302')
     o=runent(True,'master'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
         'R354 实桩 WDS 主 → wds.htm 302')
     o=runent(True,'client'); chk('Status: 302' in o and '/luci-static/ztjm/wds.htm' in o,
         'R354 实桩 WDS 客 → wds.htm 302')
     o=runent(True,'ap'); chk('Status: 302' in o and '/luci-static/ztjm/ap.htm' in o,
         'R354 实桩 AP → ap.htm 302')
-    o=runent(True,'weird'); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
-        'R354 实桩 未知角色 → 保守回后台')
+    o=runent(True,'weird'); chk('Status: 302' in o and '/luci-static/ztjm/ap.htm' in o,
+        'R384 实桩 未知角色 → 保守回默认 AP 界面')
     # 目标缺 → 回退后台不白屏
     q=W+'/luci-static/ztjm/ap.htm'
     if os.path.exists(q): os.remove(q)

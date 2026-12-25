@@ -27,9 +27,9 @@ D_IP_CLIENT=172.10.10.242
 D_IP_AP=172.10.10.241
 D_MASK=255.255.252.0
 D_GW=172.10.10.241
-D_SSID_5G=WDS_AP
-D_SSID_AP=AP
-D_SSID_24=AP
+D_SSID_5G=WDS-Z
+D_SSID_AP=AP_WIFI
+D_SSID_24=AP_WIFI
 D_EXTRA_IP=172.10.10.254
 D_NTP=172.10.10.254
 # R326 出厂口径：NTP 客户端 / 24h / 开机绿灯 / 只 AX / 28 dBm / 自动信道 / 5G 160M / 2.4G 40M
@@ -50,7 +50,7 @@ D_IPV6=0
 D_STP=1
 D_SNOOP=1
 # R333：LAN 地址获取方式。dhcp_fallback=上游有 DHCP 服务器自动获得、无 DHCP 回退静态；static=旧固化行为
-D_LAN_PROTO=dhcp_fallback
+D_LAN_PROTO=static
 
 mkdir -p "$STATE" 2>/dev/null
 
@@ -118,13 +118,15 @@ set_hostname() {
 	suf=$(mac_suffix)
 	mid=$(mac_id)
 	case "$role" in
-		ap)     hn="AP-$mid" ;;
-		master) hn="WDS_Z-$mid" ;;
-		client) hn="WDS_C-$mid" ;;
+		ap)     hn="AP" ;;
+		master) hn="WDS-Z" ;;
+		client) hn="WDS-K" ;;
 		*)      hn="ztjm-$suf" ;;
 	esac
+	# R384：按 5.4.213 备份文件真值（AP / WDS-Z / WDS-K）。备注要求「设备名称 AP+设备MAC」，
+	#   MAC 由本机真值 mac_id() 提供、界面设备信息卡展示；主机名本身不写备份文件里的 MAC。
 	uci -q set system.@system[0].hostname="$hn" 2>/dev/null
-	log "hostname=$hn (R334: AP / WDS_Z 主 / WDS_C 客，均带完整 MAC 多台区分)"
+	log "hostname=$hn (R384 备份真值: AP / WDS-Z 主 / WDS-K 客；本机 MAC=$mid 供界面区分多台)"
 }
 
 # ---------- IP 固化 ----------
@@ -213,7 +215,13 @@ wireless_master() {
 	uci -q set wireless.$w5.ssid="$(gv ssid_5g "$D_SSID_5G")"
 	uci -q set wireless.$w5.disabled=0
 	pw=$(gv key_5g "")
-	[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+	# R384 备份真值：WPA2-PSK 强制 CCMP(AES)，key 与 encryption 始终配套
+	if [ -n "$pw" ]; then
+		uci -q set wireless.$w5.key="$pw"
+		uci -q set wireless.$w5.encryption=psk2+ccmp
+	else
+		uci -q set wireless.$w5.encryption=none
+	fi
 	# R378 WDS 口径：只开 5G。显式开 5G 物理 radio，防上游默认 disabled=1 把 5G 也关掉
 	_r5=$(radio_enable_of "$w5")
 	# 2.4G 在 WDS 下整段关（iface + 物理 radio，均按 device 真值，不再写死 radio0）
@@ -234,7 +242,13 @@ wireless_client() {
 	uci -q set wireless.$w5.ssid="$(gv ssid_5g "$D_SSID_5G")"
 	uci -q set wireless.$w5.disabled=0
 	pw=$(gv key_5g "")
-	[ -n "$pw" ] && uci -q set wireless.$w5.key="$pw"
+	# R384 备份真值：WPA2-PSK 强制 CCMP(AES)
+	if [ -n "$pw" ]; then
+		uci -q set wireless.$w5.key="$pw"
+		uci -q set wireless.$w5.encryption=psk2+ccmp
+	else
+		uci -q set wireless.$w5.encryption=none
+	fi
 	# ---- R301：锁定搜索到的主端（BSSID + 信道/频率），避免客户端自己乱扫 ----
 	# 三项都来自 scan 的真实结果，写到 /etc/config/ztjm 后由这里读取；
 	# 用户手填 SSID 没选中扫描结果时，三个值为空 → 主动清掉 bssid，回退驱动自动扫描。
@@ -273,7 +287,7 @@ wireless_ap() {
 		#   无密码显式 none，二者始终配套。
 		if [ -n "$pw" ]; then
 			uci -q set wireless.$w5.key="$pw"
-			uci -q set wireless.$w5.encryption=psk2
+			uci -q set wireless.$w5.encryption=psk2+ccmp
 		else
 			uci -q set wireless.$w5.encryption=none
 		fi
@@ -289,7 +303,7 @@ wireless_ap() {
 		[ -z "$pw24" ] && pw24=$(gv key_ap "")
 		if [ -n "$pw24" ]; then
 			uci -q set wireless.$w24.key="$pw24"
-			uci -q set wireless.$w24.encryption=psk2
+			uci -q set wireless.$w24.encryption=psk2+ccmp
 		else
 			uci -q set wireless.$w24.encryption=none
 		fi
@@ -1507,13 +1521,10 @@ case "${1:-}" in
 		fi
 		: > "$LOCK" 2>/dev/null
 		apply "$1" 1 0
-		# 🔴 R363 用户口径：后台选模式 → 保存重启 → 再输 IP 才进对应模式界面。
-		# 故用户切模式只写 ui-entry-pending；由下次 boot 收敛提升为 ui-entry-chosen，
-		# 「没重启就想跳模式页」不成立。boot 收敛/回滚/refresh 都不写。
+		# R384：输 IP 默认按 /etc/ztjm/role 真值进模式页，不再需要"选模式→重启→chosen"闸。
+		# 切角色即下发无线/IP/主机名，重启由后台按钮或用户自行决定；清掉旧包残留标记。
 		mkdir -p "$STATE" 2>/dev/null
-		# R365：后台选定模式后，首刷"未选定"状态解除；下次 boot 起才按角色下发无线。
-		rm -f "$STATE/role-unconfirmed" "$STATE/ui-entry-chosen" 2>/dev/null
-		: > "$STATE/ui-entry-pending" 2>/dev/null
+		rm -f "$STATE/role-unconfirmed" "$STATE/ui-entry-chosen" "$STATE/ui-entry-pending" 2>/dev/null
 		rm -f "$LOCK" 2>/dev/null
 		;;
 	--rollback) apply "${2:-}" 0 1 ;;
@@ -1530,21 +1541,14 @@ case "${1:-}" in
 		r=$(cat "$ROLE" 2>/dev/null)
 		# R363：STATE 是真值落点，uci-defaults 可能被跳过 → 无条件先建。
 		mkdir -p "$STATE" 2>/dev/null
-		# R365：首刷补 ap 基线并标"模式未选定"；后台选模式会删该标记。
-		[ -n "$r" ] || { echo ap > "$ROLE" 2>/dev/null; r=ap; : > "$STATE/role-unconfirmed" 2>/dev/null; }
-		# R363：只有「用户切过模式 + 系统已重启」才把根入口分流切到模式页；
-		# 首刷无 pending → 无 chosen → ztjm-entry 登录后仍进系统后台 admin.htm。
-		if [ -f "$STATE/ui-entry-pending" ]; then
-			: > "$STATE/ui-entry-chosen" 2>/dev/null
-			rm -f "$STATE/ui-entry-pending" 2>/dev/null
-			log "R363 boot 提升 ui-entry-pending → ui-entry-chosen（选模式后已重启）"
-		fi
-		if [ -f "$STATE/role-unconfirmed" ]; then
-			apply_lan_baseline
-		elif [ -f "$USERCFG" ]; then
+		# R384：首刷默认 AP —— 缺角色补 ap，直接走 apply() 下发 AP 无线/IP/主机名，
+		#   不再标 role-unconfirmed「模式未选定」（那会让首刷无线停在 OpenWrt 默认）。
+		[ -n "$r" ] || { echo ap > "$ROLE" 2>/dev/null; r=ap; }
+		rm -f "$STATE/role-unconfirmed" "$STATE/ui-entry-chosen" "$STATE/ui-entry-pending" 2>/dev/null
+		if [ -f "$USERCFG" ]; then
 			[ -n "$r" ] && { apply "$r" 0 0 0; log "boot 收敛(用户配置优先，不 force) $r"; }
 		else
-			[ -n "$r" ] && { apply "$r" 0 0 1; log "boot 收敛(出厂首次 force) $r"; }
+			[ -n "$r" ] && { apply "$r" 0 0 1; log "boot 收敛(出厂首次 force，默认 AP 界面) $r"; }
 		fi
 		# R332：apply() 命中"已是目标角色"会提前 already 跳过，而 ebtables/nft
 		# 规则是运行态、重启即失；故每次开机再轻量重下发一次系统策略与防护规则。

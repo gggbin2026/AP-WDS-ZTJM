@@ -30,7 +30,7 @@ chk(all(k in E for k in ['CFG_KEYS=','USERCFG=$STATE/user-config','cfgget()','cf
     'net_hint()','key_ok()','cfgget) cfgget','cfgsave) cfgsave']),
     '引擎：白名单 CFG_KEYS / cfgget / cfgsave / 校验 / 同段提示 / 入口动作齐')
 chk('if [ -f "$USERCFG" ]; then' in E and 'apply "$r" 0 0 0; log "boot 收敛(用户配置优先，不 force)' in E
-    and 'apply "$r" 0 0 1; log "boot 收敛(出厂首次 force)' in E,
+    and 'apply "$r" 0 0 1; log "boot 收敛(出厂首次 force，默认 AP 界面)' in E,
     'boot 双分支：用户改过不 force（不回滚）/ 出厂首次 force 回灌')
 chk('先全量校验再落盘' in E and 'uci commit ztjm' in E and ': > "$USERCFG"' in E
     and '"need_reboot":%s' in E and '"net_changed":%s' in E,
@@ -38,8 +38,8 @@ chk('先全量校验再落盘' in E and 'uci commit ztjm' in E and ': > "$USERCF
 chk(all(k in CGI for k in ['post_body()','post_cfg_lines()','qs cfgget','qs cfgsave','qs reboot',
     '/usr/sbin/ztjm-role cfgsave "$TMPF"','"重启须用 POST"']),
     'CGI：cfgget/cfgsave/reboot 三分支 + POST body 不进 URL/日志')
-chk('SSID5=${SSID5:-WDS_AP}' in CGI and 'SSIDA=${SSIDA:-AP}' in CGI,
-    'CGI 无参页面旧值兜底同步 R326 口径（WDS_AP/AP）')
+chk('SSID5=${SSID5:-WDS-Z}' in CGI and 'SSIDA=${SSIDA:-AP_WIFI}' in CGI,
+    'CGI 无参页面旧值兜底同步 R326 口径（WDS-Z/AP_WIFI）')
 
 # ---- 2. 静态：12 页徽标 / 4 套配置页 / 去重 ----
 chk(len(PAGES)==12 and all(rd(f).count('data-cfg-dirty')==1 for f in PAGES),
@@ -86,7 +86,7 @@ exit 0
     os.chmod(T+'/bin/uci',0o755)
     base={'ztjm.global.ip_master':'172.10.10.241','ztjm.global.ip_client':'172.10.10.242',
       'ztjm.global.ip_ap':'172.10.10.241','ztjm.global.mask':'255.255.252.0',
-      'ztjm.global.gw':'172.10.10.241','ztjm.global.ssid_5g':'WDS_AP',
+      'ztjm.global.gw':'172.10.10.241','ztjm.global.ssid_5g':'WDS-Z',
       'ztjm.global.ssid_ap':'AP','ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_mode':'client',
       'ztjm.global.poll_interval':'5','ztjm.global.lan_proto':'static','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
       'network.lan.ipaddr':'172.10.10.241'}
@@ -114,7 +114,7 @@ esac\n'''
     try: d=json.loads(r.stdout)
     except Exception: d={}
     chk(r.returncode==0 and d.get('ok') is True and d.get('user_config')==0
-        and d['keys']['ssid_5g']=='WDS_AP' and d['keys']['ntp']=='172.10.10.254'
+        and d['keys']['ssid_5g']=='WDS-Z' and d['keys']['ntp']=='172.10.10.254'
         and d['keys']['htmode_5g']=='HE160' and len(d['keys'])>=35
         and '请把管理电脑 IP 设为与设备同段' in d.get('net_hint',''),
         '桩 cfgget：合法 JSON / 出厂真值 35+ 项 / 同段提示 / user_config=0')

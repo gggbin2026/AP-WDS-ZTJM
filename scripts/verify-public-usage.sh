@@ -40,7 +40,7 @@ chk('### 🔴 重要配置清单（标红速览，装前逐条确认）' in RM,
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
 chk(len(rows)>=10 and all('🔴' in l and '**' in l for l in rows),
     '标红清单 ≥10 行（R359 增后台登录闸行）：管理 IP / 关 DHCP / snooping / 防火墙 IPv6 / SSID / 射频时钟 / 改配不回滚 / 支持版本带 / AP·WDS 改配前提')
-chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','关 DHCP','DHCP Snooping','WDS_AP','WDS123456',
+chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','关 DHCP','DHCP Snooping','WDS-Z','WDS123456',
     '12345678','AP 模式会开启','WDS 模式不下发','请用新地址重新登录','Ctrl+F5','noarch']),
     '警示与清单含全部真值：地址变 .241/.242 / 关 DHCP / AP 开 snooping / WDS 不受影响 / 给别人装法')
 chk('给别人用 / 装前必读' in RM and '修改日志.md' in RM,

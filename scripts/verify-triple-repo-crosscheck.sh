@@ -82,15 +82,15 @@ chk('== 47.' in LC and 'verify-triple-repo-crosscheck.sh' in LC,'自检第 47 �
 # ---- 4. 接线补丁 4 份 + 断言阶梯 ----
 for nm,s,page in [('5.4',F5,'admin.htm'),('6.18',F6,'admin.htm')]:
     base=['34 项','ztjm-latest-fetch','ZTJM_STRICT','--uf-bg:#20242b',"var API = '/cgi-bin/ztjm-data'",
-          'data-icon=',"option ssid_5g 'WDS_AP'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"]
+          'data-icon=',"option ssid_5g 'WDS-Z'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"]
     new=['cfgget) cfgget','cfgsave) cfgsave','if [ -f "$USERCFG" ]; then','data-cfg-dirty']
     chk(all(k in s for k in base),nm+' 主件：34 映射 + 固定清单 + STRICT + R324 灰/双路径/图标 + R326 出厂 4 断言')
     chk(all(k in s for k in new) and page in s,
         nm+' 主件 R329 新增：R328 可改可存 4 硬断言（装错旧包即拒编）')
     chk(all(k in s for k in ['---- 2b.','ln -sfn ../init.d/ztjm-role','etc/rc.d/S96ztjm-role']),
         nm+' 主件 R331 新增：S96ztjm-role 开机收敛链接管（停用固件仓 harden 不断开机）')
-    chk(all(k in s for k in ['R335 NTP 服务端未回正 .254','R333 LAN DHCP 回退口径缺失','etc/hotplug.d/iface/99-ztjm-lan-fallback']),
-        nm+' 主件 R333/R335 新增：NTP .254 勘误 / DHCP 回退 / hotplug 硬断言（33 项映射）')
+    chk(all(k in s for k in ['R335 NTP 服务端未回正 .254','R384 LAN static 口径缺失','etc/hotplug.d/iface/99-ztjm-lan-fallback']),
+        nm+' 主件 R384/R335 新增：NTP .254 勘误 / LAN static / hotplug 硬断言（33 项映射）')
 chk('ztjm-install-suite.sh' in R5 and '不删模式页' in R5 and 'ztjm-install-suite.sh' in R6 and '单包' in R6,
     '两仓替换版脚本各调主件；5.4 不删模式页、6.18 走单包')
 chk('R329' in FI and '2 个去重后仪表盘' in FI and '4 个仪表盘' not in FI
@@ -102,7 +102,7 @@ chk('R328 附记' in OWN and '172.10.10.241' in OWN and '黄灯闪烁' in OWN,
     '职责边界 R328 附记：IP 初始兜底 / LED 状态机 / 配置编辑归主题仓')
 
 # ---- 5. 出厂写死但可改可存 ----
-chk(all(k in C for k in ["option ssid_5g 'WDS_AP'","option ssid_ap 'AP'","option ntp '172.10.10.254'",
+chk(all(k in C for k in ["option ssid_5g 'WDS-Z'","option ssid_ap 'AP_WIFI'","option ntp '172.10.10.254'",
      "option ntp_mode 'client'","option htmode_5g 'HE160'","option htmode_24 'HE40'","option led_boot 'green'",
      "option time_format '24h'","option txpower '28'"]),'出厂配置第一次写死：R326 全口径在 /etc/config/ztjm')
 chk(all(k in E for k in ['CFG_KEYS=','USERCFG=$STATE/user-config','cfgget()','cfgsave()','cfg_validate()',

@@ -53,6 +53,6 @@ grep -q '唯一照抄命令' scripts/gen-release-notes.sh; ck $? '发版说明�
 grep -q '反例：裸敲' scripts/gen-release-notes.sh; ck $? '发版说明标红裸 apk 反例'
 grep -q "'trust':signing.get" .github/workflows/release.yml; ck $? '清单带 trust 真值'
 grep -q 'zero_arg_apk_add' scripts/sign-release.sh; ck $? '签名状态写 zero_arg_apk_add'
-grep -q '信任锚（R382）' README.md; ck $? 'README 信任锚口径'
+grep -q '信任锚（R382' README.md; ck $? 'README 信任锚口径'
 [ "$FAIL" = 0 ] && echo 'R382 护栏 OK（13 项）' || echo "R382 护栏 FAIL=$FAIL"
 exit "$FAIL"

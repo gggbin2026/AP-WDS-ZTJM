@@ -31,10 +31,10 @@ for f in PAGES:
     GRP.setdefault(p,[]).append((f,s))
 
 # ---- 1. 主机名 ----
-chk(all(k in E for k in ['hn="WDS_Z-$mid"','hn="WDS_C-$mid"','hn="AP-$mid"'])
+chk(all(k in E for k in ['hn="WDS-Z" ;;','hn="WDS-K" ;;','hn="AP" ;;'])
     and not any(k in E for k in ['ztjm-wds-main','ztjm-wds-cli']),
-    'R334 主机名三角色：WDS_Z（主）/ WDS_C（客）/ AP，均带完整 MAC；旧名全清')
-chk('R334: AP / WDS_Z 主 / WDS_C 客' in E,'主机名日志写明三角色区分口径')
+    'R384 主机名三角色：AP / WDS-Z（主）/ WDS-K（客），按备份真值；旧名全清')
+chk('R384 备份真值' in E,'主机名日志写明 R384 三角色备份真值口径')
 
 # ---- 2. 界面按钮分层 ----
 chk(len(PAGES)==12 and set(GRP)=={'admin','wds','ap'} and all(len(v)==4 for v in GRP.values()),
@@ -64,7 +64,7 @@ chk(all(k in E for k in ['kernel_series()','htmode_family()','htmode_num()','htm
     'h5=$(htmode_alias','h24=$(htmode_alias','R334 按内核归一，只 AX']),
     '引擎归一函数齐且 apply_radio_defaults 下发前归一（不改数值、不编造能力）')
 chk('htmode 自动匹配降级' in E and '不猜能力' in E,'矩阵未命中/内核未知时降级沿用基线并记日志')
-chk(all(k in I5+I6 for k in ['R334 WDS_Z 主主机名缺失','R334 WDS_C 客主机名缺失','R334 htmode 自动匹配引擎缺失',
+chk(all(k in I5+I6 for k in ['R384 WDS-Z 主主机名缺失','R384 WDS-K 客主机名缺失','R334 htmode 自动匹配引擎缺失',
     'R334 5.4 HT160 矩阵行缺失','R334 WDS 界面主客按钮分层缺失','R334 JS 作用域守卫缺失']),
     '两接线主件各 6 条 R334 硬断言（装进旧包即拒编）')
 
@@ -100,7 +100,7 @@ exit 0
       'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_client':'172.10.10.254',
       'ztjm.global.ntp_mode':'client','ztjm.global.lan_proto':'dhcp_fallback',
       'ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
-      'ztjm.global.ssid_5g':'WDS_AP','ztjm.global.ssid_ap':'AP','ztjm.global.ssid_24':'AP',
+      'ztjm.global.ssid_5g':'WDS-Z','ztjm.global.ssid_ap':'AP_WIFI','ztjm.global.ssid_24':'AP_WIFI',
       'ztjm.global.key_5g':'WDS123456','ztjm.global.key_ap':'12345678','ztjm.global.key_24':'12345678',
       'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
       'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
@@ -141,10 +141,10 @@ esac\n'''
     def run(env,*a): return subprocess.run(['sh',T+'/engine']+list(a),capture_output=True,text=True,env=env)
     # 4.1 主机名三角色
     os.makedirs(T+'/net/br-lan',exist_ok=True); open(T+'/net/br-lan/address','w').write('aa:bb:cc:dd:ee:ff\n')
-    for role,want in [('master','WDS_Z-AABBCCDDEEFF'),('client','WDS_C-AABBCCDDEEFF'),('ap','AP-AABBCCDDEEFF')]:
+    for role,want in [('master','WDS-Z'),('client','WDS-K'),('ap','AP')]:
         env=reset(); run(env,'host',role); ul=open(T+'/uci.log').read()
         chk('set system.@system[0].hostname=%s'%want in ul,
-            '实桩主机名 %s → %s（完整 MAC 多台区分）'%(role,want))
+            '实桩主机名 %s → %s（R384 备份真值）'%(role,want))
     # 4.2 5.4 → HT160/HT40
     env=reset('5.4.164')
     a=run(env,'alias','HE160','').stdout.strip(); b=run(env,'alias','HE40','').stdout.strip()
@@ -171,7 +171,7 @@ esac\n'''
     chk('set wireless.radio0.htmode=HE160' in ul and 'set wireless.radio1.htmode=HE40' in ul,
         '实桩 apply_radio_defaults 6.18：uci 真正下发 HE160/HE40')
     # 4.8 切换后按角色代入（IP / SSID / 主机名 / 频宽）
-    for role,ip,ssid in [('master','172.10.10.241','WDS_AP'),('client','172.10.10.242','WDS_AP'),('ap','172.10.10.241','AP')]:
+    for role,ip,ssid in [('master','172.10.10.241','WDS-Z'),('client','172.10.10.242','WDS-Z'),('ap','172.10.10.241','AP_WIFI')]:
         env=reset('5.4.164'); run(env,'apply',role,'1'); ul=open(T+'/uci.log').read(); lg=open(T+'/state/log').read()
         if role == 'ap':
             fb = open(T+'/state/lan-fallback').read() if os.path.exists(T+'/state/lan-fallback') else ''
@@ -195,7 +195,7 @@ chk('## R334 ·' in rd('修改日志.md') and '## 64.' in rd('修改日志.md') 
     '六文档 + 门面 + 现行说明 + 配置清单/变更摘要 + 确定答案附记同步 R334')
 chk('== 52.' in LC and 'verify-r334-modes-and-htmode.sh' in LC and len(glob.glob('scripts/verify-*.sh'))>=32,
     '自检第 52 项调用本复核脚本；26 个复核脚本')
-chk(all(k in CL for k in ['WDS_Z','WDS_C','HT160','HE160','按钮矩阵','作用域','代入','自动匹配']),
+chk(all(k in CL for k in ['WDS-Z','WDS-K','HT160','HE160','按钮矩阵','作用域','代入','自动匹配']),
     'R334 配置清单详列：主机名 / 按钮矩阵 / 作用域 / 配置代入 / 160MHz 自动匹配')
 bad=[]
 for grp in ['5.4','6.18']:

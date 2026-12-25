@@ -121,7 +121,7 @@ chk(all(k in D for k in ['"wireless":{','"w24":{','"system":{','"time":{','"link
 WF=rd('.github/workflows/release.yml')
 chk('SUITE_PKG' in WF and 'build_pkg' in WF and 'CNT=' in WF,'CI 单包编译/自动版本口径未动')
 C=rd('package/ztjm-role/files/etc/config/ztjm'); E=rd('package/ztjm-role/files/usr/sbin/ztjm-role')
-chk(all(k in C for k in ["option ssid_5g 'WDS_AP'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"])
+chk(all(k in C for k in ["option ssid_5g 'WDS-Z'","option ntp '172.10.10.254'","option htmode_5g 'HE160'","option ntp_mode 'client'"])
     and 'apply "$r" 0 0 1' in E and 'apply_radio_defaults()' in E,
     'R326 出厂配置口径与 boot force 回灌未动')
 OLD='/data/workspace/r326'
@@ -130,7 +130,7 @@ S6=[os.path.relpath(os.path.join(dp,f),'resources-6.18/firmware-config') for dp,
 bad=[p for p in S5 if h('resources-5.4/firmware-config/'+p)!=h(OLD+'/resources-5.4/firmware-config/'+p)]
 bad+=[p for p in S6 if h('resources-6.18/firmware-config/'+p)!=h(OLD+'/resources-6.18/firmware-config/'+p)]
 chk(not bad,'两固件仓红线快照逐字节未改（5.4 %d / 6.18 %d 文件）'%(len(S5),len(S6)))
-chk(all(k in I5 and k in I6 for k in ['ztjm-latest-fetch','ZTJM_STRICT','option ssid_5g \'WDS_AP\'']),
+chk(all(k in I5 and k in I6 for k in ['ztjm-latest-fetch','ZTJM_STRICT','option ssid_5g \'WDS-Z\'']),
     '接线补丁主件仍为单包固定清单 + 4 条 R326 硬断言')
 print()
 if FAIL:

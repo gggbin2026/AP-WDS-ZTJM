@@ -148,8 +148,13 @@ exit 0
     chk(all(x.get('speed_mbps') is None for x in ports),'实桩 E②：speed=-1 哨兵 → null（不出现 -1M 全双工红卡）')
     # ---------- F. 登录/分流 ----------
     g=subprocess.run(['sh',T+'/www/cgi-bin/ztjm-entry'],capture_output=True,text=True,env=env).stdout
-    chk('Status: 302' in g and '/cgi-bin/luci' in g,'实桩 F①：未登录 → 一次 302 到 LuCI 登录页')
-    chk('http-equiv="refresh"' not in g,'实桩 F①：未登录响应不带 meta refresh（每秒刷新根因已断）')
+    chk('Status: 302' in g and '/luci-static/ztjm/ap.htm' in g,
+        '实桩 F①（R384）：裸根 IP 未登录 → 默认 AP 界面，不登录')
+    chk('http-equiv="refresh"' not in g and '/cgi-bin/luci' not in g,
+        '实桩 F①：不带 meta refresh、不强制去登录页（每秒刷新与登录循环根因已断）')
+    e0=dict(env,HTTP_COOKIE='',QUERY_STRING='admin=1')
+    g0=subprocess.run(['sh',T+'/www/cgi-bin/ztjm-entry'],capture_output=True,text=True,env=e0).stdout
+    chk('/cgi-bin/luci' in g0,'实桩 F①b（R384）：显式后台意图未登录 → 一次 302 到 LuCI 登录页')
     e4=dict(env,HTTP_COOKIE='sysauth_http=stub; HttpOnly',QUERY_STRING='admin=1')
     g=subprocess.run(['sh',T+'/www/cgi-bin/ztjm-entry'],capture_output=True,text=True,env=e4).stdout
     chk('/luci-static/ztjm/admin.htm' in g,'实桩 F②：sysauth_http(HttpOnly) + admin=1 → 直达系统后台')

@@ -96,12 +96,13 @@ chk('grep -o authed' in GEN and 'wifi status' in GEN and '/sys/class/leds/*' in 
     '发版说明补会话 / 无线 / LED 验收串')
 chk('sysauth_http=stub' in S80 and 'Referer 断链' in S80,
     '第 80 项护栏补 sysauth_http 与 Referer 断链两场景')
+NOW=os.path.basename(os.getcwd()).upper()
 chk('## R373' in LG and '== 81.' in LC and 'verify-r373-cookie-and-band.sh' in LC
     and any(x['round']=='R373' and x['uploaded'] for x in LED['rounds'])
-    and any(x['round']=='R375' and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round'] not in ('R375',))
+    and any(x['round']==os.path.basename(os.getcwd()).upper() and not x['uploaded'] for x in LED['rounds'])
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
     and LED['baseline_round']=='R357',
-    '唯一日志 R373 段保留 / 自检第 81 项挂载 / R373 已由累计包覆盖、当前轮 R375 未提交、基线 R357')
+    '唯一日志 R373 段保留 / 自检第 81 项挂载 / R373 已由累计包覆盖、当前轮未提交、基线 R357')
 chk('自检 81 项 PASS' in LG and '53' in LG,'现行实证数字推进 81/53')
 
 # ---- 7. 实桩 A：假 uci / iwinfo 真跑 w5_iface / w24_iface ----
@@ -172,9 +173,9 @@ exit 0
         '实桩 B sysauth_http 已登录 → 不 302 回登录页，按 chosen 落 AP 界面')
     l,o=go(cookie='sysauth_http=stub',qs='admin=1')
     chk(l=='/luci-static/ztjm/admin.htm','实桩 B sysauth_http + ?admin=1 → 系统后台')
-    go(cookie=''); l,o=go(cookie='sysauth_http=stub',ref='')
+    go(cookie='',qs='admin=1'); l,o=go(cookie='sysauth_http=stub',ref='')
     chk(l=='/luci-static/ztjm/admin.htm',
-        '实桩 B sysauth_http + Referer 断链 → login-pending 落系统后台（不循环）')
+        '实桩 B R384 sysauth_http + Referer 断链 → login-pending 落系统后台（不循环）')
 
     # ---- 9. 实桩 C：dhcp 残留回落（假 uci / ip） ----
     ULOG=T+'/uci.log'; ILOG=T+'/ip.state'

@@ -29,7 +29,7 @@ RM=rd('firmware-integration/README.md')
 I5=rd('firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh')
 I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
 
-VALS=[('ssid_5g','WDS_AP'),('ssid_ap','AP'),('ssid_24','AP'),
+VALS=[('ssid_5g','WDS-Z'),('ssid_ap','AP_WIFI'),('ssid_24','AP_WIFI'),
       ('key_5g','WDS123456'),('key_ap','12345678'),('key_24','12345678'),
       ('ntp','172.10.10.254'),('ntp_client','172.10.10.254'),('ntp_mode','client'),
       ('time_format','24h'),('led_boot','green'),('txpower','28'),('channel','auto'),
@@ -37,14 +37,14 @@ VALS=[('ssid_5g','WDS_AP'),('ssid_ap','AP'),('ssid_24','AP'),
 for k,v in VALS:
     chk("option %s '%s'"%(k,v) in C and "option %s '%s'"%(k,v) in U,
         '配置模板 + uci-defaults 双处同步 %s=%s'%(k,v))
-DVALS=[('D_SSID_5G','WDS_AP'),('D_SSID_AP','AP'),('D_SSID_24','AP'),('D_NTP','172.10.10.254'),
+DVALS=[('D_SSID_5G','WDS-Z'),('D_SSID_AP','AP_WIFI'),('D_SSID_24','AP_WIFI'),('D_NTP','172.10.10.254'),
        ('D_NTP_MODE','client'),('D_TIMEFMT','24h'),('D_LED_BOOT','green'),('D_TXPOWER','28'),
        ('D_CHANNEL','auto'),('D_HWMODE_5G','11axa'),('D_HWMODE_24','11axg'),
        ('D_HTMODE_5G','HE160'),('D_HTMODE_24','HE40')]
 chk(all('%s=%s'%(k,v) in E for k,v in DVALS),'引擎 13 个 D_* 默认值与配置模板同口径（R335 NTP .254 勘误回正）')
 # 旧值一个都不能留
-chk(not any(x in C+U+E for x in ["'WDS-Z'","'AP-WIFI'","option ntp '172.10.10.241'","D_SSID_5G=WDS-Z","D_NTP=172.10.10.241"]),
-    '旧默认口径（WDS-Z / AP-WIFI / R333 误改 NTP .241）全清（R335 回正 .254）')
+chk(not any(x in C+U+E for x in ["'WDS_AP'","option ssid_ap 'AP'","option ntp '172.10.10.241'","D_SSID_5G=WDS_AP","D_NTP=172.10.10.241"]),
+    '旧默认口径（WDS_AP / AP / R333 误改 NTP .241）全清（R384 备份真值已落）')
 
 # ---- 引擎接线 ----
 chk('mode=$(gv ntp_mode "$D_NTP_MODE")' in E and 'uci -q set system.ntp.enable_server=0' in E
@@ -70,7 +70,7 @@ chk('wifi reload' in E and 'apply_snooping' in E and 'backup_state' in E,
 chk("p(d.getHours())" in JS and 'hour12' not in JS and 'toLocaleTimeString' not in JS,
     '顶栏时钟 fmtClock 为 24 小时格式（getHours 无 am/pm），三处 JS 一致')
 for t,tag in [(I5,'5.4'),(I6,'6.18')]:
-    chk(all(k in t for k in ["option ssid_5g 'WDS_AP'","option ntp '172.10.10.254'",
+    chk(all(k in t for k in ["option ssid_5g 'WDS-Z'","option ntp '172.10.10.254'",
         "option htmode_5g 'HE160'","option ntp_mode 'client'"]),
         tag+' 接线补丁主件 4 条 R326 出厂口径硬断言（装错旧包即判红）')
 chk('开机 LED 绿灯' in DOC and '24 小时格式' in DOC and 'HE160' in DOC and '5.4 QSDK' in DOC

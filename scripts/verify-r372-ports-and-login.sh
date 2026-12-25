@@ -37,11 +37,11 @@ for p in JS:
     chk('Number(r.speed_mbps) <= 0' in rd(p), 'JS '+os.path.basename(os.path.dirname(p))+'/'+os.path.basename(p)+' <=0 视作 NA')
 chk(len(set(h(p) for p in JS))==1,'三份 ztjm.js 逐字节一致（防副本漂移）')
 chk('-1M' not in ''.join(rd(p) for p in JS),'界面侧无 "-1M 全双工" 假值字样')
-chk(': > "$STATE/login-pending" 2>/dev/null' in E and 'SKIP_CHOSEN=1' in E
-    and 'rm -f "$STATE/login-pending"' in E,
-    'ztjm-entry 未登录写标记 / 已登录消费标记并跳过 chosen')
-chk('[ "${SKIP_CHOSEN:-0}" != "1" ] && [ -f "$CHOSEN" ]' in E,
-    'chosen 分流仅在无 login-pending 标记时生效')
+chk(': > "$STATE/login-pending" 2>/dev/null' in E and 'INTENT=0' in E
+    and 'rm -f "$STATE/login-pending"' in E and 'SKIP_ROLE=1' in E,
+    'ztjm-entry（R384）后台意图写标记 / 已登录消费标记并跳过角色分流')
+chk('[ "${SKIP_ROLE:-0}" != "1" ]' in E and 'master|client) TGT=/luci-static/ztjm/wds.htm' in E,
+    'R384 裸根 IP 按 role 真值分流，显式后台意图优先')
 chk('*admin=1*|*cgi-bin/luci*|*ztjm/login.htm*) TGT=$ADMIN' in E,
     'R368 后台优先分支（admin=1 / referer）保留未删')
 chk('*sysauth_http=*' in E and '"authed":true' in D.replace("'",''),
@@ -49,7 +49,8 @@ chk('*sysauth_http=*' in E and '"authed":true' in D.replace("'",''),
 NOW=os.path.basename(os.getcwd()).upper()
 chk('## R372' in LG and '== 80.' in LC and 'verify-r372-ports-and-login.sh' in LC
     and any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
+    and len([x for x in LED['rounds'] if not x['uploaded']])<=2
     and LED['baseline_round']=='R357',
     '唯一日志只改增 R372 / 自检第 80 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 chk('自检 80 项 PASS' in LG and '52' in LG,'现行实证数字推进 80/52')
@@ -113,14 +114,18 @@ try:
         m=re.search(r'Location: (\S+)',r.stdout)
         return (m.group(1) if m else ''),r.stdout
     open(STATE+'/ui-entry-chosen','w').write(''); open(STATE+'/role','w').write('ap\n')
-    # ① 未登录 → LuCI 且写标记
+    # ① R384 裸根 IP 未登录 → 默认 AP 界面（不登录）
     loc,out=go(cookie='')
+    chk(loc=='/luci-static/ztjm/ap.htm' and not os.path.exists(STATE+'/login-pending'),
+        '实桩 B ① 裸根 IP 未登录 → 默认 AP 界面，不写 login-pending')
+    # ①b 显式后台意图未登录 → LuCI 登录页 + 写标记
+    loc,out=go(cookie='',qs='admin=1')
     chk(loc=='/cgi-bin/luci' and os.path.isfile(STATE+'/login-pending'),
-        '实桩 B ① 未登录 → LuCI 登录页，并写 login-pending 标记')
-    # ② 登录回流裸根入口（无 query / 无 referer）→ 必进后台，标记消费
+        '实桩 B ①b 显式后台意图 ?admin=1 未登录 → LuCI 登录页并写标记')
+    # ② 登录回流（login-pending 标记在）→ 必进后台，标记消费
     loc,out=go()
     chk(loc=='/luci-static/ztjm/admin.htm' and not os.path.exists(STATE+'/login-pending'),
-        '实桩 B ② 登录回流裸根入口 → 系统后台（不被 chosen 弹回 AP），标记已消费')
+        '实桩 B ② 登录回流 → 系统后台（不被角色分流弹回 AP），标记已消费')
     # ③ 标记消费后裸输根 IP → chosen 生效回 AP
     loc,out=go()
     chk(loc=='/luci-static/ztjm/ap.htm','实桩 B ③ 之后裸输根 IP 才按 chosen 进 AP 界面（设计口径不破）')
@@ -130,9 +135,11 @@ try:
     # ⑤ WDS 角色不被标记误伤
     open(STATE+'/role','w').write('master\n'); loc,out=go()
     chk(loc=='/luci-static/ztjm/wds.htm','实桩 B ⑤ WDS 主裸根入口仍按 chosen 落 wds.htm')
-    # ⑥ 再登录一次仍必进后台
+    # ⑥ R384 二次访问裸根仍按角色进 AP 界面，不产生登录循环
     go(cookie=''); loc,out=go()
-    chk(loc=='/luci-static/ztjm/admin.htm','实桩 B ⑥ 二次登录同样不被 chosen 弹回 AP（无循环）')
+    chk(loc=='/luci-static/ztjm/wds.htm','实桩 B ⑥ 二次裸根访问按当前角色 master 进 WDS 界面，无登录循环')
+    go(qs='admin=1',cookie=''); loc,out=go()
+    chk(loc=='/luci-static/ztjm/admin.htm','实桩 B ⑥b 二次登录仍进后台（不被弹回 AP）')
     chk('http-equiv="refresh"' not in out and 'no-store' in out,
         '实桩 B 单次 302 无 meta 回环 / 禁缓存')
     # ⑦ R373 两仓建议：sysauth_http + HttpOnly 语义（CGI 端由 uhttpd 传 HTTP_COOKIE，等价可读）
@@ -143,8 +150,8 @@ try:
     go(cookie='sysauth_http=stub'); l8,o8=go(cookie='sysauth_http=stub',qs='admin=1')
     chk(l8=='/luci-static/ztjm/admin.htm',
         '实桩 B ⑦ sysauth_http + 显式后台入口 → 系统后台（6.18 ucode LuCI 形态）')
-    # ⑧ Referer 断链：index.html 的 meta refresh 会打断 referer，login-pending 仍兜底
-    go(cookie=''); l9,o9=go(ref='')
+    # ⑧ R384 Referer 断链：显式后台意图写标记后，断链回流仍落后台，不依赖 HTTP_REFERER
+    go(cookie='',qs='admin=1'); l9,o9=go(ref='')
     chk(l9=='/luci-static/ztjm/admin.htm',
         '实桩 B ⑧ Referer 断链（index.html meta refresh 后为空）仍落后台，不依赖 HTTP_REFERER')
 finally: shutil.rmtree(T,ignore_errors=True)

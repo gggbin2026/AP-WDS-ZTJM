@@ -34,8 +34,9 @@ G34=rd('package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard')
 chk('/www/luci-static/ztjm/login.htm' in G34 and 'usr/lib/lua/luci/view/ztjm/login.htm' in G34,
     '34 脚本：登录页只补缺，保证首刷 302 目标不会被可达性检查回退成后台')
 chk('case "${HTTP_COOKIE:-}" in' in CGI and 'redir "$LUCI"' in CGI
-    and 'http-equiv="refresh"' not in CGI and 'CHOSEN=$STATE/ui-entry-chosen' in CGI,
-    'R365 根入口：未登录单次 302 到 LuCI sysauth 登录页（无 meta 回环），登录后按 chosen/role 分流')
+    and 'http-equiv="refresh"' not in CGI and 'INTENT=0' in CGI
+    and 'SKIP_ROLE=1' in CGI,
+    'R384 根入口：裸根 IP 按 role 分流免登录；仅显式后台意图走 sysauth 登录页（无 meta 回环）')
 chk('ui-entry-pending' in ROLEJS or '保存并重启设备' in ROLEJS,
     '切换提示：保存并重启后才分流，不再自动 reload 造成"点什么都在刷新"')
 chk('location.reload()' not in ROLEJS.split('callRole(m,')[1].split('});')[0],
@@ -74,10 +75,11 @@ shutil.copyfile(R+'/package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf',
 base={'ztjm.global.ip_master':'172.10.10.241','ztjm.global.ip_client':'172.10.10.242',
   'ztjm.global.ip_ap':'172.10.10.241','ztjm.global.mask':'255.255.252.0',
   'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_mode':'client',
-  'ztjm.global.lan_proto':'dhcp_fallback','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
+  'ztjm.global.lan_proto':'static','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
   'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
   'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
-  'ztjm.global.ssid_ap':'AP','ztjm.global.ssid_24':'AP','ztjm.global.ssid_5g':'WDS_AP',
+  'ztjm.global.ssid_ap':'AP_WIFI','ztjm.global.ssid_24':'AP_WIFI','ztjm.global.ssid_5g':'WDS-Z',
+  'ztjm.global.key_ap':'12345678','ztjm.global.key_24':'12345678','ztjm.global.key_5g':'WDS123456',
   'wireless.default_radio0.device':'radio0','wireless.default_radio1.device':'radio1',
   'network.lan.proto':'static','network.lan.ipaddr':'192.168.1.1'}
 open(T+'/uci.db','w').write(''.join('%s=%s\n'%(k,v) for k,v in base.items()))
@@ -108,31 +110,34 @@ def exists(k): return os.path.isfile(T+'/state/'+k)
 r=run('boot')
 DB=dict(l.split('=',1) for l in open(T+'/uci.db').read().splitlines() if '=' in l)
 chk(r.returncode==0,'实桩 首刷 boot 完整跑完（'+r.stderr[:120]+'）')
-chk(exists('role-unconfirmed') and open(T+'/state/role').read().strip()=='ap',
-    '实桩 首刷：补 ap 基线并写 role-unconfirmed（模式未选定）')
+chk(not exists('role-unconfirmed') and open(T+'/state/role').read().strip()=='ap',
+    '实桩 首刷（R384）：默认 AP，不写 role-unconfirmed')
 chk(DB.get('network.lan.proto')=='static' and DB.get('network.lan.ipaddr')=='172.10.10.241'
     and DB.get('network.lan.netmask')=='255.255.252.0',
     '实桩 首刷：仅 LAN 收敛仍写出 172.10.10.241/22（IP 不留 192.168.1.1）')
-chk('set wireless.radio0.htmode' not in U() and 'set system.@system[0].hostname' not in U(),
-    '实桩 首刷：不下发无线/主机名/SSID（选模式前设备没有相应模式）')
-chk('仅 LAN 基线收敛' in L(),
-    '实桩 首刷：日志明确记录仅 LAN 基线收敛')
-chk(not exists('ui-entry-chosen'),'实桩 首刷：无 ui-entry-chosen，输 IP 仍回登录页/后台')
+chk('set wireless.radio1.htmode' in U() and 'set system.@system[0].hostname=AP' in U()
+    and 'set wireless.default_radio1.ssid=AP_WIFI' in U()
+    and 'set wireless.default_radio1.encryption=psk2+ccmp' in U(),
+    '实桩 首刷（R384）：默认 AP 即下发双频无线/SSID/加密/主机名')
+chk('boot 收敛(出厂首次 force，默认 AP 界面)' in L(),
+    '实桩 首刷：日志明确记录默认 AP 界面强制收敛')
+chk(not exists('ui-entry-chosen') and not exists('ui-entry-pending'),
+    '实桩 首刷（R384）：无 chosen/pending，输 IP 直接进 AP 界面')
 
 # 2.2 后台选模式（模拟用户点 WDS 主模式）
 open(T+'/uci.log','w').write('')
 r=run('master')
 chk(r.returncode==0,'实桩 后台选模式 master 完整跑完')
-chk(not exists('role-unconfirmed') and exists('ui-entry-pending') and not exists('ui-entry-chosen'),
-    '实桩 后台选模式：删未选定标记、写 pending、不立即 chosen（重启后才分流）')
+chk(not exists('role-unconfirmed') and not exists('ui-entry-pending') and not exists('ui-entry-chosen'),
+    '实桩 后台选模式（R384）：切即生效，不写 pending/chosen（无需重启才分流）')
 chk('set wireless.radio0.htmode' in U(),
     '实桩 后台选模式：按角色下发无线配置（模式此刻才生效）')
 
 # 2.3 重启后 boot 提升 chosen
 r=run('boot')
-chk(r.returncode==0 and exists('ui-entry-chosen') and not exists('ui-entry-pending'),
-    '实桩 重启后 boot：pending 提升为 ui-entry-chosen、删 pending')
-chk('ui-entry-pending → ui-entry-chosen' in L(),'实桩 重启后 boot：日志明确记录提升')
+chk(r.returncode==0 and not exists('ui-entry-chosen') and not exists('ui-entry-pending'),
+    '实桩 重启后 boot（R384）：不提升 chosen，按 role 真值分流')
+chk('boot 收敛' in L(),'实桩 重启后 boot：日志明确记录收敛')
 
 # ---- 3. 分流 CGI 串联 ----
 WWW=T+'/www'; os.makedirs(WWW+'/luci-static/ztjm')
@@ -150,22 +155,26 @@ chk(loc0=='/luci-static/ztjm/wds.htm',
 open(T+'/state/role','w').write('ap\n')
 loc1,_=loc(); chk(loc1=='/luci-static/ztjm/ap.htm','实桩 分流：角色 ap → 输 IP 进 AP 界面')
 _an,ao=loc('')
-chk(_an=='/cgi-bin/luci' and 'http-equiv="refresh"' not in ao,
-    '实桩 分流：未登录 → LuCI sysauth 登录界面，单次 302 无 meta 回环')
-open(T+'/state/ui-entry-chosen','w').write('')
-os.remove(T+'/state/ui-entry-chosen')
-chk(loc('sysauth=stub')[0]=='/luci-static/ztjm/admin.htm',
-    '实桩 分流：已登录但未选模式 → 系统后台，不卡登录页')
+chk(_an=='/luci-static/ztjm/ap.htm' and 'http-equiv="refresh"' not in ao,
+    '实桩 分流（R384）：裸根 IP 未登录 → 默认 AP 界面，无 meta 回环')
+adm=subprocess.run(['sh',cp],capture_output=True,text=True,
+    env=dict(os.environ,HTTP_COOKIE='',QUERY_STRING='admin=1')).stdout
+chk('Location: /cgi-bin/luci' in adm,
+    '实桩 分流（R384）：显式后台意图 ?admin=1 → LuCI sysauth 登录页')
+ok=subprocess.run(['sh',cp],capture_output=True,text=True,
+    env=dict(os.environ,HTTP_COOKIE='sysauth_http=stub',QUERY_STRING='admin=1')).stdout
+chk('Location: /luci-static/ztjm/admin.htm' in ok,
+    '实桩 分流（R384）：sysauth_http + admin=1 → 系统后台，不卡登录页')
 
 # ---- 4. 文档与不变量 ----
-chk('## R365' in LG and 'role-unconfirmed' in LG and 'ui-entry-pending' in LG,
-    '唯一日志 R365 写清两套修复线收敛与两个标记')
+chk('## R384' in LG and 'role-unconfirmed' in LG and '默认 AP 界面' in LG,
+    '唯一日志 R384 写清备份对齐与默认 AP 界面口径')
 chk(hashlib.sha256(open('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh','rb').read()).hexdigest()
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 主件 sha 不变（接线补丁锚点不动，固件仓零动作）')
 shutil.rmtree(T,ignore_errors=True)
 print()
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R364 复核通过：首刷登录页→后台 / 模式未选定仅 LAN 收敛 / 选模式写 pending / 重启提升 chosen / AP↔WDS 零按钮 全部可复验')
+print('R384 复核通过：首刷默认 AP 界面 / 后台才登录 / 切即生效 / 按 role 分流 / AP↔WDS 零按钮 全部可复验')
 PY

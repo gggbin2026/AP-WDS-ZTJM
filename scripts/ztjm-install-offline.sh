@@ -111,7 +111,7 @@ if [ "$FMT" = apk ]; then
   for c in "$D/ztjm-release.rsa.pub" "$WORK/ztjm-release.rsa.pub" /tmp/ztjm-release.rsa.pub; do
     if [ -s "$c" ]; then
       mkdir -p "$KEYS" 2>/dev/null && cp -f "$c" "$KEYS/" 2>/dev/null \
-        && { TRUST_PUBKEY=1; say "已预置信任锚 $KEYS/ztjm-release.rsa.pub（本次 apk add 零参数，不靠 --allow-untrusted）"; }
+        && { TRUST_PUBKEY=1; say "已预置公钥（信任锚）$KEYS/ztjm-release.rsa.pub（本次 apk add 零参数，不靠 --allow-untrusted）"; }
       break
     fi
   done

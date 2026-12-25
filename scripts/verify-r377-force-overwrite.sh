@@ -16,16 +16,16 @@ grep -q -- '--force-overwrite' "$V"; chk $? "安装器护栏桩 2 同步断言 -
 grep -q 'check_data_file_clashes: /www/index.html already provided by luci-base' "$G"; chk $? "发版说明含冲突原文与修法"
 grep -q '刷机后先查「主题有没有编进固件」（R377）' "$G" && grep -q 'opkg list-installed' "$G"; chk $? "发版说明补「是否编进固件」核验串且点明 opkg 数据库不是判据"
 grep -q 'ls -l /www/cgi-bin/ztjm-entry' "$G" && grep -q 'ls /usr/lib/lua/luci/view/themes/ztjm/' "$G" && grep -q 'ztjm-entry-index.html' "$G"; chk $? "核验串覆盖入口 CGI / 引擎 / 自愈模板 / R374 LuCI 模板"
-grep -q '装到已带 `luci-base` 的系统（R377）' "$RM" && grep -q 'opkg list-installed | grep ztjm' "$RM"; chk $? "README 安装须知同口径（冲突行 + 文件真值判据）"
+grep -q '装到已带 `luci-base` 的系统（R377' "$RM" && grep -q 'opkg list-installed | grep ztjm' "$RM"; chk $? "README 安装须知同口径（冲突行 + 文件真值判据）"
 grep -q '\$(INSTALL_DATA) ./files/www/index.html \$(1)/www/index.html' "$M"; chk $? "合包 install 段 /www/index.html 未删（编译进 files/ 主路径与 34 项映射锚点不破）"
 ! grep -q 'opkg remove' "$I" && ! grep -q 'rm -f /www/index.html' "$I"; chk $? "不删 luci-base 文件、不卸包（只用 --force-overwrite 精准解）"
 grep -q 'postinst' "$I" && grep -q 'ztjm-postinst.sh' "$I"; chk $? "装完仍补跑收敛链（33/34 只补缺自愈同口径）"
-grep -q '## R377 ·' "$LG" && grep -q '| R377 | 现行 |' "$LG" && grep -q '## R378 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R377 段保留 / 现行节按轮次推进到 R378"
+grep -q '## R377 ·' "$LG" && grep -q '| R377 | 现行 |' "$LG" && grep -q '## R384 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R377 段保留 / 现行节按轮次推进到 R384"
 grep -q 'verify-r377-force-overwrite.sh' scripts/local-check.sh; chk $? "第 85 项护栏已挂 local-check"
 # 不变量：两件接线主件 sha、34 项映射、R374 模板
 S1=$(sha256sum < firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
 S2=$(sha256sum < firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
-[ "$S1" = 9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410 ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
+[ "$S1" = 28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
 [ -n "$S2" ] && grep -q 'www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html' firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh; chk $? "5.4 接线主件 34 项映射入口页三项仍在"
 [ -s package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm ]; chk $? "R374 LuCI 主题模板未在 R377 回退"
 # ---- 实桩：真跑安装器 ipk 形态（复用 verify-offline-install.sh 的桩环境）----

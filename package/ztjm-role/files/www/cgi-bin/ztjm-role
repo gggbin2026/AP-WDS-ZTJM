@@ -222,8 +222,8 @@ IP=$(uci_get network.lan.ipaddr); IP=${IP:-172.10.10.241}
 M=$(uci_get wireless.@wifi-iface[0].mode); M=${M:-?}
 W=$(uci_get wireless.@wifi-iface[0].wds); W=${W:-?}
 HN=$(uci_get system.@system[0].hostname); HN=${HN:-?}
-SSID5=$(uci_get ztjm.global.ssid_5g); SSID5=${SSID5:-WDS_AP}
-SSIDA=$(uci_get ztjm.global.ssid_ap); SSIDA=${SSIDA:-AP}
+SSID5=$(uci_get ztjm.global.ssid_5g); SSID5=${SSID5:-WDS-Z}
+SSIDA=$(uci_get ztjm.global.ssid_ap); SSIDA=${SSIDA:-AP_WIFI}
 NP=""; [ -f "$STATE/need-passwd-change" ] && NP="1"
 PENDING=""; [ -f "$STATE/role.pending" ] && PENDING="1"
 

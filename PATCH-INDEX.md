@@ -1,13 +1,13 @@
-# 累计补丁包 · R381（唯一补丁交付物）
+# 累计补丁包 · R384（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：此前补丁包均已提交，本次累计补丁只含 R381 改动。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R384 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R380 累计包尚未单独提交，已由本次 R381 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R380、R381（全链路端到端核验护栏 / 如实分层 / 7 条验收命令串 / 第 89 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。
+> 已核验：R381 累计包尚未单独提交；R382、R383 由本次 R384 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381、R382、R383、R384（5.4.213 备份对齐 / 默认 AP 界面 / 主客 IP 随切 / 配置与差异清单 / 主页介绍 / 护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R381`
-- 累计 = diff(基线, 当前轮) 的 **70 个改动 + 29 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R384`
+- 累计 = diff(基线, 当前轮) 的 **78 个改动 + 36 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -16,6 +16,8 @@
 .github/workflows/release.yml
 README.md
 SHA256SUMS.txt
+firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
+firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh
 firmware-integration/README.md
 firmware-integration/出厂配置口径-R326.md
 firmware-integration/职责边界-R327.md
@@ -60,11 +62,16 @@ scripts/gen-cumulative-patch.py
 scripts/gen-release-notes.sh
 scripts/local-check.sh
 scripts/patch-ledger.json
+scripts/sign-release.sh
+scripts/verify-config-editor.sh
 scripts/verify-cumulative-patch.sh
 scripts/verify-default-passwd-guard.sh
 scripts/verify-display-chain.sh
 scripts/verify-factory-defaults.sh
+scripts/verify-glass-ui.sh
+scripts/verify-integration-paths.sh
 scripts/verify-legacy-ip-fallback.sh
+scripts/verify-ownership-and-dedup.sh
 scripts/verify-package-naming.sh
 scripts/verify-public-usage.sh
 scripts/verify-r317.sh
@@ -72,6 +79,7 @@ scripts/verify-r333-consolidation.sh
 scripts/verify-r334-modes-and-htmode.sh
 scripts/verify-r335-ntp-correction.sh
 scripts/verify-r339-ownership-perf.sh
+scripts/verify-readme-front.sh
 scripts/verify-single-log.sh
 scripts/verify-standalone-install.sh
 scripts/verify-triple-repo-crosscheck.sh
@@ -87,10 +95,14 @@ scripts/verify-version-band.sh
 
 ## 新增文件
 ```
+firmware-integration/备份配置差异对照-R384.md
+firmware-integration/最新配置与设置清单-R384.md
+firmware-integration/零命令安装-两仓各一文件建议-R383.md
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
 package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
+scripts/__pycache__/sign-release.cpython-312.pyc
 scripts/verify-any-openwrt-e2e.py
 scripts/verify-any-openwrt-install.sh
 scripts/verify-firstboot-chain.sh
@@ -114,6 +126,9 @@ scripts/verify-r378-dualband-radio.sh
 scripts/verify-r379-login-handoff.sh
 scripts/verify-r380-entry-runtime-guard.sh
 scripts/verify-r381-e2e-install.sh
+scripts/verify-r382-apk-trust.sh
+scripts/verify-r383-zero-command-install.sh
+scripts/verify-r384-baseline-align.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -158,5 +173,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R381` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R384` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

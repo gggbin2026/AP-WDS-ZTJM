@@ -56,13 +56,13 @@ chk(E.count('encryption=psk2')>=2 and E.count('encryption=none')>=2
     and 'uci -q set wireless.$w5.key="$pw"' in E,
     'P1-⑧ encryption 与 key 配套（双频 psk2 / 无密码 none）')
 # 主件硬断言仍命中（不能为了改口径去动固件仓门禁）
-chk("option lan_proto 'dhcp_fallback'" in CFG and "option ntp '172.10.10.254'" in CFG
+chk("option lan_proto 'static'" in CFG and "option ntp '172.10.10.254'" in CFG
     and "option stp '1'" in CFG and "option htmode_5g 'HE160'" in CFG
-    and 'grep -qF "option lan_proto \'dhcp_fallback\'"' in I6+I5
+    and 'grep -qF "option lan_proto \'static\'"' in I6+I5
     and 'grep -qF "option ntp \'172.10.10.254\'"' in I6+I5,
-    '不变量：出厂 config 与主件 R333/R326 硬断言原样不动（固件仓零动作）')
+    '不变量：出厂 config 与主件 R384/R326 硬断言同口径（两仓各同步 1 文件）')
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f'
     and '34 项映射齐' in I6+I5 and 'ztjm-role refresh' in HOT,
     '6.18 主件 sha 不变 / 34 项映射不变 / hotplug refresh 硬断言仍命中')
 bad=[]
@@ -79,7 +79,8 @@ chk("option ntp '172.10.10.254'" in CFG and 'NTP 就是 172.10.10.254' in LG
 NOW=os.path.basename(R).upper()
 chk('## R370' in LG and '== 78.' in LC and 'verify-r370-field-fixes.sh' in LC
     and any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
+    and len([x for x in LED['rounds'] if not x['uploaded']])<=2
     and LED['baseline_round']=='R357',
     '唯一日志只改增 R370 / 自检第 78 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 

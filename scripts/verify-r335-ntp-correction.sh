@@ -39,7 +39,7 @@ chk('D_NTP=172.10.10.241' not in E and "option ntp '172.10.10.241'" not in C+U,
     'R333 误改的 NTP .241 在真值源里全清')
 chk("option extra_ip '172.10.10.254'" in C and 'D_IP_MASTER=172.10.10.241' in E
     and 'D_IP_CLIENT=172.10.10.242' in E and 'D_IP_AP=172.10.10.241' in E
-    and 'D_LAN_PROTO=dhcp_fallback' in E,
+    and 'D_LAN_PROTO=static' in E,
     'extra_ip .254 / 管理 IP .241/.242 / DHCP 回退口径不受勘误牵连')
 chk(I5.count('grep -qF "option ntp \'172.10.10.254\'"')==2
     and I6.count('grep -qF "option ntp \'172.10.10.254\'"')==2
@@ -57,8 +57,8 @@ chk(all('172.10.10.254' in rd(p) for p in GUARD)
 
 # ---- 2. 关闭类静态断言 ----
 chk(all(k in C for k in ["option firewall '0'","option dhcpd '0'","option ipv6 '0'",
-    "option stp '1'","option dhcp_snooping '1'","option lan_proto 'dhcp_fallback'"]),
-    '出厂开关：firewall/dhcpd/ipv6=0、stp/dhcp_snooping=1、lan_proto=dhcp_fallback')
+    "option stp '1'","option dhcp_snooping '1'","option lan_proto 'static'"]),
+    '出厂开关：firewall/dhcpd/ipv6=0、stp/dhcp_snooping=1、lan_proto=static')
 POL=E[E.index('apply_system_policy()'):E.index('# ---------- 无线 DHCP Snooping')]
 chk(all(k in POL for k in ['firewall.@zone[0].input=ACCEPT','firewall.@zone[0].forward=ACCEPT',
     'firewall.@zone[0].output=ACCEPT','/etc/init.d/firewall stop','/etc/init.d/firewall disable',

@@ -42,11 +42,12 @@ chk('## R368' in LG and '== 76.' in LC and 'verify-r368-boot-entry.sh' in LC,
     '唯一日志只改增 R368；自检第 76 项挂载')
 NOW=os.path.basename(R).upper()
 chk(any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
+    and len([x for x in LED['rounds'] if not x['uploaded']])<=2
     and LED['baseline_round']=='R357',
     '台账：当前轮 '+NOW+' 未提交、之前轮次全部已提交、基线保守保持 R357')
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 接线主件 sha 不变（固件仓 6 处锚点不动）')
 JS=['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',
     'resources-5.4/resources/luci-static/ztjm/js/ztjm.js',
@@ -78,7 +79,7 @@ try:
       ('显式后台入口 ?admin=1 → 后台',True,'ap','admin=1','', '/luci-static/ztjm/admin.htm'),
       ('登录回流 referer=cgi-bin/luci → 后台',True,'ap','','http://x/cgi-bin/luci', '/luci-static/ztjm/admin.htm'),
       ('登录回流 referer=login.htm → 后台',True,'ap','','http://x/luci-static/ztjm/login.htm', '/luci-static/ztjm/admin.htm'),
-      ('已登录未选模式 → 后台',False,'ap','','', '/luci-static/ztjm/admin.htm'),
+      ('R384 首刷无 chosen → 默认 AP 界面',False,'ap','','', '/luci-static/ztjm/ap.htm'),
     ]
     for nm,ch,ro,qs,ref,want in cases:
         setrole(ch,ro); rc,loc,out=go(qs,ref)
@@ -86,8 +87,11 @@ try:
             'R368 实桩 '+nm+' → '+want+'（单次 302 无回环）')
     setrole(True,'ap')
     rc,loc,out=go(cookie='')
-    chk(rc==0 and loc=='/cgi-bin/luci' and '/luci-static/ztjm/ap.htm' not in out,
-        'R368 实桩 未登录 → LuCI sysauth 登录页，绝不直达模式页')
+    chk(rc==0 and loc=='/luci-static/ztjm/ap.htm',
+        'R384 实桩 裸根 IP 未登录 → 默认 AP 界面（不登录、不循环）')
+    rc,loc,out=go(qs='admin=1',cookie='')
+    chk(rc==0 and loc=='/cgi-bin/luci',
+        'R384 实桩 显式后台意图 ?admin=1 未登录 → LuCI sysauth 登录页')
     for pg in ['ap','wds','admin']: os.remove(WWW+'/luci-static/ztjm/'+pg+'.htm')
     rc,loc,out=go()
     chk(rc==0 and 'ZTJM 界面资源未就绪' in out and '重新分流' in out

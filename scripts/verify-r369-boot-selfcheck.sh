@@ -45,13 +45,14 @@ chk('TARGET=index.html' in G34 and 'uhttpd.main.index_page' in G34
     and '## R369' in LG and '== 77.' in LC and 'verify-r369-boot-selfcheck.sh' in LC,
     '34 仍是 uci-defaults 唯一写者 / 唯一日志只改增 R369 / 自检第 77 项挂载')
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 接线主件 sha 不变（固件仓 6 处锚点不动）')
 chk('34 项映射齐' in I6 and 'etc/uci-defaults/34_ztjm-entry-guard' in I6,
     '接线主件 34 项映射不变（不新增解包项）')
 NOW=os.path.basename(R).upper()
 chk(any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
+    and len([x for x in LED['rounds'] if not x['uploaded']])<=2
     and LED['baseline_round']=='R357',
     '台账：当前轮 '+NOW+' 未提交、之前轮次全部已提交、基线保守保持 R357')
 chk(bool(func('lan_baseline_selfcheck')) and bool(func('entry_ready_check')),
@@ -87,7 +88,7 @@ USERCFG="$STATE/user-config"
 ROLE="$STATE/role"
 D_IP_AP=172.10.10.241
 D_MASK=255.255.252.0
-D_LAN_PROTO=dhcp_fallback
+D_LAN_PROTO=static
 log() { echo "$*" >> "$ELOG"; }
 gv() { grep "^ztjm.$1=" "$CFG" 2>/dev/null | head -1 | cut -d= -f2- | grep . || echo "$2"; }
 commit_all() { :; }

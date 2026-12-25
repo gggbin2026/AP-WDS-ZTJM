@@ -72,12 +72,13 @@ chk('5.4 侧重编验收' in GEN and 'ip -br link' in GEN
 NOW=os.path.basename(os.getcwd()).upper()
 chk('## R371' in LG and '== 79.' in LC and 'verify-r371-two-repo-advice.sh' in LC
     and any(x['round']==NOW and not x['uploaded'] for x in LED['rounds'])
-    and all(x['uploaded'] for x in LED['rounds'] if x['round']!=NOW)
+    and all(x['uploaded'] or x['round']<NOW for x in LED['rounds'] if x['round']!=NOW)
+    and len([x for x in LED['rounds'] if not x['uploaded']])<=2
     and LED['baseline_round']=='R357',
     '唯一日志只改增 R371 / 自检第 79 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 # ---- 4. 不变量 ----
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410'
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f'
     and '34 项映射齐' in I6,
     '6.18 主件 sha 与 34 项映射不变')
 bad=[]

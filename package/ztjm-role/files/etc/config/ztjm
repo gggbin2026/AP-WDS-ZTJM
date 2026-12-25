@@ -10,10 +10,10 @@ config global 'global'
 	option gw '172.10.10.241'
 	# 附加管理 IP（别名，不抢主 IP；留空则不挂）
 	option extra_ip '172.10.10.254'
-	# ---- R326 无线 SSID / 密码（WDS 组 WDS_AP / AP 双频 AP）----
-	option ssid_5g 'WDS_AP'
-	option ssid_ap 'AP'
-	option ssid_24 'AP'
+	# ---- R384 · 按 5.4.213 备份文件真值（WDS 组 WDS-Z / AP 双频 AP_WIFI）----
+	option ssid_5g 'WDS-Z'
+	option ssid_ap 'AP_WIFI'
+	option ssid_24 'AP_WIFI'
 	option key_5g 'WDS123456'
 	option key_ap '12345678'
 	option key_24 '12345678'
@@ -42,7 +42,9 @@ config global 'global'
 	option ipv6 '0'
 	option stp '1'
 	option dhcp_snooping '1'
-	option lan_proto 'dhcp_fallback'
+	# R384：备份文件三态 network.lan 都是 static（AP .241 / 主 .241 / 客 .242）；
+	#       出厂即静态落地，装完/刷完输 IP 就能进界面。用户可自行改回 dhcp_fallback。
+	option lan_proto 'static'
 	option reload_network '1'
 	# ---- 无线 DHCP Snooping：AP 拦无线侧私开 DHCP；WDS 自动放行上行 ----
 	# option dhcp_snooping '1'  0=关；snooping_engine auto|ebtables|nft|off

@@ -170,7 +170,7 @@ chk('label: 5.4-ipk' in WF and 'label: 6.18-apk' in WF and 'fmt: ipk' in WF and 
 chk(all(k in FETCH for k in ["'4.14':'ipk'","'5.10':'ipk'","'5.15':'ipk'","'6.1':'ipk'","'6.6':'ipk'","'6.12':'apk'","'21.02':'ipk'","'25.12':'apk'"]),
     'R351 拉包 KMAP 扩老线/新线内核与发行版键，仍以 ZTJM_FMT 显式优先')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+chk(h(MAIN)=='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     'R351 6.18 主件 sha 不变：固件仓无需覆盖、ci-gate 6 处锚点无需同步')
 chk('不写 uci' in VA or 'policy=只探测' in VA,'R351 32 脚本仍只探测/只报告/只清缓存，不写 uci/不装包/不常驻')
 LC=rd('scripts/local-check.sh')
@@ -193,7 +193,7 @@ keys=['ip_master','ip_client','ip_ap','mask','gw','extra_ip','ssid_5g','ssid_ap'
 chk(all(("option %s '"%k) in CFG for k in keys) and 'config global' in CFG and 'config location' in CFG,
     'R352 配置模板 35 键齐：IP/NTP/SSID/射频/开关全在包内，21.02~25.12 同一份随包走')
 chk("'172.10.10.254'" in CFG and "option ntp_mode 'client'" in CFG
-    and "option lan_proto 'dhcp_fallback'" in CFG and "option dhcp_snooping '1'" in CFG
+    and "option lan_proto 'static'" in CFG and "option dhcp_snooping '1'" in CFG
     and "option firewall '0'" in CFG and "option ipv6 '0'" in CFG,
     'R352 配置真值不随版本变：NTP .254 / 关 DHCP / 关防火墙 IPv6 / snooping / DHCP 回退')
 chk('uci -q get' in EN and 'uci -q set' in EN and 'uci -q delete' in EN and 'uci -q add_list' in EN

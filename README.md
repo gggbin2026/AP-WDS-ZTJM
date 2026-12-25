@@ -1,5 +1,14 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
+> [!NOTE]
+> ## 🟢 R384 本轮修复介绍（按 5.4.213 实机备份文件对齐）
+> - **输 IP 默认就是 AP 界面**：不用登录、不用先选模式、不用重启前置；点「系统后台」才输 `admin` 登录，在后台自行切 AP / WDS 主 / WDS 客。**登录只发生在后台路径**，裸根 IP 永不 302 到 `/cgi-bin/luci`，「登录→回 AP 界面」的循环从根上断开。
+> - **按能正常用的备份对齐了出厂配置**：AP `AP_WIFI`/`12345678`（2.4G+5G 双频）、WDS 主发 `WDS-Z`/`WDS123456`、WDS 客连同名；`psk2+ccmp` 强制 AES；主机名 `AP`/`WDS-Z`/`WDS-K`；`network.lan` 三态全 `static` /22；NTP `172.10.10.254`；28 dBm、160M（5.4 `HT160`/6.18 `HE160` 按驱动族归一）。
+> - **主客切换，IP 也随切换**：AP `.241` / WDS 主 `.241` / WDS 客 **`.242`**，掩码 `/22` 恒定；`apply()` 按角色取 IP 并下发无线、主机名、关闭项。
+> - **6.18 同样适用**：没找到固件刷机设置也不用改，备份里与驱动无关的语义真值由同一套引擎 + 适配矩阵下发；不照抄 QSDK 专属键。
+> - **完整清单**：`firmware-integration/最新配置与设置清单-R384.md`；逐键差异：`firmware-integration/备份配置差异对照-R384.md`。
+> - **能编译、别人能装**：单包 `ztjm-suite`（`.ipk`/`.apk`）、只依赖 `uci`、LuCI 上传安装零命令、信任锚免 `UNTRUSTED signature`；两仓各同步 1 个主件脚本里的 4 条旧门禁断言（详见清单「唯一必要动作」）后重编拉最新 Release。
+
 > **📄 日志唯一（R341）**：修改日志、配置清单、变更摘要、核验报告、现行口径已全部合并成根目录唯一一份 **`修改日志.md`**；以后每轮只在该文件上修改增加，不再新建 `Rxxx` 清单/摘要/报告。首页只放标红重要清单，完整逐条看那份日志。
 
 
@@ -7,11 +16,11 @@
 > ## 🔴 给别人使用必读：本包 = 主题 + 界面 + 配置，装完管理地址会变
 > **本主题不是单纯的皮肤包**：一个 `ztjm-suite` 安装包里同时带了**主题、三套界面、出厂配置和角色引擎**，装完会**直接改动你的网络配置**，不是只换外观。
 >
-> - 🔴 **管理地址**：`172.10.10.241`（AP / WDS 主）或 `172.10.10.242`（WDS 客户端），掩码 `255.255.252.0`、网关 `172.10.10.241`、附加管理 IP `172.10.10.254`。**AP 默认走 DHCP 自动获得**：同一内网里上游有 DHCP 服务器时设备自动获得地址；**没有 DHCP 服务器时才回退静态 `172.10.10.241`**。WDS 主/客仍固化 `.241`/`.242`（对端互 ping 依赖）。**当前 SSH/网页连接会断，请用新地址重新登录，并把电脑设到同段**（例如 `172.10.10.100`）。
+> - 🔴 **管理地址**：`172.10.10.241`（AP / WDS 主）或 `172.10.10.242`（WDS 客户端），掩码 `255.255.252.0`、网关 `172.10.10.241`、附加管理 IP `172.10.10.254`。**R384 起三态全 `static`**：AP / WDS 主 `172.10.10.241`、WDS 客 `172.10.10.242`（对端互 ping 依赖），掩码 `255.255.252.0`；装完/刷完输 IP 就能进界面。用户可自行 `uci set ztjm.global.lan_proto=dhcp_fallback` 改回自动获得。**当前 SSH/网页连接会断，请用新地址重新登录，并把电脑设到同段**（例如 `172.10.10.100`）。
 > - 🔴 **会关闭本机 DHCP 服务端**（含 DHCPv6 / RA / NDP）、**关闭防火墙**、**关闭 IPv6**、`br-lan` 开 STP 防环——这是纯二层网桥/AP 的出厂口径，装前请确认你的上游有 DHCP 服务端。
 > - 🔴 **AP 模式会开启无线 DHCP Snooping 防护**：拦本地无线口进来的 DHCP Server 报文（`udp sport 67`），防无线用户私开 DHCP 污染同桥下的有线无线用户；**有线口不拦、WDS 模式不下发任何规则**，WDS 客户端下的用户仍从上游正常拿 IP。依赖现有 `ebtables` 或 `nft` 能力检测，两者都缺时降级为"仅本机不开 DHCP"并在日志标注，不误伤桥接。
-> - 🔴 **出厂无线**：AP 双频 `AP` / `12345678`；WDS `WDS_AP` / `WDS123456`（2.4G 关、5G 开、只 AX、28 dBm、自动信道）。**NTP 客户端，服务端 `172.10.10.254`**、24 小时制、开机绿灯。
-> - 🔴 **AP 多台同内网**：主机名为 **`AP` + 完整 MAC**（如 `AP-AABBCCDDEEFF`）区分，不会重名。
+> - 🔴 **出厂无线（R384 备份真值）**：AP 双频 `AP_WIFI` / `12345678`；WDS 主发 `WDS-Z` / `WDS123456`、客连同名（2.4G 关、5G 开、只 AX、28 dBm、自动信道、160M）；加密 `psk2+ccmp`（WPA2-PSK 强制 AES）。**NTP 客户端，服务端 `172.10.10.254`**、24 小时制、开机绿灯。
+> - 🔴 **主机名（R384 备份真值）**：`AP` / `WDS-Z` / `WDS-K`；界面设备信息卡用本机 MAC 真值区分多台，主机名不写备份文件里的 MAC。
 > - 🔴 **两固件仓只出精简固件**：关 IPv6、无线有线满速、无线满格、开机绿灯由各自仓的 DTS/BDF 改好；**其余全部配置由本主题仓的安装包解决**，刷机后就是主题包内的 IP / 掩码 / NTP / 防护口径，不用再改三个仓库。
 > - **能改能存**：以上出厂值只是**第一次写死**，之后后台「配置」页可改可保存，改过的值永远优先、开机不回滚；改 IP 到不同段会给同段示例提示，未保存右上角红徽提示条数，保存后重启生效。
 > - **给别人用 / 支持版本带**：`noarch` 纯文本资源，**21.02 / 22.03 / 23.05 / 24.10 用同一个 `.ipk`**（`opkg install`），**25.12+ / snapshot 用同一个 `.apk`**（一行 `sh ztjm-install-offline.sh`，首步预置信任锚，`apk add` 零参数）——不是每个版本一个包，装完 `Ctrl+F5` 强刷；独立安装会 `enable` 开机收敛链并当次 `boot` 收敛，**关 DHCP / snooping / IP 固化立即生效**，开机还会重下发运行态防护规则。
@@ -21,13 +30,13 @@
 
 | 🔴 重要项 | 装完的默认值 / 行为 |
 |---|---|
-| 🔴 **管理 IP / 找不到设备怎么办** | **AP 有 DHCP 服务器就自动获得，无 DHCP 服务器回退静态 `172.10.10.241`**；WDS 主 `.241` / 客 `.242` 固化；掩码 `255.255.252.0`，网关 `.241`，附加 `.254`。装完当前连接会断，电脑请设同段 |
+| 🔴 **管理 IP / 找不到设备怎么办** | **R384 起三态 `static`**：AP / WDS 主 `.241`、WDS 客 `.242`；掩码 `255.255.252.0`，网关 `.241`，附加 `.254`。装完当前连接会断，电脑请设同段 |
 | 🔴 **本机 DHCP 服务端** | **关闭**：`dhcp.lan.ignore=1`、DHCPv6/RA/NDP 禁用，停 `dnsmasq`/`odhcpd`；这是纯二层 AP/桥的出厂口径，**上游须有 DHCP 服务器**才自动获得 |
 | 🔴 **无线 DHCP Snooping** | **AP 模式开启**（拦无线口 `udp sport 67`，防私开 DHCP 污染）；WDS 主/客不下发；无 `ebtables`/`nft` 时降级并记日志 |
 | 🔴 **NTP 客户端** | **服务端 `172.10.10.254`**（R335 勘误回正；与管理地址 `.241`、附加管理 IP `.254` 各自独立），不查公网；24 小时制、开机绿灯（绿灯由固件仓 DTS/BDF 保证） |
 | 🔴 **防火墙 / IPv6** | 防火墙停+disable、IPv6 全关（UCI 层，固件仓也已关）；`br-lan`/DSA 桥开 STP |
-| 🔴 **出厂 SSID / 密码** | AP：`AP` / `12345678`（2.4G+5G）；WDS：`WDS_AP` / `WDS123456`（2.4G 关、5G 桥接） |
-| 🔴 **射频 / 主机名** | 只 AX、28 dBm、自动信道、5G 频宽模式基线 `HE160` / 2.4G `HE40`（按驱动族自动归一）；**AP 主机名 = `AP`+完整 MAC**（多台同内网不重名） |
+| 🔴 **出厂 SSID / 密码** | AP：`AP_WIFI` / `12345678`（2.4G+5G）；WDS：`WDS-Z` / `WDS123456`（2.4G 关、5G 桥接，主发客连）；`psk2+ccmp` 强制 AES |
+| 🔴 **射频 / 主机名** | 只 AX、28 dBm、自动信道、5G `HE160`/`HT160`、2.4G `HE40`/`HT40`（按驱动族归一）；**主机名 `AP`/`WDS-Z`/`WDS-K`**（界面用本机 MAC 区分多台） |
 | 🔴 **改配不回滚** | 首次写死，之后后台「配置」页可改可存；`/etc/ztjm/user-config` 标记后开机不 force；未保存红徽 + 同段提示 + 重启生效 |
 | 🔴 **AP / WDS 界面后台登录闸（R359）** | **本界面任何修改保存，需先正确登录系统后台后才能修改和保存。** 含模式切换、填入密码加入 WDS、密码修改、配置保存重启；未登录不发请求、不静默失败 |
 | 🔴 **自行安装（R361）** | 下载页 `ztjm-install-offline.sh` + 大包放进 `/tmp`，执行 `sh /tmp/ztjm-install-offline.sh` 一行；自动处理 feed 索引 warning、未签名报错与收敛链补跑；**`ztjm-update` 覆盖更新同样离线安全** |
@@ -52,7 +61,11 @@
 
 ## 🔴 安装前须知：需要什么、不需要什么（R367）
 
-**结论先说：装这个包只要 `uci` 一项硬依赖**，其余都是"缺了也能装、只是某项功能降级"。固件仓**不用为了装包改任何文件**；下面把门槛、可选插件、测速前置一次写清，照着准备就不会报错。
+**结论先说：🟢 零命令安装。LuCI 里「系统 → 软件包 / Software → 上传软件包 → 选包 → 安装 → `Ctrl+F5`」点一下就好，不用 TTL、不用 SSH、不用敲任何命令**；5.4/21.02~24.10 选 `.ipk`，6.18/25.12 选 `.apk`，不要交叉。装完 `postinst` 自动收敛，主题/中文/四张界面/取数/角色切换/关闭项/防护立刻生效。
+
+**两仓各只需编译期预置 1 个文件（0 行脚本、0 行配置改动）**，上传安装就不会报错：5.4 加 `files/etc/opkg.conf.d/ztjm-force-overwrite.conf`（`option force_overwrite 1`）解 `/www/index.html` 同名冲突；6.18 加 `files/etc/apk/keys/ztjm-release.rsa.pub`（下载页同名公钥）解 `UNTRUSTED signature`。**没加也能装**：用 `sh /tmp/ztjm-install-offline.sh` 一行，它自己预置公钥、带 `--force-overwrite`/停源、补跑收敛链。详见 `firmware-integration/零命令安装-两仓各一文件建议-R383.md`。
+
+**装这个包只要 `uci` 一项硬依赖**，其余都是"缺了也能装、只是某项功能降级"。固件仓**不用为了装包改任何文件**；下面把门槛、可选插件、测速前置一次写清，照着准备就不会报错。
 
 ### ① 必须满足（不满足会直接安装失败）
 
@@ -61,13 +74,13 @@
 | 包格式与包管理器 | **21.02 / 22.03 / 23.05 / 24.10 → `.ipk` 用 `opkg install`；25.12+ / snapshot → `.apk` 用 `apk add`** | 交叉下包必失败；21.02 没有 `apk` 命令 |
 | `uci` | OpenWrt 基础配置工具（合包唯一 `DEPENDS`） | 安装器明确报「缺 uci」；标准 OpenWrt 都有 |
 | `opkg` 架构允许 | `opkg print-architecture` 里要有 `all`（noarch `Architecture: all`） | opkg 拒装；可用 `opkg install --force-architecture` 自行评估 |
-| 信任锚（R382） | 下载页 `ztjm-release.rsa.pub` 由**安装器首步自动预置**进 `/etc/apk/keys/` | 裸敲 `apk add /tmp/upload.apk` 必报 `UNTRUSTED signature`；安装器内 `apk add` 零参数即过，仅 detached 形态显式降级并打印 |
+| 信任锚（R382/R383） | 下载页 `ztjm-release.rsa.pub` 由**安装器首步自动预置**进 `/etc/apk/keys/`；6.18 仓编译期预置同一个文件后，LuCI 上传 `apk add` 零参数即过 | 未预置时裸敲 `apk add /tmp/upload.apk` 必报 `UNTRUSTED signature`；安装器内零参数即过，仅 detached 形态显式降级并打印 |
 | **全链路核验（R381）** | 第 89 项端到端实桩模拟「普通 OpenWrt 已开机 → 装包 → postinst → 配置/主题/界面真值」，33 项全过；发版说明附**如实分层**（已实证 / 需实机复验 / 归固件仓 / 设计口径）与刷完一次定死的命令串。不嘴硬说「一切没问题」：ucode LuCI 跳转、开机后期根入口回写、真 netifd 与无线下发仍需实机复验 |
 | **5.4 界面不出但 IP 正确（R380）** | `172.10.10.241` 能进说明引擎跑到了；界面是普通 OpenWrt 界面说明根入口 `/www/index.html` 或 `uhttpd.main.index_page` 在开机后期被覆盖。主题包在 `ztjm-role refresh` 分支补一次 `entry_ready_check` 运行期自愈（幂等、只补缺/覆盖非本仓页、不新增定时器）；不等重编可手跑 `cp -f /usr/lib/ztjm/ztjm-entry-index.html /www/index.html; uci set uhttpd.main.index_page=index.html; uci commit uhttpd; /etc/init.d/uhttpd reload`，或直接开 `/cgi-bin/ztjm-entry` |
 | **登录循环（R379）** | 6.18 ucode LuCI 忽略 `redir` 并停在 `/cgi-bin/luci`（被渲染成 `ztjm/ap` 模板）→ 「点系统后台→登录→又回 AP 界面」。登录成功后由 `login.htm` 前端自己接管跳 `/cgi-bin/ztjm-entry?admin=1`，`ztjm.js` 加一次性路径纠偏；**不依赖 `redir`/`Referer`/`document.cookie`**。已登录可直接开 `/cgi-bin/ztjm-entry?admin=1` 或 `/luci-static/ztjm/admin.htm` |
 | **无线双频口径（R378）** | AP = 2.4G + 5G **双频全开**；WDS 主/客 = **只开 5G**、2.4G 整段关。引擎按 `wifi-iface.device` 真值动态下发物理 radio 的 `disabled`，不写死 `radio0`/`radio1`；`wifi status` 与 `uci show wireless \| grep disabled` 可核 |
 | **LED 灯颜色（R378 用户拍板）** | **归固件仓**：编译期 DTS `default-state` + aliases 归一。主题包不写 `brightness`、不设 `trigger`、不改 DTS，`option led_boot 'green'` 只是只读口径声明 |
-| **装到已带 `luci-base` 的系统（R377）** | 包内 `/www/index.html` 与 `luci-base` 同名 → `opkg` 报 `check_data_file_clashes` | 用 `opkg install --force-reinstall --force-overwrite <包>` 或一键安装器（已带该参数）；**不要**手删 `luci-base` 文件、不要卸包 |
+| **装到已带 `luci-base` 的系统（R377/R383）** | 包内 `/www/index.html` 与 `luci-base` 同名 → `opkg` 报 `check_data_file_clashes` | 5.4 仓编译期加 `option force_overwrite 1` 后 LuCI 上传即无感；或用一键安装器（已带 `--force-reinstall --force-overwrite`）；**不要**手删 `luci-base` 文件、不要卸包 |
 | 无外网设备装 `.apk` | 安装期停用 feed 索引（一键安装器自动备份+恢复） | 刷 `packages.adb unexpected end of file` / `wget Operation not permitted` warning |
 | 剩余空间 | 包体约 130~140 KB，解包后数百 KB | opkg/apk 报空间不足 |
 

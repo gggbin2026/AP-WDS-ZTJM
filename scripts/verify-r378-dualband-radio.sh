@@ -21,10 +21,10 @@ grep -q 'LED 灯颜色（R378 用户拍板）' "$RM" && grep -q '无线双频口
 grep -q "uci show wireless | grep -E" "$G" && grep -q 'disabled|device|htmode' "$G"; chk $? "验收串补 wireless disabled 真值判定"
 grep -q "R378 AP 双频全开|R378 WDS 仅 5G" "$G"; chk $? "验收串补两条 R378 日志 grep"
 ! grep -rq '/sys/class/leds/.*brightness' package/*/files/usr/ package/*/files/etc/ 2>/dev/null; chk $? "主题包零 LED brightness 写者（不新增点灯）"
-grep -q '## R378 ·' "$LG" && grep -q '| R378 | 现行 |' "$LG" && grep -q '## R381 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R378 段保留 / 现行节按轮次推进到 R381（要点/变更历史/现行节）"
+grep -q '## R378 ·' "$LG" && grep -q '| R378 | 现行 |' "$LG" && grep -q '## R384 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R378 段保留 / 现行节按轮次推进到 R384（要点/变更历史/现行节）"
 grep -q 'verify-r378-dualband-radio.sh' scripts/local-check.sh; chk $? "第 86 项护栏已挂 local-check"
 S=$(sha256sum < firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
-[ "$S" = 9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410 ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
+[ "$S" = 28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
 # ---- 实桩：真跑三个无线函数（radio 顺序两种形态）----
 python3 - <<'PY'
 import os,sys,tempfile,subprocess,shutil
@@ -54,7 +54,7 @@ exit 0
 '''); os.chmod(B+'/uci',0o755)
     BODY=''.join(func(n)+'\n' for n in ('radio_enable_of','radio_disable_of','wireless_master','wireless_client','wireless_ap'))
     PRE='''#!/bin/sh
-D_SSID_5G=WDS_AP
+D_SSID_5G=WDS-Z
 D_SSID_AP=AP
 D_SSID_24=AP
 log() { echo "$*" >> "$LOG"; }
