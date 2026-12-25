@@ -117,8 +117,8 @@ chk('set network.lan.proto=static' in U and 'set network.lan.proto=dhcp' not in 
 chk(DB.get('network.lan.proto')=='static' and DB.get('network.lan.ipaddr')=='172.10.10.241'
     and DB.get('network.lan.netmask')=='255.255.252.0',
     '实桩 boot：uci 最终 = 静态 172.10.10.241/22（不再停在 192.168.1.1）')
-chk(1 <= len(IF) <= 2 and all(x.strip()=='lan' for x in IF),
-    '实桩 boot：ifup lan 串行 1~2 次（R363 标记去重 + R369 回落后运行态同步，无并发）')
+chk(1 <= len(IF) <= 3 and all(x.strip()=='lan' for x in IF),
+    '实桩 boot：ifup lan 串行 1~3 次（R363 标记去重 + R369 运行态同步 + R376 落地自愈仅 runtime 空时补一次，无并发）')
 chk(not os.path.isfile(T+'/state/lan-pending')
     and ('串行完成' in L or '运行态同步' in L),
     '实桩 boot：无 lan-pending 残留，运行态同步已跑，hotplug refresh 不重复抖网络')

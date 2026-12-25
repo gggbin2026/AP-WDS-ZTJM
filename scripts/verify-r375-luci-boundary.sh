@@ -16,7 +16,7 @@ grep -q '不写 `mediaurlbase`' "$G" && grep -q '单写者仍归固件侧' "$G";
 [ "$(grep -c 'cat $l/trigger' "$G")" = 2 ]; chk $? "两组验收串都补逐 LED brightness + trigger"
 grep -q 'LuCI 后台边界（R375）' "$RM" && grep -q 'luci-theme-bootstrap=y' "$RM"; chk $? "README 同款边界段在位"
 grep -q '属固件仓侧分叉' "$RM" && grep -q '不参与运行期决策' "$RM"; chk $? "历史裁剪表如实标注固件仓侧分叉（不改快照真值）"
-grep -q '## R375 ·' "$LG" && grep -q '| R375 | 现行 |' "$LG" && grep -q '## R375 · 唯一日志（现行）' "$LG"; chk $? "唯一日志只改增 R375（要点/变更历史/现行节）"
+grep -q '## R375 ·' "$LG" && grep -q '| R375 | 现行 |' "$LG" && grep -q '## R376 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R375 段保留 / 现行节按轮次推进到 R376"
 [ -s "$S/header.htm" ] && [ -s "$S/footer.htm" ] && ! grep -qE '<%|%>' "$S/header.htm"; chk $? "R374 模板仍在位且仍为零 Lua 纯 HTML（互补不回退）"
 ! grep -q 'uci set luci.main.mediaurlbase' "$TH"; chk $? "30 脚本仍不写 mediaurlbase"
 grep -q '^off luci-theme-bootstrap' package/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf; chk $? "插件策略仍对齐 R188 红线快照（只读声明口径不破）"

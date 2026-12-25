@@ -140,11 +140,17 @@
     {
       "round": "R375",
       "patch": "R375 累计补丁（待上传）",
+      "uploaded": true,
+      "status": "已提交（由 R376 累计补丁覆盖）"
+    },
+    {
+      "round": "R376",
+      "patch": "R376 累计补丁（待上传）",
       "uploaded": false,
       "status": "待提交（唯一累计包）"
     }
   ],
-  "cumulative_hint": "已核验：R374 累计包尚未单独提交，已由本次 R375 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R374、R375（5.4 R253 建议收口：红灯观察窗口 / LuCI 后台边界声明 / 验收串 / 第 83 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。",
+  "cumulative_hint": "已核验：R375 累计包尚未单独提交，已由本次 R376 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R375、R376（5.4 R256 建议收敛：LAN 落地自愈 / refresh 事件兜底 / boot-trigger 记结果 / cgi_prefix 复检 / 5G 口径 / 验收串 / 第 84 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。",
   "force_include": [
     "docs/screenshots/AP界面-浅色.png",
     "docs/screenshots/AP界面-深色.png",

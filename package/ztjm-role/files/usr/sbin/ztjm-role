@@ -1090,6 +1090,14 @@ lan_landing_log() {
 	_u="$(uci -q get network.lan.proto 2>/dev/null)/$(uci -q get network.lan.ipaddr 2>/dev/null)/$(uci -q get network.lan.netmask 2>/dev/null)"
 	_r="$(ip -4 addr show dev "$_d" 2>/dev/null | awk '$1=="inet"{print $2; exit}')"
 	log "R373 LAN 基线落地: uci=$_u runtime=${_r:-空} dev=$_d"
+	# R376 / 5.4 仓 R256 建议 A：落地日志不再"只诊断"。runtime=空 且 proto=static
+	# 时复用既有 sync_lan_runtime 一次（内部已判定"缺 inet <want>/ 才 ifup lan"），
+	# 不新增写者 / 定时器 / 常驻，纯复用；再复记一行真值供实机验收。
+	if [ -z "$_r" ] && [ "$(uci -q get network.lan.proto 2>/dev/null)" = "static" ]; then
+		sync_lan_runtime
+		_r="$(ip -4 addr show dev "$_d" 2>/dev/null | awk '$1=="inet"{print $2; exit}')"
+		log "R376 LAN 落地自愈: runtime=${_r:-空} dev=$_d（复用 sync_lan_runtime 一次）"
+	fi
 }
 sync_lan_runtime() {
 	[ "$(uci -q get network.lan.proto 2>/dev/null)" = "static" ] || return 0
@@ -1179,6 +1187,15 @@ entry_ready_check() {
 	# R371 / 5.4 仓 B0：uci-defaults 全缺或被跳过时，34/33 的"入口页不含 ztjm-entry
 	#   就从模板只补缺覆盖"也不会跑。引擎补同口径兜底：只处理缺失/被固件仓写坏的两页，
 	#   已有合规页一律不动；不写 uci、不启服务、不覆盖用户自定义入口页。
+	# R376 / 5.4 仓 R256 建议 E：34 仍是 uci-defaults 层唯一写者；34 没跑过或
+	# reload 早于 uhttpd 起时 cgi_prefix 仍缺 → /cgi-bin/ztjm-data 404、13 段全 --。
+	# 这里与 34 同口径只在缺失时补一次（幂等、不抢唯一写者），复用上面一次 reload。
+	if [ -z "$(uci -q get uhttpd.main.cgi_prefix 2>/dev/null)" ]; then
+		uci -q set uhttpd.main.cgi_prefix='/cgi-bin' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
+			_fix=1
+			log "R376 入口就绪自检：cgi_prefix 补 /cgi-bin（与 34 同口径、仅补缺）"
+		}
+	fi
 	SRC=/usr/lib/ztjm/ztjm-entry-index.html
 	if [ -f "$SRC" ]; then
 		for p in /www/index.html /www/ztjm.html; do
@@ -1513,6 +1530,10 @@ case "${1:-}" in
 		# R332：开机 / 无线口晚起时重下发防护，不切角色、不 force、不 reload 网络。
 		r=$(cat "$ROLE" 2>/dev/null)
 		refresh "$r"
+		# R376 / 5.4 仓 R256 建议 B 方案2：init.d 已有的 sleep 20; ztjm-role refresh
+		# 与 hotplug 都走本分支。netifd 就绪后的这一刻补一次落地自检（配合 A 即自愈），
+		# 不新起进程、不新增定时器，覆盖"lan 一直没起来不产生接口事件"的形态。
+		lan_landing_log
 		;;
 	*) echo "用法: ztjm-role master|client|ap|confirm|scan|join|ping|speed|kick|cfgget|cfgsave|show|boot|refresh" ;;
 esac

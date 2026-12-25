@@ -1250,6 +1250,8 @@ echo "== 82. R374 Lua LuCI 主题模板随包（No valid theme found 根治） =
 sh scripts/verify-r374-luci-theme-template.sh || fail=1
 echo "== 83. R375 LuCI 后台边界 / 红灯观察窗口 / 验收串（5.4 R253 建议收口） =="
 sh scripts/verify-r375-luci-boundary.sh || fail=1
+echo "== 84. R376 LAN 落地自愈 / 事件兜底 / cgi_prefix 复检（5.4 R256 建议） =="
+sh scripts/verify-r376-lan-landing-selfheal.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

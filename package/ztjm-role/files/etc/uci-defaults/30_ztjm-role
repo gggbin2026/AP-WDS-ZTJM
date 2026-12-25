@@ -103,7 +103,10 @@ chmod +x /usr/libexec/rpcd/ztjm 2>/dev/null
 #   不启常驻、不写口令、不改角色；引擎 boot 自身幂等，S96 若也跑不会重复下发。
 if [ -z "${IPKG_INSTROOT:-}" ] && [ -x /usr/sbin/ztjm-role ]; then
 	/usr/sbin/ztjm-role boot >/dev/null 2>&1
-	: > "$STATE/boot-trigger" 2>/dev/null
+	# R376：标记记结果不记"跑过"，与 hotplug 同口径（空 runtime 会被事件补跑）
+	_d=$(uci -q get network.lan.device 2>/dev/null); [ -n "$_d" ] || _d=br-lan
+	_r=$(ip -4 addr show dev "$_d" 2>/dev/null | awk '$1=="inet"{print $2; exit}')
+	printf 'runtime=%s\n' "${_r:-空}" > "$STATE/boot-trigger" 2>/dev/null
 fi
 
 # R339：开机收敛链双保险。编译进 files/ 与独立包安装都由主题包自身接线

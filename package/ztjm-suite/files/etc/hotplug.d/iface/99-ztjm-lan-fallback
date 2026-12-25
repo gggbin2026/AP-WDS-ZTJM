@@ -8,9 +8,16 @@ case "${ACTION:-}" in ifup|ifupdate|ifdown) ;; *) exit 0 ;; esac
 [ -x /usr/sbin/ztjm-role ] || exit 0
 # R370：接口事件是第二个可靠触发点 —— 若 uci-defaults 与 S96 都没落下收敛标记，
 #   先补一次 boot（幂等），再由 refresh 串行同步运行态；不新增常驻、不改角色。
-[ -f /etc/ztjm/boot-trigger ] || {
-	/usr/sbin/ztjm-role boot >/dev/null 2>&1
-	: > /etc/ztjm/boot-trigger 2>/dev/null
-}
+# R376 / 5.4 仓 R256 建议 C：标记不再"跑过就算成功"。boot 幂等，事件里补一次
+# 只读判定：proto=static 但 br-lan 仍无 inet 时再 boot 一次；标记改记运行态真值，
+# 便于 TTL / logread 一次定位，不新增写者、不启常驻、不改角色。
+_D=$(uci -q get network.lan.device 2>/dev/null); [ -n "$_D" ] || _D=br-lan
+_RT=$(ip -4 addr show dev "$_D" 2>/dev/null | awk '$1=="inet"{print $2; exit}')
+_NEED=0
+[ -s /etc/ztjm/boot-trigger ] || _NEED=1
+[ -z "$_RT" ] && [ "$(uci -q get network.lan.proto 2>/dev/null)" = "static" ] && _NEED=1
+[ "$_NEED" = 1 ] && /usr/sbin/ztjm-role boot >/dev/null 2>&1
+_RT2=$(ip -4 addr show dev "$_D" 2>/dev/null | awk '$1=="inet"{print $2; exit}')
+printf 'runtime=%s\n' "${_RT2:-空}" > /etc/ztjm/boot-trigger 2>/dev/null
 /usr/sbin/ztjm-role refresh >/dev/null 2>&1
 exit 0

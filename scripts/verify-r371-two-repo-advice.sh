@@ -119,7 +119,7 @@ log() { echo "$*" >> "$LOG"; }
 '''%STATE
     sp=T+'/run.sh'; open(sp,'w').write(pre+body+'\nentry_ready_check\nexit 0\n'); os.chmod(sp,0o755)
     def run(index_page='index.html', pages=None):
-        open(T+'/uci.db','w').write('uhttpd.main.index_page='+index_page+'\n')
+        open(T+'/uci.db','w').write('uhttpd.main.index_page='+index_page+'\nuhttpd.main.cgi_prefix=/cgi-bin\n')
         open(ULOG,'w').write(''); open(ILOG,'w').write(''); open(LOG,'w').write('')
         for p in ['index.html','ztjm.html']:
             try: os.remove(T+'/www/'+p)
