@@ -1,9 +1,9 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 208
-   42371  66539623ae3731a41f0ff3c5f782dd75aad08ae892d08aa37f449578d667a4db  .github/workflows/release.yml
+文件数: 210
+   42665  e69eac5700d460861c971767890178f0fd7143b0ea6733d3f2eed3732fa9ee93  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   58239  dfd6997ac6b3c94f9660690f16c0053ed82736b1079b05cea6328ae7eca7a866  README.md
+   58479  09ee27bc745da8a51c81af7bdc9a0820490cb9f61dbdc56b1fb69b6affc105c2  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
@@ -127,6 +127,7 @@
    76037  6a0bb258364f46418d4f6126657547122a6c6ba48a23e5c8cccdf34dd2492085  resources-6.18/resources/luci-static/ztjm/js/ztjm.js
     2293  66d4f9665a82e6d71ec1f1caf3b07906c750c76d5a936bbce98caa2edf9cfeb4  resources-6.18/resources/luci-static/ztjm/login.htm
    22518  9fbdaf8c482da4c2362b5b4430307fd580e8499ae7ce9531258d63c8fb5a15a8  resources-6.18/resources/luci-static/ztjm/wds.ut
+   11747  83d4f5a1a27c5678314b2a89220f7a85edc24d3d2bc162bf9f0b8e68e1e0a3eb  scripts/__pycache__/sign-release.cpython-312.pyc
      888  29b04ac0d50058207675e8a9542c12a90e33ae9cf4b6357e0b1a5c4d9575ba13  scripts/build-packages.sh
     5560  239961fca4262432fe7770c73c2538306753d7d5f39b59e435765b7f38ff7674  scripts/cache-build-assets.sh
     7400  42b012275dffc7fdd8b64ad86c9ad7efc9ee6f886fb630aef4b88d5d5af9c36a  scripts/cleanup-logs.sh
@@ -134,12 +135,12 @@
     5861  427f24e788f3179c8143541afde38e901443d76e68c049c1c3b56e44fb51349c  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
     6975  bf6abd3d345b2201e791baa165c28d2ae33e00b94fe70a9f5805c3d08624d407  scripts/gen-cumulative-patch.py
-   43163  b37abf810a717b9071adf161d342c9615c67defd51ac0c34ac6d61f2910cb993  scripts/gen-release-notes.sh
-   77775  1a3bca2a259b5333b50a5337ab585d7ab43caacec53e2c3a62f983218b91b9d4  scripts/local-check.sh
+   43432  32afa6a0a5c447d594127af5e3c741fa2e63cf4a37be35874eeb9fbee776bea7  scripts/gen-release-notes.sh
+   77888  ebb54927a775e72b9ec74d7c1f241526435462453889fc94961b74dd16a919c1  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
     8145  c4a8948383eb4fb406ef4a2c86dda59375c85257caa52c5a5ac7cc7db3ce1e9f  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
-    8448  08e2a331b8c216d9b36ff0046125a50cfe82dee155b210e7b5f719371940fc46  scripts/sign-release.sh
+    8993  174c8709f1e6023f3405c40ebe5abd6ccfe00e909674d199c1c5ed923ce11e21  scripts/sign-release.sh
    12458  7da85d115417107c74231954638295cf532db05f347c8ff3c8f2a6e36a0fd6f0  scripts/verify-any-openwrt-e2e.py
    10091  4f29758161f2b9b548925e552dbd4d7665246915b937a0bc5774d8d1a8f04ed3  scripts/verify-any-openwrt-install.sh
    12214  2f403041407da5f60299312810637b947ea7ee15761c0e6c4e0c0338d8abae7a  scripts/verify-build-cache.sh
@@ -189,6 +190,7 @@
     8222  a5dcbbc4bdeb5c5b3a6ab1bd7d670b5cf31fa8787e9652cc51bd15aacd85d64c  scripts/verify-r379-login-handoff.sh
     6900  417559b378100d39709f8a34b568addd1c91324fb1f185860ca907aa1456925b  scripts/verify-r380-entry-runtime-guard.sh
     1066  41ab814d43592d18d556720b1f33f05687a3dadb8c04af7ce78aaef5c5a56db2  scripts/verify-r381-e2e-install.sh
+    3137  e035c88489a7d76bd2bce3e22e51252e61f64268aeadc7b8fb570f981098fb30  scripts/verify-r382-apk-trust.sh
     5064  e6d0e121d8e18c3b108647f988af0378adfeac249558f5025ca2b96ed9590bb1  scripts/verify-readme-front.sh
     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
    19627  c5d2cd63793836b0a6fdd295ad07e6d98b8e2d27f6af3ea154f2df9199b10e90  scripts/verify-release-magic.sh
@@ -203,10 +205,10 @@
     7428  bb0caeb0731b10495571d56d346642f7b3644d26d9ad04f753ba0cb1d36fd046  scripts/verify-ui-wording.sh
     9371  e1a1de324369e6135363ba11bf7562ddeeb86b344fc6d3bf6f5bd132a51c340a  scripts/verify-version-adapt.sh
    26247  f71e1a63c3608c87780ab7f5dd0f64923727acd328101604e65327a46e762d0c  scripts/verify-version-band.sh
-    9471  7c0f9e2f41eb7a0d38b8a12fa0958b3e15bbd05be39559422e30f1ae0ee835b4  scripts/ztjm-install-offline.sh
+   10157  d056aeeb37939f3308e428917659b777f0212c1d4e90dae17fc55d5a6e09abf3  scripts/ztjm-install-offline.sh
    13928  ffbe219e6f59a44ad3e43200920fd797e0e26da5b95c4f7d1532145ab30d1f83  scripts/ztjm-latest-fetch.sh
     6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
-  264089  ebd6cb7ca90529a49b7526de20a714961249fe73550b87758da583aab9489da5  修改日志.md
+  266614  264cccccbe0e2afdd026555c49621e7528ba12fe107e56f346063418bce6dec4  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 6013450
+原始总字节: 6033006

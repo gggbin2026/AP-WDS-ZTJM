@@ -85,7 +85,13 @@ try:
 
     info={'schema':1,'algorithm':'RSA-2048/SHA-256','fixed_key':fixed,
           'pubkey':'ztjm-release.pub','signatures_file':'SIGNATURES.txt',
-          'native_apk':native_apk,'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ')}
+          'native_apk':native_apk,
+          # R382：信任锚真值写进清单，安装器/下载页据此选择零参数或显式降级，不靠猜
+          'trust':{'mode':('native' if native_apk else 'detached'),
+                   'pubkey_apk':'ztjm-release.rsa.pub' if native_apk else None,
+                   'pubkey_sha256':(hashlib.sha256(open(os.path.join(DIST,'ztjm-release.rsa.pub'),'rb').read()).hexdigest() if native_apk and os.path.isfile(os.path.join(DIST,'ztjm-release.rsa.pub')) else None),
+                   'zero_arg_apk_add':bool(native_apk)},
+          'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ')}
     open(os.path.join(DIST,'signing.json'),'w',encoding='utf-8').write(json.dumps(info,ensure_ascii=False,indent=2)+'\n')
 
     md=[]

@@ -23,6 +23,8 @@ export PATH=${ZTJM_INSTALL_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}
 REPOS=${ZTJM_APK_REPOS:-/etc/apk/repositories}
 REPOSD=${ZTJM_APK_REPOSD:-/etc/apk/repositories.d}
 KEYS=${ZTJM_APK_KEYS:-/etc/apk/keys}
+TRUST_PUBKEY=0
+TRUST_MODE=opkg
 POSTINST=${ZTJM_POSTINST:-/usr/lib/ztjm/ztjm-postinst.sh}
 BAK=${ZTJM_APK_REPOS_BAK:-/etc/apk/repositories.ztjm-bak}
 WORK=${ZTJM_INSTALL_WORK:-/tmp/ztjm-install}
@@ -109,7 +111,7 @@ if [ "$FMT" = apk ]; then
   for c in "$D/ztjm-release.rsa.pub" "$WORK/ztjm-release.rsa.pub" /tmp/ztjm-release.rsa.pub; do
     if [ -s "$c" ]; then
       mkdir -p "$KEYS" 2>/dev/null && cp -f "$c" "$KEYS/" 2>/dev/null \
-        && say "已预置公钥 $KEYS/ztjm-release.rsa.pub（以后装本仓包不用 --allow-untrusted）"
+        && { TRUST_PUBKEY=1; say "已预置信任锚 $KEYS/ztjm-release.rsa.pub（本次 apk add 零参数，不靠 --allow-untrusted）"; }
       break
     fi
   done
@@ -117,8 +119,17 @@ fi
 
 # ---- 4) 离线安装 ----
 if [ "$FMT" = apk ]; then
-  apk add --no-cache --allow-untrusted "$PKG" >/dev/null 2>&1 \
-    || die "apk 安装失败：确认下的是 .apk（不是 .ipk）、包完整、空间够；repositories 已恢复"
+  # R382：信任锚已预置 → apk add 零参数（信任来自 /etc/apk/keys，不是"允许未信任"）。
+  # 仅当本 Release 未做原生签名（signing.mode=detached）且零参数被拒时，
+  # 才显式降级到 --allow-untrusted 并如实打印，绝不静默吞掉 UNTRUSTED。
+  if [ "$TRUST_PUBKEY" = 1 ] && apk add --no-cache "$PKG" >/dev/null 2>&1; then
+    TRUST_MODE=native
+  else
+    apk add --no-cache --allow-untrusted "$PKG" >/dev/null 2>&1 \
+      || die "apk 安装失败：确认下的是 .apk（不是 .ipk）、包完整、空间够；repositories 已恢复"
+    TRUST_MODE=detached
+    say "本次 Release 未做原生包内签名 → 降级 --allow-untrusted（按 SIGNING.md 保留 detached 验签）；预置公钥后下次零参数"
+  fi
 else
   command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径）"
   # R366：任意 OpenWrt 装前只核最基础能力，不替用户装别的包、不改 feed 配置。
@@ -131,7 +142,7 @@ else
     || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够；若报 check_data_file_clashes 请确认 opkg 支持 --force-overwrite"
 fi
 restore_repos
-say "安装完成（本次 apk add 未拉任何 feed 索引，无 UNTRUSTED 报错）"
+say "安装完成（本次 apk add 未拉任何 feed 索引，无 UNTRUSTED 报错；信任形态=${TRUST_MODE}）"
 
 # ---- 5) 当场收敛补跑（幂等；个别 apk 环境未挂 .post-install 时全靠它）----
 if [ -f "$POSTINST" ]; then

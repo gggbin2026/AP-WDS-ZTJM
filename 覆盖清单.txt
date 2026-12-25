@@ -1,0 +1,12 @@
+.github/workflows/release.yml
+R382-信任锚根修-交付说明.md
+README.md
+SHA256SUMS.txt
+scripts/gen-release-notes.sh
+scripts/local-check.sh
+scripts/sign-release.sh
+scripts/verify-r382-apk-trust.sh
+scripts/ztjm-install-offline.sh
+修改日志.md
+全包内容清单.txt
+覆盖清单.txt

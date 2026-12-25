@@ -14,7 +14,7 @@
 > - 🔴 **AP 多台同内网**：主机名为 **`AP` + 完整 MAC**（如 `AP-AABBCCDDEEFF`）区分，不会重名。
 > - 🔴 **两固件仓只出精简固件**：关 IPv6、无线有线满速、无线满格、开机绿灯由各自仓的 DTS/BDF 改好；**其余全部配置由本主题仓的安装包解决**，刷机后就是主题包内的 IP / 掩码 / NTP / 防护口径，不用再改三个仓库。
 > - **能改能存**：以上出厂值只是**第一次写死**，之后后台「配置」页可改可保存，改过的值永远优先、开机不回滚；改 IP 到不同段会给同段示例提示，未保存右上角红徽提示条数，保存后重启生效。
-> - **给别人用 / 支持版本带**：`noarch` 纯文本资源，**21.02 / 22.03 / 23.05 / 24.10 用同一个 `.ipk`**（`opkg install`），**25.12+ / snapshot 用同一个 `.apk`**（`apk add --allow-untrusted`）——不是每个版本一个包，装完 `Ctrl+F5` 强刷；独立安装会 `enable` 开机收敛链并当次 `boot` 收敛，**关 DHCP / snooping / IP 固化立即生效**，开机还会重下发运行态防护规则。
+> - **给别人用 / 支持版本带**：`noarch` 纯文本资源，**21.02 / 22.03 / 23.05 / 24.10 用同一个 `.ipk`**（`opkg install`），**25.12+ / snapshot 用同一个 `.apk`**（一行 `sh ztjm-install-offline.sh`，首步预置信任锚，`apk add` 零参数）——不是每个版本一个包，装完 `Ctrl+F5` 强刷；独立安装会 `enable` 开机收敛链并当次 `boot` 收敛，**关 DHCP / snooping / IP 固化立即生效**，开机还会重下发运行态防护规则。
 > - 🔴 **自行安装一行搞定**：下载页 `ztjm-install-offline.sh` 与对应大包放进设备 `/tmp`，TTL/SSH 里执行 `sh /tmp/ztjm-install-offline.sh`；自动停用 feed 索引拉取、免 `UNTRUSTED signature`、补跑收敛链、打印本机真值与电脑设置，**不必手敲备份/清源/加参数/补跑四步**。
 
 ### 🔴 重要配置清单（标红速览，装前逐条确认）
@@ -43,7 +43,7 @@
 | 关键信息 | 口径 |
 |---|---|
 | 🔴 **支持系统版本带** | **OpenWrt 21.02 / 22.03 / 23.05 / 24.10 → `.ipk`；25.12+ / snapshot → `.apk`**。主题包 noarch 不绑内核，靠运行期能力探测（包管理器 / LuCI 引擎 / 驱动表述）自动适配，未知版本保守降级不白屏；**配置 35 键同一份随包走**，160MHz/`hwmode` 按驱动族自动归一（QSDK `HT160`/`11axa`、mainline `HE160`/`11a`、11ac `VHT160`），radio 真值优先；**主芯片无关**：IPQ5000（QSDK / ath11k）、MT7981/MT7986 等都能装，160M 表述与 chip 能力上限按驱动栈自动匹配 |
-| 对应固件 | 21.02~24.10.x → `.ipk`/`opkg`；25.12.x+ → `.apk`/`apk add --allow-untrusted` |
+| 对应固件 | 21.02~24.10.x → `.ipk`/`opkg`；25.12.x+ → `.apk`/一行安装器（不再需要 `--allow-untrusted`） |
 | 产物 | **每次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` 大包（界面/配置/中文全集成），每包带 `.sha256`/`.md5`/`.sig` |
 | 资源开销 | 纯 CSS + 原生 JS + shell CGI，无内核模块、无常驻服务、无外部库/CDN |
 | 数值来源 | ubus / `iw` / `ip` / `/proc` 真值，13 段 JSON 一次批量取数，隐藏页停表 |
@@ -61,7 +61,7 @@
 | 包格式与包管理器 | **21.02 / 22.03 / 23.05 / 24.10 → `.ipk` 用 `opkg install`；25.12+ / snapshot → `.apk` 用 `apk add`** | 交叉下包必失败；21.02 没有 `apk` 命令 |
 | `uci` | OpenWrt 基础配置工具（合包唯一 `DEPENDS`） | 安装器明确报「缺 uci」；标准 OpenWrt 都有 |
 | `opkg` 架构允许 | `opkg print-architecture` 里要有 `all`（noarch `Architecture: all`） | opkg 拒装；可用 `opkg install --force-architecture` 自行评估 |
-| 本地包签名 | `.apk` 未预置公钥时用 `apk add --allow-untrusted` | 报 `UNTRUSTED signature`；一键安装器自动处理 |
+| 信任锚（R382） | 下载页 `ztjm-release.rsa.pub` 由**安装器首步自动预置**进 `/etc/apk/keys/` | 裸敲 `apk add /tmp/upload.apk` 必报 `UNTRUSTED signature`；安装器内 `apk add` 零参数即过，仅 detached 形态显式降级并打印 |
 | **全链路核验（R381）** | 第 89 项端到端实桩模拟「普通 OpenWrt 已开机 → 装包 → postinst → 配置/主题/界面真值」，33 项全过；发版说明附**如实分层**（已实证 / 需实机复验 / 归固件仓 / 设计口径）与刷完一次定死的命令串。不嘴硬说「一切没问题」：ucode LuCI 跳转、开机后期根入口回写、真 netifd 与无线下发仍需实机复验 |
 | **5.4 界面不出但 IP 正确（R380）** | `172.10.10.241` 能进说明引擎跑到了；界面是普通 OpenWrt 界面说明根入口 `/www/index.html` 或 `uhttpd.main.index_page` 在开机后期被覆盖。主题包在 `ztjm-role refresh` 分支补一次 `entry_ready_check` 运行期自愈（幂等、只补缺/覆盖非本仓页、不新增定时器）；不等重编可手跑 `cp -f /usr/lib/ztjm/ztjm-entry-index.html /www/index.html; uci set uhttpd.main.index_page=index.html; uci commit uhttpd; /etc/init.d/uhttpd reload`，或直接开 `/cgi-bin/ztjm-entry` |
 | **登录循环（R379）** | 6.18 ucode LuCI 忽略 `redir` 并停在 `/cgi-bin/luci`（被渲染成 `ztjm/ap` 模板）→ 「点系统后台→登录→又回 AP 界面」。登录成功后由 `login.htm` 前端自己接管跳 `/cgi-bin/ztjm-entry?admin=1`，`ztjm.js` 加一次性路径纠偏；**不依赖 `redir`/`Referer`/`document.cookie`**。已登录可直接开 `/cgi-bin/ztjm-entry?admin=1` 或 `/luci-static/ztjm/admin.htm` |
@@ -190,7 +190,7 @@
 
 ## 🔴 普通下载安装也能正常用（R337）
 
-直接从 Release 下载 `ztjm-suite` 大包，用 `opkg install`（5.4/24.10）或 `apk add --allow-untrusted`（6.18/25.12）装到**已经开机的系统**，包内 `postinst` 会当场收敛：按编号跑 6 个 `uci-defaults` → `/etc/init.d/ztjm-role enable` → `ztjm-role boot` → `ztjm-role refresh` → 清 LuCI 缓存 → `rpcd`/`uhttpd` reload。装完主题、中文、三套界面、取数、切换引擎、关闭项与防护**立刻生效**，开机也有 `S96ztjm-role` 收敛链；脚本恒 `exit 0`，任一步失败都不阻断安装。
+直接从 Release 下载 `ztjm-suite` 大包，用 `opkg install`（5.4/24.10）或**一行 `sh ztjm-install-offline.sh`**（6.18/25.12，自动预置信任锚）装到**已经开机的系统**，包内 `postinst` 会当场收敛：按编号跑 6 个 `uci-defaults` → `/etc/init.d/ztjm-role enable` → `ztjm-role boot` → `ztjm-role refresh` → 清 LuCI 缓存 → `rpcd`/`uhttpd` reload。装完主题、中文、三套界面、取数、切换引擎、关闭项与防护**立刻生效**，开机也有 `S96ztjm-role` 收敛链；脚本恒 `exit 0`，任一步失败都不阻断安装。
 
 - **装完必读**：管理地址会变（AP 有 DHCP 自动获得、无 DHCP 回退 `172.10.10.241`；WDS 主 `.241` / 客 `.242`），当前连接会断；电脑设同段（如 `172.10.10.100` / `255.255.252.0`）后 `Ctrl+F5` 强刷。
 - **不回滚**：`/etc/config/ztjm` 只在缺失时写，用户改过的值开机不 force；不写 `mediaurlbase`、不碰登录口令、不启常驻。
@@ -364,7 +364,7 @@
 # 5.4 / 24.10 / opkg
 opkg install luci-theme-ap-wds-ztjm_*.ipk ztjm-rpcd_*.ipk ztjm-role_*.ipk
 # 6.18 / 25.12 / apk
-apk add --allow-untrusted luci-theme-ap-wds-ztjm-*.apk ztjm-rpcd-*.apk ztjm-role-*.apk
+sh ztjm-install-offline.sh ztjm-suite-*.apk   # 唯一照抄入口（R318 起单包）
 
 ztjm-role show                  # 看当前角色
 curl -s http://IP/www/cgi-bin/ztjm-data | jsonfilter -e '@.wireless.rate_mbps'  # 速率真值

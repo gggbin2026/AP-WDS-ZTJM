@@ -672,9 +672,12 @@ jobs:
                'notes':'固定名清单；下载入口 https://github.com/%s/releases/latest/download/<name>'%repo,
                'release_url':'https://github.com/%s/releases/tag/v%s'%(repo,v),
                'release_notes_url':'https://github.com/%s/releases/download/v%s/RELEASE_NOTES.md'%(repo,v),
-               'recommended':recommended,'signing':signing,'compat':compat,'formats':obj_formats,
+               'recommended':recommended,'signing':signing,
+               # R382：信任锚真值随清单走，拉取方可核验是否支持零参数 apk add
+               'trust':signing.get('trust',{'mode':'detached','zero_arg_apk_add':False}),
+               'compat':compat,'formats':obj_formats,
                'single_package':True,
-               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包。21.02（5.4.164 QSDK11.5）/22.03/23.05/24.10 下 .ipk 用 opkg install；25.12 下 .apk 用 apk add --allow-untrusted，不要交叉'}
+               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包。21.02（5.4.164 QSDK11.5）/22.03/23.05/24.10 下 .ipk 用 opkg install；25.12 下 .apk 用一行安装器 sh ztjm-install-offline.sh（首步预置信任锚，apk add 零参数），不要交叉、不要裸敲 apk add'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
           print('已生成 latest-release.json: tag=%s ipk=%d apk=%d recommended=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),recommended))
           JSONPY
