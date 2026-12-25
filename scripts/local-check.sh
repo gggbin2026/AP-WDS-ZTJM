@@ -1256,6 +1256,12 @@ echo "== 85. R377 luci-base 文件冲突 / force-overwrite / 编进固件核验�
 sh scripts/verify-r377-force-overwrite.sh || fail=1
 echo "== 86. R378 AP 双频全开 / WDS 只开 5G / LED 归固件仓 =="
 sh scripts/verify-r378-dualband-radio.sh || fail=1
+echo "== 87. R379 登录成功前端接管 / /cgi-bin/luci 路径纠偏（6.18 登录循环） =="
+sh scripts/verify-r379-login-handoff.sh || fail=1
+echo "== 88. R380 5.4 根入口运行期自愈（IP 对但普通 OpenWrt 界面） =="
+sh scripts/verify-r380-entry-runtime-guard.sh || fail=1
+echo "== 89. R381 独立安装到普通 OpenWrt 端到端全链路核验（装上→配置/主题/界面） =="
+sh scripts/verify-r381-e2e-install.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

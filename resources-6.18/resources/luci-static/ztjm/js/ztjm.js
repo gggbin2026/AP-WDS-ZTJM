@@ -76,7 +76,24 @@
     catch (e) { return false; }
   }
   function ztjmData() { return (typeof window !== 'undefined' && window.ZTJM_DATA) || null; }
+  /* ---------- R379 · /cgi-bin/luci 路径纠偏 ----------
+   * 6.18 ucode LuCI 登录成功后可能停在 /cgi-bin/luci，而该路径被 LuCI dispatcher
+   * 渲染成 ztjm/ap 模板（截图 DevTools：luci 200 + cascade.css/ztjm.js + body
+   * data-ztjm-scope="ap"），于是"点系统后台 → 登录 → 又回 AP 界面"。
+   * 只在本页确实由 LuCI 入口 URL 渲染时纠一次偏，交回唯一判定入口 CGI；
+   * 已纠过就停在本页，绝不形成新回环。零新增请求 / 定时器 / 常驻。 */
+  function ztjmLuciPathGuard() {
+    try {
+      if (document.documentElement.hasAttribute('data-no-auth')) return;
+      if (location.pathname !== '/cgi-bin/luci') return;
+      var k = 'ztjm-luci-guard';
+      if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
+      sessionStorage.setItem(k, '1');
+      location.replace('/cgi-bin/ztjm-entry?admin=1');
+    } catch (e) {}
+  }
   function requireLogin() {
+    ztjmLuciPathGuard();
     if (document.documentElement.hasAttribute('data-no-auth')) return;
     try {
       var k = 'ztjm-login-redirect';

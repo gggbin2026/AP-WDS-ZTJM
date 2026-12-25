@@ -1,13 +1,13 @@
-# 累计补丁包 · R378（唯一补丁交付物）
+# 累计补丁包 · R381（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：此前补丁包均已提交，本次累计补丁只含 R378 改动。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：此前补丁包均已提交，本次累计补丁只含 R381 改动。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R377 累计包尚未单独提交，已由本次 R378 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R377、R378（AP 双频全开 / WDS 只开 5G / LED 归固件仓拍板 / 验收串 / 第 86 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。
+> 已核验：R380 累计包尚未单独提交，已由本次 R381 累计补丁一并覆盖；基线保守保持 R357，本次唯一累计补丁已把 R380、R381（全链路端到端核验护栏 / 如实分层 / 7 条验收命令串 / 第 89 项护栏）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R378`
-- 累计 = diff(基线, 当前轮) 的 **70 个改动 + 25 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R381`
+- 累计 = diff(基线, 当前轮) 的 **70 个改动 + 29 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -91,6 +91,7 @@ package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.ht
 package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
 package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
+scripts/verify-any-openwrt-e2e.py
 scripts/verify-any-openwrt-install.sh
 scripts/verify-firstboot-chain.sh
 scripts/verify-firstboot-login-flow.sh
@@ -110,6 +111,9 @@ scripts/verify-r375-luci-boundary.sh
 scripts/verify-r376-lan-landing-selfheal.sh
 scripts/verify-r377-force-overwrite.sh
 scripts/verify-r378-dualband-radio.sh
+scripts/verify-r379-login-handoff.sh
+scripts/verify-r380-entry-runtime-guard.sh
+scripts/verify-r381-e2e-install.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -154,5 +158,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R378` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R381` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

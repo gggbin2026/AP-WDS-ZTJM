@@ -62,6 +62,9 @@
 | `uci` | OpenWrt 基础配置工具（合包唯一 `DEPENDS`） | 安装器明确报「缺 uci」；标准 OpenWrt 都有 |
 | `opkg` 架构允许 | `opkg print-architecture` 里要有 `all`（noarch `Architecture: all`） | opkg 拒装；可用 `opkg install --force-architecture` 自行评估 |
 | 本地包签名 | `.apk` 未预置公钥时用 `apk add --allow-untrusted` | 报 `UNTRUSTED signature`；一键安装器自动处理 |
+| **全链路核验（R381）** | 第 89 项端到端实桩模拟「普通 OpenWrt 已开机 → 装包 → postinst → 配置/主题/界面真值」，33 项全过；发版说明附**如实分层**（已实证 / 需实机复验 / 归固件仓 / 设计口径）与刷完一次定死的命令串。不嘴硬说「一切没问题」：ucode LuCI 跳转、开机后期根入口回写、真 netifd 与无线下发仍需实机复验 |
+| **5.4 界面不出但 IP 正确（R380）** | `172.10.10.241` 能进说明引擎跑到了；界面是普通 OpenWrt 界面说明根入口 `/www/index.html` 或 `uhttpd.main.index_page` 在开机后期被覆盖。主题包在 `ztjm-role refresh` 分支补一次 `entry_ready_check` 运行期自愈（幂等、只补缺/覆盖非本仓页、不新增定时器）；不等重编可手跑 `cp -f /usr/lib/ztjm/ztjm-entry-index.html /www/index.html; uci set uhttpd.main.index_page=index.html; uci commit uhttpd; /etc/init.d/uhttpd reload`，或直接开 `/cgi-bin/ztjm-entry` |
+| **登录循环（R379）** | 6.18 ucode LuCI 忽略 `redir` 并停在 `/cgi-bin/luci`（被渲染成 `ztjm/ap` 模板）→ 「点系统后台→登录→又回 AP 界面」。登录成功后由 `login.htm` 前端自己接管跳 `/cgi-bin/ztjm-entry?admin=1`，`ztjm.js` 加一次性路径纠偏；**不依赖 `redir`/`Referer`/`document.cookie`**。已登录可直接开 `/cgi-bin/ztjm-entry?admin=1` 或 `/luci-static/ztjm/admin.htm` |
 | **无线双频口径（R378）** | AP = 2.4G + 5G **双频全开**；WDS 主/客 = **只开 5G**、2.4G 整段关。引擎按 `wifi-iface.device` 真值动态下发物理 radio 的 `disabled`，不写死 `radio0`/`radio1`；`wifi status` 与 `uci show wireless \| grep disabled` 可核 |
 | **LED 灯颜色（R378 用户拍板）** | **归固件仓**：编译期 DTS `default-state` + aliases 归一。主题包不写 `brightness`、不设 `trigger`、不改 DTS，`option led_boot 'green'` 只是只读口径声明 |
 | **装到已带 `luci-base` 的系统（R377）** | 包内 `/www/index.html` 与 `luci-base` 同名 → `opkg` 报 `check_data_file_clashes` | 用 `opkg install --force-reinstall --force-overwrite <包>` 或一键安装器（已带该参数）；**不要**手删 `luci-base` 文件、不要卸包 |

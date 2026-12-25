@@ -1563,6 +1563,14 @@ case "${1:-}" in
 		# 与 hotplug 都走本分支。netifd 就绪后的这一刻补一次落地自检（配合 A 即自愈），
 		# 不新起进程、不新增定时器，覆盖"lan 一直没起来不产生接口事件"的形态。
 		lan_landing_log
+		# R380 / 5.4 实机「IP 正确但只有普通 OpenWrt 界面」：34/33 与 boot 末尾的
+		#   entry_ready_check 都在开机前段跑完，固件仓开机后期脚本（vs010-apply-config /
+		#   S18 vs010-luci-fix / etc/config/uhttpd）若在此之后覆盖 /www/index.html 或
+		#   uhttpd.main.index_page，就再没人兜底 → 根 IP 落到 luci-base 默认页/
+		#   bootstrap 普通界面。init.d 的 sleep 20; refresh 与 hotplug 都走本分支，
+		#   这里复用已有 entry_ready_check（幂等、只补缺/覆盖非本仓页、真改才 reload），
+		#   不新增进程/定时器/常驻，34 仍是 uci-defaults 层唯一写者。
+		entry_ready_check
 		;;
 	*) echo "用法: ztjm-role master|client|ap|confirm|scan|join|ping|speed|kick|cfgget|cfgsave|show|boot|refresh" ;;
 esac

@@ -26,7 +26,11 @@
        R368：redir 指向显式后台入口 /cgi-bin/ztjm-entry?admin=1，登录回流不被
        ui-entry-chosen + role 弹回模式页；不支持 redir 时由根入口 CGI 的登录 referer
        兜底回后台，不会卡在登录页、也不会固定死在 AP 界面。 -->
-  <form class="ztjm-login" method="post" action="/cgi-bin/luci" autocomplete="on">
+  <!-- R379：6.18 ucode LuCI 会忽略 redir 并把浏览器留在 /cgi-bin/luci，
+       该路径又被 dispatcher 渲染成 ztjm/ap 模板 → "登录完又回 AP 界面"。
+       故登录成功后由前端自己接管跳转，不赌 redir / Referer / cookie 时序；
+       redir 字段仍保留作 fetch 不可用时的原生 submit 兜底。 -->
+  <form class="ztjm-login" id="ztjm-login-form" method="post" action="/cgi-bin/luci" autocomplete="on">
     <input type="hidden" name="redir" value="/cgi-bin/ztjm-entry?admin=1">
     <div class="ztjm-logo-ring">
       <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -63,6 +67,38 @@
     i.setAttribute('type',show?'text':'password');
     b.textContent=show?'隐藏':'显示';
   });})();
+/* ---------- R379 · 登录成功跳转前端接管（修 6.18 点后台→登录→又回 AP 界面）----------
+   根因链：admin.htm 的 requireLogin 送本页 → POST /cgi-bin/luci 带 redir=...?admin=1
+   → 6.18 ucode LuCI 忽略 redir、把浏览器留在 /cgi-bin/luci，而该路径被 dispatcher
+   渲染成 ztjm/ap 模板 → 看起来就是"登录完回到 AP 界面"，ztjm-entry 根本没机会跑，
+   R372 的 login-pending / R368 的 referer 兜底全部失效。
+   修法：fetch 以 redirect:'manual' 提交同一份 LuCI sysauth 表单（凭据仍由 LuCI 校验、
+   Set-Cookie 仍由浏览器落 sysauth_http），登录成功（302/opaqueredirect）后前端自己
+   跳 /cgi-bin/ztjm-entry?admin=1 → 入口 CGI 认双名 cookie + admin=1 → admin.htm。
+   登录失败（200 + 登录页）留在本页提示，不跳出去形成回环；fetch 不可用回退原生 submit。 */
+(function(){
+  var f=document.getElementById('ztjm-login-form');
+  if(!f||!window.fetch||!window.FormData)return;
+  var hint=document.querySelector('.lg-submit');
+  function fail(){ if(hint){ hint.textContent='账号或密码错误，请重试'; } }
+  function go(){
+    try{ sessionStorage.setItem('ztjm-login-redirect','1'); }catch(e){}
+    location.replace('/cgi-bin/ztjm-entry?admin=1');
+  }
+  f.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    try{
+      fetch('/cgi-bin/luci',{method:'POST',body:new FormData(f),
+                             credentials:'same-origin',redirect:'manual'})
+        .then(function(r){
+          /* LuCI 登录成功 = 302；redirect:'manual' 下同源为 opaqueredirect(status 0) */
+          if(r.type==='opaqueredirect'||r.status===0||r.status===302) go();
+          else fail();
+        })
+        .catch(fail);
+    }catch(e){ f.submit(); }
+  });
+})();
 </script>
 </body>
 </html>

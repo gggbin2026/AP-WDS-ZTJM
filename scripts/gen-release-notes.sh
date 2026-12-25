@@ -284,6 +284,11 @@ out.append('cat /var/log/ztjm-role.log                       # 应含 R373 LAN �
 out.append('wifi status; uci show wireless | grep -E \'disabled|device|htmode\'')
 out.append('# AP：radio0/radio1 均 disabled=0；WDS：仅 5G radio disabled=0、2.4G=1')
 out.append("grep -E 'R378 AP 双频全开|R378 WDS 仅 5G' /var/log/ztjm-role.log")
+out.append('# 登录循环定死：登录后地址栏应停在 /luci-static/ztjm/admin.htm，不再回 ap.htm')
+out.append('grep -q ztjm-login-form /www/luci-static/ztjm/login.htm && echo R379前端接管在位')
+out.append('# 5.4 界面不出的三层定死（R380）')
+out.append('uci get uhttpd.main.index_page; grep -q ztjm-entry /www/index.html && echo 入口页OK || echo 入口页被覆盖')
+out.append("grep -E 'R371 入口页自检|R369 入口就绪自检|R380 运行期入口自检' /var/log/ztjm-role.log")
 out.append('for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done')
 out.append('uci get luci.main.mediaurlbase; ls /usr/lib/lua/luci/view/themes/')
 out.append("grep -E 'R373 LAN 基线落地|R376 LAN 落地自愈' /var/log/ztjm-role.log")
@@ -294,6 +299,20 @@ out.append('```')
 out.append('> **LED 灯颜色归固件仓（R378 用户拍板）**：主题包**不写 `/sys/class/leds/*/brightness`、不设 `trigger`、不改 DTS、不加运行期点灯写者**；绿灯/红灯由固件仓编译期 DTS `default-state` + aliases 归一，主题仓只保留 `/etc/config/ztjm` 里 `option led_boot \'green\'` 这一条**只读口径声明**。灯色问题一律回固件仓，勿在主题仓找点灯代码。')
 out.append('> **无线模式口径（R378 确认）**：**AP = 2.4G + 5G 双频全开**；**WDS 主 / 客 = 只开 5G**、2.4G 整段关。物理 `wifi-device` 的 `disabled` 由引擎按 `wifi-iface.device` 真值动态下发，不写死 `radio0`/`radio1`；固件仓 BDF / caldata / 驱动缺失属另一层，主题包不编驱动。')
 out.append('> **红灯观察窗口（R375）**：上电到 preinit 的 `Press the [f] key` 窗口由 `diag.sh` 点红 `pwr` 属 failsafe 设计；收敛完 `led-boot`/`led-running` 指绿 `mesh`。TTL 里 `mesh=255 / pwr=0` 即绿灯已生效，**不要凭上电瞬间红灯去改 DTS**。持续到 shell 可输入仍 `pwr=255 / mesh=0` 才需按归属收口。')
+out.append('## 全链路核验（R381 · 一个安装包装到普通 OpenWrt）')
+out.append('第 89 项护栏用**端到端实桩**模拟「已开机的普通 OpenWrt（带 luci-base /www/index.html、无 rpcd/jsonfilter/iwinfo/iperf3）→ 装合包 → 跑 postinst → 查真值」，33 项全过：postinst 不阻断安装、能力体检逐项打印、入口页从 luci-base 默认页自愈、`index_page`/`cgi_prefix` 校正、CGI 可执行、四张界面页 + R374 LuCI 模板在位、13 段取数合法 JSON 且 `authed` 在、网口只列 br-lan 4 成员且 `speed=-1` 归 null、未登录一次 302 无 meta refresh、`sysauth_http`+`admin=1` 直达后台、裸根 IP 按 chosen 进 AP、AP 双频全开/WDS 仅 5G/零 LED 写者/NTP .254/唯一依赖 uci/`--force-overwrite`/refresh 运行期自愈。')
+out.append('如实分层：**已实证** = 源码逐行 + 88 项护栏 + 第 89 项端到端实桩 + 208 行清单 sha256 全过；**证据链最强推断、仍需实机复验** = 6.18 ucode LuCI 忽略 `redir` 并停在 `/cgi-bin/luci`（R379）、5.4 开机后期脚本回写根入口（R380）、真 netifd/NSS data plane 收敛、无线 BDF/caldata 下发、7×24 长稳；**归固件仓** = 编译期网口映射、板级 DTS/BDF、LED 灯色、`luci-theme-bootstrap`、`iperf3` 可选编译；**设计口径** = 本机不发 DHCP（客户端手动设 172.10.10.x/22）、首刷不下发无线（登录→后台选模式→保存重启）、AP 双频全开 / WDS 仅 5G、NTP 172.10.10.254、HE80/HE20 不硬灌 160/40、`--` 不编造。')
+out.append('刷完一次定死（贴回来即可收口，不用再来回猜）：')
+for c in ["uci get uhttpd.main.index_page; uci get uhttpd.main.cgi_prefix",
+          "grep -q ztjm-entry /www/index.html && echo 入口页OK || echo 入口页被覆盖",
+          "ip -4 addr show br-lan; ip -br link show",
+          "wget -qO- http://127.0.0.1/cgi-bin/ztjm-data | grep -o authed",
+          "uci show wireless | grep -E 'disabled|device|htmode'; wifi status",
+          "grep -E 'R371 入口页自检|R369 入口就绪自检|R373 LAN 基线落地|R378 AP 双频全开' /var/log/ztjm-role.log",
+          'for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done']:
+    out.append(c)
+out.append('> **5.4 刷完「IP 正确但只有普通 OpenWrt 界面」（R380）**：IP `.241` 落地说明引擎与收敛链跑到了，界面不出说明**根入口 `/www/index.html` 或 `uhttpd.main.index_page` 在开机后期被覆盖**（5.4 仓 `files.manifest` 自带 `www/index.html` 与 `etc/config/uhttpd`，`vs010-apply-config` / S18 `vs010-luci-fix` 是开机运行期脚本）。主题包在 `ztjm-role refresh` 分支补一次 `entry_ready_check` 运行期自愈（init.d `sleep 20; refresh` + hotplug 都走它），幂等只补缺/覆盖非本仓页，不新增定时器。不等重编可手跑 `cp -f /usr/lib/ztjm/ztjm-entry-index.html /www/index.html; uci set uhttpd.main.index_page=index.html; uci commit uhttpd; /etc/init.d/uhttpd reload`，或直接开 `/cgi-bin/ztjm-entry`。固件仓侧请核上述开机脚本是否回写根入口，勿再新增第二处写者。')
+out.append('> **登录循环最后一跳（R379）**：6.18 ucode LuCI 会忽略登录页 `redir`，把浏览器留在 `/cgi-bin/luci`，而该路径被 dispatcher 渲染成 `ztjm/ap` 模板 → 「点系统后台 → 登录 → 又回 AP 界面」。登录成功后由 `login.htm` 前端自己接管跳转（`fetch redirect:manual` + `/cgi-bin/ztjm-entry?admin=1`），不赌 `redir`/`Referer`；`ztjm.js` 另加一次性的 `/cgi-bin/luci` 路径纠偏。已登录时可直接开 `http://172.10.10.241/cgi-bin/ztjm-entry?admin=1` 或 `/luci-static/ztjm/admin.htm` 直达后台。')
 out.append('> **5G 出厂口径（R376）**：首刷不下发无线（R364 口径：登录 → 后台选模式 → 保存重启才走 `wireless_ap()`），此时 `radio1 disabled=true`、`htmode HE80` 是上游默认，**不是 BDF/固件问题**；选 AP 模式后 5G/2.4G 双频打开、SSID `AP`。`/etc/config/ztjm` 的 `htmode_5g HE160` / `htmode_24 HE40` 是出厂基线，实际按 R353「radio 真值 = 能力上限」归一，**不硬灌 160M**，HE80 是有依据降级，不与「满速满格」并列。')
 out.append('> **LuCI 后台与 ZTJM 界面边界（R375）**：`/cgi-bin/luci/` 高级后台由固件侧主题承载（5.4 仓 R253 起 `CONFIG_PACKAGE_luci-theme-bootstrap=y`，默认 `/luci-static/bootstrap`）；ZTJM 独立界面走 `/www/index.html` → `/cgi-bin/ztjm-entry` → `/luci-static/ztjm/*.htm`。主题包 R374 起随包带 `themes/ztjm/{header,footer}.htm` 纯 HTML 兜底模板，供固件侧把 `mediaurlbase` 归一到 `/luci-static/ztjm` 时使用；**主题包不写 `mediaurlbase`**，单写者仍归固件侧。')
 out.append('### 🔴 刷机后先查「主题有没有编进固件」（R377）')
