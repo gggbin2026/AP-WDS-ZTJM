@@ -53,6 +53,7 @@
     <a href="/luci-static/ztjm/ap.htm" data-icon="▣">AP 接入点</a>
     <a href="/luci-static/ztjm/wds.htm" data-icon="⇄">WDS 网桥</a>
     <a href="/luci-static/ztjm/admin.htm" class="is-on" data-icon="⚙">系统后台</a>
+    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，需登录）">高级后台</a>
     <nav class="uf-side-menu" role="tablist" aria-label="后台菜单">
       <button class="uf-side-btn is-on" data-tab="ov" data-icon="◉">总览</button>
       <button class="uf-side-btn" data-tab="net" data-icon="⊞">网络</button>

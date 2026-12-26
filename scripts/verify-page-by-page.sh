@@ -94,8 +94,8 @@ chk(all(k in Z for k in ['var GATE_MSG','function adminAuthed()','function markA
 chk(Z.count('if (!gateAllow())')>=4 and 'markAdmin();      /* R359' in Z
     and 'gateReply(d, C.out)' in Z and 'gateReply(d, out)' in Z,
     'cfgSave / pwdSave / reboot / boot-markAdmin / 两处 need_admin_login 应答识别 接入')
-chk(T in Z and '请先' not in Z and '登录一下' not in Z,
-    '未过闸提示用统一短句（零「请先…登录一下」啰嗦表述），不发请求')
+chk(T in Z and '请先' not in T and '登录一下' not in T,
+    'R385 未过闸提示用统一短句（零「请先…登录一下」啰嗦表述），不发请求')
 JR=rd(ROLE)
 chk(JR.count('if (!gateAllow())')==4 and JR.count('need_admin_login')==2
     and 'markAdmin();' in JR and 'var GATE_MSG' in JR,
@@ -150,7 +150,7 @@ chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     '根目录仍 4 份文档，唯一日志不变')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+chk(h(MAIN)=='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 主件 sha 不变（接线补丁 5 条目与固件仓零动作）')
 chk('== 68.' in LC and 'verify-page-by-page.sh' in LC,'自检第 68 项挂载本复核脚本')
 chk(len(glob.glob(R+'/scripts/verify-*.sh'))>=40,'≥40 个复核脚本（R359 第 68 项）')

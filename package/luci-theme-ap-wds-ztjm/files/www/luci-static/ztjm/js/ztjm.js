@@ -1339,9 +1339,27 @@ function fillPortCards(d) {
     var b = cfgEls().badge;
     if (!b) return;
     b.textContent = '未保存 ' + n + ' 条';
+    /* R385：红徽即"重启前未保存"警示，title 直接点明会丢失、点它去保存 */
+    try { b.title = n > 0 ? ('⚠ 还有 ' + n + ' 条未保存修改：重启或离开会丢失，点击前往保存') : '配置已全部保存'; } catch (e) {}
     if (b.classList) b.classList.toggle('is-on', n > 0);
     else b.style.display = n > 0 ? 'inline-flex' : 'none';
   }
+  /* ---------- R385 · 重启前未保存设置：标红并拦截，防止配置丢失 ----------
+   * 触发点：①「保存后重启设备」按钮；② 关页/刷新/跳走的 beforeunload。
+   * 只复用既有红徽 / 输入框 is-dirty / cfg-out.is-err 三处标红，不新增请求、
+   * 定时器或常驻进程；未保存数由 cfgDirtyCount() 现场算，绝不静默重启。 */
+  function cfgUnsavedGuard() {
+    var C = cfgEls(), n = cfgDirtyCount();
+    if (!n) return false;
+    cfgBadge(n);
+    if (C.out) {
+      C.out.textContent = '⚠ 还有 ' + n + ' 条未保存修改：现在重启会丢失这些设置，请先点「保存」再重启（红色输入框即未保存项）';
+      C.out.className = 'cfg-out is-err';
+    }
+    return true;
+  }
+  /* R386：给 ztjm-role.js 的「切换模式并重启」复用同一道防丢闸（零新增请求/定时器） */
+  try { window.ztjmCfgUnsavedGuard = cfgUnsavedGuard; } catch (e) {}
   function ip2int(s) {
     var a = String(s || '').split('.');
     if (a.length !== 4) return null;
@@ -1457,6 +1475,20 @@ function fillPortCards(d) {
       el.addEventListener('change', function () { var n = cfgDirtyCount(); cfgBadge(n); cfgNetHint(); });
     });
     var sv = cfgEls().form; if (sv) sv.addEventListener('click', cfgSave);
+    /* R385：离开/刷新页面前，有未保存项就先标红并弹原生挽留提示（无新增定时器） */
+    try {
+      window.addEventListener('beforeunload', function (ev) {
+        try {
+          if (cfgDirtyCount() > 0) {
+            cfgBadge(cfgDirtyCount());
+            var msg = '还有未保存的配置修改，离开会丢失，请先点「保存」';
+            if (ev.preventDefault) ev.preventDefault();
+            ev.returnValue = msg;
+            return msg;
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
     /* R357：提示框"去修改"直达后台配置页；系统密码表单按需提交（不进批量响应） */
     var go = $('[data-pwd-go]');
     if (go) go.addEventListener('click', function () {
@@ -1470,6 +1502,8 @@ function fillPortCards(d) {
     var rb = cfgEls().reboot;
     if (rb) rb.addEventListener('click', function () {
       if (!gateAllow()) { gateDeny(cfgEls().out); return; }
+      /* R385：重启前先把未保存项标红并拦下，绝不带着脏配置重启 */
+      if (cfgUnsavedGuard()) return;
       if (!window.confirm('已保存的配置将在重启后生效，确定现在重启设备吗？')) return;
       try { var x = new XMLHttpRequest(); x.open('POST', '/cgi-bin/ztjm-role?reboot=1', true); x.send(''); } catch (e) {}
       if (cfgEls().out) { cfgEls().out.textContent = '正在重启…'; cfgEls().out.className = 'cfg-out'; }

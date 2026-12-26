@@ -33,14 +33,15 @@ chk('D_NTP=172.10.10.254' in E and "option ntp '172.10.10.254'" in C
     and "option ntp_client '172.10.10.254'" in C and "option ntp '172.10.10.254'" in U
     and "option ntp_client '172.10.10.254'" in U,
     '三处真值源（引擎 D_NTP / 配置模板 / 30_ztjm-role）NTP 全回正 .254')
-chk('R335 勘误：NTP 服务端回正 172.10.10.254' in E and '主/AP 管理地址仍是 .241' in E,
-    '引擎注释写明 R335 勘误：NTP .254 与管理地址 .241 绝不混')
+chk('R387 勘误：.254 只作 NTP 服务端地址' in E and 'D_NTP=172.10.10.254' in E
+    and 'D_IP_MASTER=172.10.10.241' in E and 'extra_ip 默认留空' in E,
+    '引擎注释写明 R387 勘误：NTP .254 专属 / extra_ip 留空 / 管理地址仍是 .241')
 chk('D_NTP=172.10.10.241' not in E and "option ntp '172.10.10.241'" not in C+U,
     'R333 误改的 NTP .241 在真值源里全清')
-chk("option extra_ip '172.10.10.254'" in C and 'D_IP_MASTER=172.10.10.241' in E
+chk("option extra_ip ''" in C and 'D_EXTRA_IP=' in E and 'D_IP_MASTER=172.10.10.241' in E
     and 'D_IP_CLIENT=172.10.10.242' in E and 'D_IP_AP=172.10.10.241' in E
     and 'D_LAN_PROTO=static' in E,
-    'extra_ip .254 / 管理 IP .241/.242 / DHCP 回退口径不受勘误牵连')
+    'R387 extra_ip 留空（.254 只作 NTP 服务端）/ 管理 IP .241/.242 不牵连')
 chk(I5.count('grep -qF "option ntp \'172.10.10.254\'"')==2
     and I6.count('grep -qF "option ntp \'172.10.10.254\'"')==2
     and all('R335 NTP 服务端未回正 .254' in f for f in [I5,I6]),
@@ -157,7 +158,7 @@ exit 0
       'ztjm.global.firewall':'0','ztjm.global.dhcpd':'0','ztjm.global.ipv6':'0',
       'ztjm.global.stp':'1','ztjm.global.dhcp_snooping':'1','ztjm.global.snooping_engine':'off',
       'ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
-      'ztjm.global.extra_ip':'172.10.10.254','network.lan.ipaddr':'192.168.1.1',
+      'ztjm.global.extra_ip':'','network.lan.ipaddr':'192.168.1.1',
       'network.@device[0].name':'br-lan','network.wan6':'interface'}
     open(T+'/cfg/ztjm','w').write('# stub\n')
     def reset():

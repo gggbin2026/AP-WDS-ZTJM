@@ -761,7 +761,8 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
 .cfg-row{display:flex;align-items:center;gap:10px;min-height:38px}
 .cfg-row>span{flex:0 0 130px;font-size:13px;color:var(--uf-tx2)}
 .cfg-in{flex:1;min-width:0;padding:7px 9px;font-size:14px}
-.cfg-in.is-dirty{border-color:var(--uf-tone-warn);background:var(--uf-warn-bg)}
+/* R385：未保存项一律标红（红徽 / 红框 / 红字），重启前一眼可见 */
+.cfg-in.is-dirty{border-color:var(--uf-tone-bad);background:var(--uf-bad-bg);color:var(--uf-tone-bad);font-weight:700}
 .cfg-net-hint{display:none;margin:6px 0 10px;padding:9px 12px;border-radius:6px;
   border:1px solid var(--uf-warn-bd);background:var(--uf-warn-bg);color:var(--uf-warn-tx);font-size:13px}
 .cfg-net-hint.is-on{display:block}

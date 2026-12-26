@@ -30,10 +30,13 @@ D_GW=172.10.10.241
 D_SSID_5G=WDS-Z
 D_SSID_AP=AP_WIFI
 D_SSID_24=AP_WIFI
-D_EXTRA_IP=172.10.10.254
+D_EXTRA_IP=
 D_NTP=172.10.10.254
 # R326 出厂口径：NTP 客户端 / 24h / 开机绿灯 / 只 AX / 28 dBm / 自动信道 / 5G 160M / 2.4G 40M
-# R335 勘误：NTP 服务端回正 172.10.10.254（与 extra_ip 同 IP，但一个是授时服务端、一个是附加管理别名，各自独立）；主/AP 管理地址仍是 .241，两者绝不混
+# R387 勘误：.254 只作 NTP 服务端地址（备份 timeserver.ntp 真值）。
+# extra_ip 原也写 .254，set_ip() 会把它挂成本机 lan 别名：本机占 .254 又同时把
+# system.ntp.server 指 .254（且 enable_server=0），等于自己给自己授时或撞局域网
+# 真正的 NTP 服务器。故 extra_ip 默认留空；键仍在 CFG_KEYS，用户需要别名可自行填。
 D_NTP_MODE=client
 D_TIMEFMT=24h
 D_LED_BOOT=green

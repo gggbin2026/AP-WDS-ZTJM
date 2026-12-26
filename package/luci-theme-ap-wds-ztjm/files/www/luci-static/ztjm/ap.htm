@@ -57,6 +57,7 @@
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" class="is-on" data-icon="▣">AP 接入点</a>
     <a href="/luci-static/ztjm/admin.htm" data-icon="⚙">系统后台</a>
+    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，需登录）">高级后台</a>
     <!-- ===== R327 统一组件②：工具按钮，全项目只此一套（仅保留 3 个真实可用工具，上下铺开） ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">工具</div>
@@ -66,6 +67,7 @@
       <div class="uf-hint" data-tool-out>结果在本区显示（不额外发请求）。</div>
     </div>
     <!-- ===== 统一组件② 结束 ===== -->
+    <p class="uf-hint" data-ztjm-dhcp-hint>AP 模式本机不发 DHCP：局域网需有 DHCP 服务（上游路由 / 主路由），终端才能自动获得地址；本机固定 172.10.10.241/22，管理电脑请设同段或由局域网 DHCP 分配。</p>
     <p class="uf-side-fw">固件版本 <b data-k="system.firmware">--</b></p>
     <p class="uf-side-cp">ZTJM · 版权所有</p>
 

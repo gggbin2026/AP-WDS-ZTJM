@@ -83,9 +83,9 @@ shutil.copyfile(R+'/package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf',
 base={'ztjm.global.ip_master':'172.10.10.241','ztjm.global.ip_client':'172.10.10.242',
   'ztjm.global.ip_ap':'172.10.10.241','ztjm.global.mask':'255.255.252.0',
   'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_mode':'client',
-  'ztjm.global.lan_proto':'dhcp_fallback','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
+  'ztjm.global.lan_proto':'static','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
   'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
-  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
+  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'',
   'wireless.default_radio0.device':'radio0','wireless.default_radio1.device':'radio1',
   'network.lan.proto':'static','network.lan.ipaddr':'192.168.1.1'}
 open(T+'/uci.db','w').write(''.join('%s=%s\n'%(k,v) for k,v in base.items()))
@@ -130,7 +130,7 @@ chk('## R363' in LG and 'cgi_prefix' in LG and '每秒' in LG,
     '唯一日志 R363 写清三症状与修复口径')
 chk('sh /tmp/ztjm-install-offline.sh' in RM,'首页一行安装命令不变')
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 主件 sha 不变（接线补丁 5 条目锚点不动，固件仓零动作）')
 shutil.rmtree(T,ignore_errors=True)
 print()

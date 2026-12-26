@@ -21,12 +21,12 @@ grep -q 'printf .runtime=%s' "$T30"; chk $? "C 30 脚本同口径写真值标记
 # E
 grep -q 'R376 入口就绪自检：cgi_prefix 补 /cgi-bin' "$E" && grep -q '与 34 同口径、仅补缺' "$E"; chk $? "E entry_ready_check 与 34 同口径仅补缺 cgi_prefix（不抢唯一写者）"
 # D/F
-grep -q '5G 出厂口径（R376）' "$G" && grep -q 'R353「radio 真值 = 能力上限」' "$G"; chk $? "D 发版说明写明首刷不下发无线 / HE80 有依据降级 / 不硬灌 160M"
+grep -q '5G 出厂口径' "$G" && grep -q 'R353「radio 真值 = 能力上限」' "$G"; chk $? "D 发版说明写明 R384 首刷默认 AP 下发双频 / HE80 有依据降级 / 不硬灌 160M"
 grep -q "R373 LAN 基线落地|R376 LAN 落地自愈" "$G" && grep -q '本机不发 DHCP：客户端须手动设' "$G"; chk $? "F 验收串含落地日志 grep + 手动设同段说明（设计行为与落地失败分开）"
 # 不变量
 grep -q 'themes/ztjm/header.htm' package/ztjm-suite/Makefile; chk $? "R374 LuCI 主题模板未在 R376 回退（与 5.4 R253 互补）"
 ! grep -q 'uci set luci.main.mediaurlbase' package/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm; chk $? "R190/R292 单写者契约不破"
-grep -q '## R376 ·' "$LG" && grep -q '| R376 | 现行 |' "$LG" && grep -q '## R378 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R376 段保留 / 现行节按轮次推进到 R378"
+grep -q '## R376 ·' "$LG" && grep -q '| R376 | 现行 |' "$LG" && grep -q '## R387 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R376 段保留 / 现行节按轮次推进到 R387"
 grep -q 'verify-r376-lan-landing-selfheal.sh' scripts/local-check.sh; chk $? "第 84 项护栏已挂 local-check"
 # ---- 实桩：真跑 lan_landing_log 自愈 ----
 python3 - <<'PY'

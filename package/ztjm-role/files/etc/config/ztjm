@@ -9,7 +9,7 @@ config global 'global'
 	option mask '255.255.252.0'
 	option gw '172.10.10.241'
 	# 附加管理 IP（别名，不抢主 IP；留空则不挂）
-	option extra_ip '172.10.10.254'
+	option extra_ip ''
 	# ---- R384 · 按 5.4.213 备份文件真值（WDS 组 WDS-Z / AP 双频 AP_WIFI）----
 	option ssid_5g 'WDS-Z'
 	option ssid_ap 'AP_WIFI'

@@ -51,8 +51,8 @@ chk(adm_ok and wds_ok and ap_ok,
     '按钮矩阵：后台 3 个全切（仅本页）/ WDS 界面 2 个主↔客（无切 AP）/ AP 界面 0 个（无切 WDS）')
 chk(all(k in J for k in ['var ALLOWED = { admin: [\'master\', \'client\', \'ap\'], wds: [\'master\', \'client\'], ap: [] }',
     'data-ztjm-scope','var ok = ALLOWED[SCOPE] || []','if (!permit)','此页面不允许该切换','fail-closed',
-    '模式配置已代入']),
-    'JS 作用域守卫：白名单 / 越权不绑定 / 切换成功提示保存并重启后分流')
+    '模式已自动保存','rebootToApply']),
+    'JS 作用域守卫：白名单 / 越权不绑定 / R386 自动保存并重启生效')
 chk(subprocess.run(['node','--check','package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js'],capture_output=True).returncode==0,
     'ztjm-role.js node --check 通过')
 
@@ -103,7 +103,7 @@ exit 0
       'ztjm.global.ssid_5g':'WDS-Z','ztjm.global.ssid_ap':'AP_WIFI','ztjm.global.ssid_24':'AP_WIFI',
       'ztjm.global.key_5g':'WDS123456','ztjm.global.key_ap':'12345678','ztjm.global.key_24':'12345678',
       'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
-      'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
+      'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'',
       'wireless.default_radio0.device':'radio0','wireless.default_radio1.device':'radio1',
       'network.lan.ipaddr':'192.168.1.1'}
     open(T+'/cfg/ztjm','w').write('# stub\n')

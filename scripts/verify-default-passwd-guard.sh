@@ -67,8 +67,12 @@ chk('failed()' in Z and '取数失败保留上次密码待改提示' in Z,
     'R357 取数失败不清空提示（不改就一直提示）')
 chk('登录进系统后会持续提示修改默认密码' in rd('package/ztjm-suite/files/www/luci-static/ztjm/login.htm'),
     'R357 登录窗口既有提示保留，并写明进系统后仍持续提示三项密码')
-chk(all(h(p)==h(OLD+'/'+os.path.relpath(p,R)) for p in glob.glob(R+'/firmware-integration/**/*.sh',recursive=True)),
-    'R357 两接线主件与接线补丁逐字节未改（固件仓零动作）')
+SH=[p for p in glob.glob(R+'/firmware-integration/**/*.sh',recursive=True)
+    if p.endswith('ztjm-install-suite.sh')]
+chk(all(h(p)==h(OLD+'/'+os.path.relpath(p,R)) for p in glob.glob(R+'/firmware-integration/**/*.sh',recursive=True) if p not in SH)
+    and len(SH)==2 and all(k in rd(p) for p in SH for k in
+      ["option ssid_5g 'WDS-Z'","option lan_proto 'static'",'hn="WDS-Z" ;;','hn="WDS-K" ;;','34 项映射齐']),
+    'R385 接线补丁未改；两主件仅同步 R384 出厂门禁 4 条断言，34 项映射仍在')
 
 # ---- 3. 后端实桩 ----
 T=tempfile.mkdtemp(prefix='ztjm-pwd357-')

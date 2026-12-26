@@ -1268,6 +1268,12 @@ sh scripts/verify-r382-apk-trust.sh || fail=1
 sh scripts/verify-r383-zero-command-install.sh || fail=1
 echo "== 92. R384 5.4.213 备份对齐 / 默认 AP 界面 / 主客 IP 随切 / 清单与主页 =="
 sh scripts/verify-r384-baseline-align.sh || fail=1
+echo "== 93. R385 界面口径 / 高级后台按钮 / 未保存标红防丢 =="
+sh scripts/verify-r385-ui-and-unsaved-guard.sh || fail=1
+echo "== 94. R386 切换即自动保存并重启生效 / 高级后台术语 / 真实 IP 与 DHCP 提示 =="
+sh scripts/verify-r386-mode-switch-reboot-prompt.sh || fail=1
+echo "== 95. R387 .254 只作 NTP 服务端 / extra_ip 留空 =="
+sh scripts/verify-r387-extra-ip-dedup.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

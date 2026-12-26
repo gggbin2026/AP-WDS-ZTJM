@@ -112,7 +112,7 @@ exit 0
       'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_client':'172.10.10.254',
       'ztjm.global.ntp_mode':'client','ztjm.global.lan_proto':'dhcp_fallback',
       'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
-      'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254'}
+      'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':''}
     open(T+'/cfg/ztjm','w').write('# stub\n')
     def reset(role='ap',addr='',extra=''):
         open(T+'/uci.db','w').write(''.join('%s=%s\n'%(k,v) for k,v in base.items())+extra)

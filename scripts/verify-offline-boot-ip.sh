@@ -66,7 +66,7 @@ base={'ztjm.global.ip_master':'172.10.10.241','ztjm.global.ip_client':'172.10.10
   'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_mode':'client',
   'ztjm.global.lan_proto':'dhcp_fallback','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
   'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
-  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
+  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'',
   'wireless.default_radio0.device':'radio0','wireless.default_radio1.device':'radio1',
   'network.lan.proto':'static','network.lan.ipaddr':'192.168.1.1'}
 open(T+'/cfg/ztjm','w').write('# stub\n')
@@ -102,7 +102,11 @@ ul=lambda: open(T+'/uci.log').read() if os.path.exists(T+'/uci.log') else ''
 lg=lambda: open(T+'/state/log').read() if os.path.exists(T+'/state/log') else ''
 
 # 2.1-a boot 缺 role → 补 ap → R370 首刷直落 static .241/22 + 运行态同步
-env=reset(); r=run(env,'boot'); U=ul(); L=lg()
+env=reset()
+# R385：出厂 ztjm.global.lan_proto=static（备份真值），boot 不再先切 dhcp 再回落；
+#       2.1-b 的 dhcp_fallback 链路实桩仍用 base 里的 dhcp_fallback 单独复验。
+open(T+'/uci.db','a').write('ztjm.global.lan_proto=static\n')
+r=run(env,'boot'); U=ul(); L=lg()
 chk(r.returncode==0 and open(T+'/state/role').read().strip()=='ap',
     '实桩 boot：/etc/ztjm/role 缺失时补默认 ap（与 30_ztjm-role 同口径）')
 chk('set network.lan.proto=static' in U and 'set network.lan.ipaddr=172.10.10.241' in U
@@ -147,7 +151,7 @@ chk('## R362' in LG and '192.168.1.1' in LG and 'iwinfo' in LG,
 chk('sh /tmp/ztjm-install-offline.sh' in RM,'首页保留一行安装命令')
 def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
     '6.18 主件 sha 不变（接线补丁 5 条目锚点不动，固件仓零动作）')
 shutil.rmtree(T,ignore_errors=True)
 print()

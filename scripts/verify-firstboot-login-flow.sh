@@ -37,15 +37,16 @@ chk('case "${HTTP_COOKIE:-}" in' in CGI and 'redir "$LUCI"' in CGI
     and 'http-equiv="refresh"' not in CGI and 'INTENT=0' in CGI
     and 'SKIP_ROLE=1' in CGI,
     'R384 根入口：裸根 IP 按 role 分流免登录；仅显式后台意图走 sysauth 登录页（无 meta 回环）')
-chk('ui-entry-pending' in ROLEJS or '保存并重启设备' in ROLEJS,
-    '切换提示：保存并重启后才分流，不再自动 reload 造成"点什么都在刷新"')
+chk('切换后会自动保存该模式' in ROLEJS and '自动重启一次使其生效' in ROLEJS
+    and 'rebootToApply(m)' in ROLEJS and '不自动 reload' not in ROLEJS.split('callRole(m,')[1].split('});')[0],
+    'R386 切换提示：自动保存该模式 + 自动重启生效（提示前置，不自动 reload）')
 chk('location.reload()' not in ROLEJS.split('callRole(m,')[1].split('});')[0],
     '切换成功后不自动 reload（由 5s 主心跳刷新真值）')
 chk('data-mode-pill="AP"' in A and 'data-mode-pill="WDS' not in A
     and 'data-mode-pill="WDS 主模式"' in W and 'data-mode-pill="AP"' not in W,
     '界面按钮分层：AP 页只读 AP 徽章、WDS 页只有主/客胶囊，两界面零跨模式按钮')
-chk('选好保存重启后' in ADM and 'data-ztjm-role="ap"' in ADM,
-    '系统后台仍是唯一枢纽：三个模式切换钮 + 重启后分流说明')
+chk('切换即自动保存并重启生效' in ADM and 'data-ztjm-role="ap"' in ADM,
+    'R386 系统后台仍是唯一枢纽：三个模式切换钮 + 自动保存并重启生效说明')
 
 # ---- 2. 引擎离线实桩 ----
 T=tempfile.mkdtemp(prefix='ztjm-r364-')
@@ -77,7 +78,7 @@ base={'ztjm.global.ip_master':'172.10.10.241','ztjm.global.ip_client':'172.10.10
   'ztjm.global.ntp':'172.10.10.254','ztjm.global.ntp_mode':'client',
   'ztjm.global.lan_proto':'static','ztjm.global.htmode_5g':'HE160','ztjm.global.htmode_24':'HE40',
   'ztjm.global.dhcp_snooping':'1','ztjm.global.firewall':'0','ztjm.global.dhcpd':'0',
-  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'172.10.10.254',
+  'ztjm.global.ipv6':'0','ztjm.global.stp':'1','ztjm.global.extra_ip':'',
   'ztjm.global.ssid_ap':'AP_WIFI','ztjm.global.ssid_24':'AP_WIFI','ztjm.global.ssid_5g':'WDS-Z',
   'ztjm.global.key_ap':'12345678','ztjm.global.key_24':'12345678','ztjm.global.key_5g':'WDS123456',
   'wireless.default_radio0.device':'radio0','wireless.default_radio1.device':'radio1',

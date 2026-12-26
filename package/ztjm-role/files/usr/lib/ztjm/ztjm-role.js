@@ -40,30 +40,44 @@
 	}) || '';
 	var PAGES = { admin: '/cgi-bin/luci/admin/ztjm/role', wds: '/cgi-bin/luci/admin/ztjm/wds', ap: '/cgi-bin/luci/admin/ztjm/ap' };
 
-	/* 客户端网段提示文案 —— IP 变了不提示就会失联 */
-	var TIP_CLIENT = '切换到 WDS 客户端后，本机 IP 将变为 172.10.10.242/22。\n\n'
-		+ '你的电脑必须手动设置同网段地址才能继续访问：\n'
-		+ '  IP：172.10.10.10 ~ 172.10.10.250\n'
-		+ '  掩码：255.255.252.0\n'
-		+ '  网关：172.10.10.241\n\n'
-		+ '然后用 http://172.10.10.242 访问本页。\n'
+	/* R386 切换提示（用户拍板）：切换即自动保存该模式并自动重启一次使其生效；
+	 * 所有"生效条件 / 新真实 IP / 局域网 DHCP"都前置到本 confirm，避免切完 IP 变了
+	 * 用户当前页失联、看不到任何提示。IP 与出厂配置真值（R384）严格一致。 */
+	var IP_AP_MASTER = '172.10.10.241/22', IP_CLIENT = '172.10.10.242/22';
+	var PC_SAME = '管理电脑请设 172.10.10.10~250、掩码 255.255.252.0、网关 172.10.10.241';
+	var COMMON = '切换后会自动保存该模式（写入配置），并自动重启一次使其生效；'
+		+ '重启后再输入 IP 即进入对应模式界面。\n\n';
+	var TIP_CLIENT = '切换到 WDS 客户端模式后，本机真实 IP 变为 ' + IP_CLIENT + '。\n\n'
+		+ PC_SAME + '，然后用 http://172.10.10.242 访问管理页。\n'
 		+ '无线会断开重连约 1~2 分钟（WDS 正常现象）。\n\n'
-		+ '切换后有 30 秒确认窗口，未确认会自动回滚。确定切换？';
-	var TIP_MASTER = '切换到 WDS 主模式后，本机 IP 为 172.10.10.241/22。\n电脑请设 172.10.10.10~250、掩码 255.255.252.0、网关 172.10.10.241。\n无线会重连 1~2 分钟。确定切换？';
+		+ COMMON + '确定立即切换并重启生效？';
+	var TIP_MASTER = '切换到 WDS 主模式后，本机 IP 为 ' + IP_AP_MASTER + '。\n'
+		+ PC_SAME + '。无线会重连 1~2 分钟。\n\n' + COMMON + '确定立即切换并重启生效？';
+	var TIP_AP = '切换到 AP 模式后，本机 IP 为 ' + IP_AP_MASTER + '，双频 SSID 开启。\n'
+		+ '⚠ 局域网需有 DHCP 服务：AP 模式本机不发 DHCP（出厂关闭 DHCP 服务端），'
+		+ '需由上游路由 / 主路由提供 DHCP，终端才能自动获得地址；'
+		+ '本机固定 172.10.10.241/22，管理电脑可设同段或由局域网 DHCP 分配。\n\n'
+		+ COMMON + '确定立即切换并重启生效？';
 	var TIP_JOIN = '将先校验系统登录密码，通过后才把选中的上游 SSID 写入 /etc/config/ztjm 并强制重灌 WDS 客户端模板。\n'
 		+ '搜索选中的上游会同时锁定其 BSSID、信道与频点，不靠自动乱扫，直接按主端频率建链通信。\n'
 		+ '只改过 SSID 就无线密码留空（保留原密码）；上游改过密码就填新无线密码。\n'
-		+ '本机 IP 为 172.10.10.242/22，无线会重连 1~2 分钟，30 秒内请点「确认连接正常」。确定连接？';
-	var TIP_AP = '切换到 AP 模式后，本机 IP 为 172.10.10.241/22，双频 SSID 开启。\n若有上层 DHCP，本机会自动取址，也可手动改。确定切换？';
+		+ '本机真实 IP 为 ' + IP_CLIENT + '，' + PC_SAME + '，用 http://172.10.10.242 访问。\n'
+		+ '无线会重连 1~2 分钟；加入后仍需在系统后台确认连接正常。确定连接？';
 
 	function safe(fn) { try { return fn(); } catch (e) { return undefined; } }
 
 	/* ---------- R359 后台登录闸（与 ztjm.js 同口径） ---------- */
 	var GATE_MSG = '本界面任何修改保存，需先正确登录系统后台后才能修改和保存。';
 	function adminAuthed() {
+		/* R385：与 ztjm.js / ztjm-role CGI 同口径。6.18 ucode LuCI 的 sysauth_http
+		   是 HttpOnly，document.cookie 读不到；以取数 CGI 的 system.authed 服务端
+		   会话真值为权威（window.ZTJM_DATA 由主心跳写入，零新增请求），
+		   再回退本地 cookie 双名探测。否则「修改设置都能保存」在 6.18 会失效。 */
 		try {
 			if (document.documentElement.hasAttribute('data-no-auth')) return true;
-			if (/(?:^|;\s*)sysauth=/.test(document.cookie)) return true;
+			if (window.ZTJM_DATA && window.ZTJM_DATA.system
+				&& window.ZTJM_DATA.system.authed === true) return true;
+			if (/(?:^|;\s*)sysauth(?:_http)?=/.test(document.cookie)) return true;
 		} catch (e) {}
 		return false;
 	}
@@ -287,6 +301,38 @@
 			}, 'syspass=' + encodeURIComponent(syspass));
 	}
 
+	/* ---------- R386 切换即自动保存 + 自动重启生效 ----------
+	 * 引擎 apply() 已把 uci / 无线 / IP / 主机名 / role 落盘（= 自动保存该模式），
+	 * 但「点完就生效」还差重启：网络与无线运行态要开机收敛一次。
+	 * 流程：切换前过 R385 防丢闸（有未保存设置标红拦下）→ 引擎切换 →
+	 * 解除 30s 回滚看门狗 → 一次性延时发重启（不新增常驻/轮询定时器）。 */
+	function unsavedBlocked() {
+		try {
+			var g = window.ztjmCfgUnsavedGuard;
+			if (typeof g === 'function' && g()) {
+				toast('⚠ 还有未保存的设置：切换后会自动重启，请先点「保存」再切换（红色输入框即未保存项）', true);
+				return true;
+			}
+		} catch (e) {}
+		return false;
+	}
+	function rebootToApply(mode) {
+		var tip = mode === 'client'
+			? '模式已自动保存，正在重启生效。重启后请用 http://172.10.10.242 访问 WDS 客户端界面（管理电脑需与 172.10.10.0/22 同段）'
+			: '模式已自动保存，正在重启生效。重启后请用 http://172.10.10.241 访问对应模式界面';
+		toast(tip);
+		try {
+			/* 与 ztjm.js「保存后重启设备」同口径：POST + CGI admin_gate */
+			setTimeout(function () {
+				safe(function () {
+					var x = new XMLHttpRequest();
+					x.open('POST', API_ROLE + '?reboot=1', true);
+					x.send('');
+				});
+			}, 1500);
+		} catch (e) {}
+	}
+
 	function confirmNow() {
 		if (!gateAllow()) { gateDeny(); return; }
 		safe(function () {
@@ -317,18 +363,21 @@
 						return;
 					}
 					if (!gateAllow()) { gateDeny(); return; }
+					/* R386：要自动重启，先保证没有未保存设置（标红防丢，与 R385 同闸） */
+					if (unsavedBlocked()) return;
 					var tip = m === 'client' ? TIP_CLIENT : (m === 'master' ? TIP_MASTER : (m === 'ap' ? TIP_AP : '确定切换模式？'));
 					if (!safe(function () { return window.confirm(tip); })) return;
-					toast('正在切换，请稍候…');
+					toast('正在自动保存该模式并准备重启生效…');
 					callRole(m, function (r) {
 						if (r && (r.ok === true || r.result)) {
-							/* R364：切换后不自动 reload（用户反馈"点什么都在刷新"），
-							   由 5s 主心跳自行刷新真值；明确告知保存重启后才会分流。 */
-							toast('切换成功：' + m + ' 模式配置已代入。请在系统后台保存并重启设备，重启后再输入 IP 才默认进入对应模式界面；30 秒内点“确认连接正常”可解除回滚');
+							/* 引擎 apply() 已落盘 = 自动保存该模式；先解除 30s 回滚看门狗，
+							   再自动重启一次让运行态与根入口分流真正生效。 */
+							confirmNow();
+							rebootToApply(m);
 						} else if (r && r.need_admin_login) {
 							gateDeny();
 						} else {
-							toast('切换失败：请检查 rpcd/ACL，或改用命令行 ztjm-role ' + m, true);
+							toast('切换失败（未重启）：请检查 rpcd/ACL，或改用命令行 ztjm-role ' + m, true);
 						}
 					});
 				});
