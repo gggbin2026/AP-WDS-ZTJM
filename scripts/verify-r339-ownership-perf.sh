@@ -60,6 +60,8 @@ try:
     ROOT=T+'/root'; os.makedirs(ROOT+'/etc/init.d'); os.makedirs(ROOT+'/www/cgi-bin')
     # R394：34 桩按 Lua LuCI 线造 dispatcher.lua，mediaurlbase 归一才生效
     os.makedirs(ROOT+'/usr/lib/lua/luci',exist_ok=True); open(ROOT+'/usr/lib/lua/luci/dispatcher.lua','w').write('-- lua\n')
+    os.makedirs(ROOT+'/usr/lib/lua/luci/view/themes/ztjm',exist_ok=True)
+    open(ROOT+'/usr/lib/lua/luci/view/themes/ztjm/header.htm','w').write('<!-- ZTJM_LUCI_FULL_TEMPLATE -->\n')  # R395
     VAL=T+'/val'; LOG=T+'/log'; UCI=T+'/uci'; RELOAD=T+'/reload'; MUB=T+'/mub'
     open(LOG,'w').write(''); open(UCI,'w').write('')
     # R392：假 uci 按 key 区分 uhttpd.main.index_page（VAL）与 luci.main.mediaurlbase（MUB）；
@@ -82,6 +84,7 @@ esac
     code=code.replace('/www/index.html',ROOT+'/www/index.html').replace('/www/ztjm.html',ROOT+'/www/ztjm2.html')
     code=code.replace('SRC=/usr/lib/ztjm/ztjm-entry-index.html','SRC='+ROOT+'/www/tpl.html')
     code=code.replace('/usr/lib/lua/luci/dispatcher.lua',ROOT+'/usr/lib/lua/luci/dispatcher.lua')  # R394 Lua 线判定
+    code=code.replace('/usr/lib/lua/luci/view/themes/ztjm/header.htm',ROOT+'/usr/lib/lua/luci/view/themes/ztjm/header.htm')  # R395 完整模板判定
     p=T+'/34.sh'; open(p,'w').write(code); os.chmod(p,0o755)
     def run(v,mub='/luci-static/ztjm'):
         open(VAL,'w').write(v); open(MUB,'w').write(mub); open(LOG,'w').write('')

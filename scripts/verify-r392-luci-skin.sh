@@ -17,18 +17,21 @@ chk(S34.count("uci -q set luci.main.mediaurlbase")==1,'34 脚本仅一处 mediau
 chk(ENG.count("uci -q set luci.main.mediaurlbase")==1,'引擎 entry_ready_check 仅一处同口径兜底')
 chk('34 仍是 uci-defaults 层唯一写者' in ENG,'引擎兜底注明 34 仍是唯一写者，不新增第五套')
 chk('[ -f /usr/lib/lua/luci/dispatcher.lua ]' in S34 and '[ -f /usr/lib/lua/luci/dispatcher.lua ]' in ENG,
-    'R394：34 与引擎兜底均按 Lua LuCI 真值判定，6.18 ucode 不强套皮')
+    'R395：34 与引擎兜底均按「Lua 线 + 完整模板标记」双重判定，两内核不强套最小模板皮')
 chk('R392' in S34 and 'R392' in ENG,'34/引擎均带 R392 口径标记')
 # ---- 2. 34 脚本实桩真跑三形态 ----
 T=tempfile.mkdtemp(prefix='ztjm-r392-')
-def run(mub, lua=True):
+def run(mub, lua=True, full_tpl=True):
     root=T+'/'+str(abs(hash(mub))%99999)
     shutil.rmtree(root,ignore_errors=True)
     os.makedirs(root+'/etc/config',exist_ok=True); os.makedirs(root+'/tmp/luci-modulecache',exist_ok=True)
     os.makedirs(root+'/usr/bin',exist_ok=True); os.makedirs(root+'/etc/init.d',exist_ok=True)
     os.makedirs(root+'/usr/lib/lua/luci',exist_ok=True)
     io.open(root+'/usr/lib/lua/luci/dispatcher.lua','w').write('-- lua luci\n')
+    os.makedirs(root+'/usr/lib/lua/luci/view/themes/ztjm',exist_ok=True)
+    io.open(root+'/usr/lib/lua/luci/view/themes/ztjm/header.htm','w').write('<!-- ZTJM_LUCI_FULL_TEMPLATE -->\n')  # R395 完整模板标记
     if not lua: os.remove(root+'/usr/lib/lua/luci/dispatcher.lua')
+    if not full_tpl: io.open(root+'/usr/lib/lua/luci/view/themes/ztjm/header.htm','w').write('<html>minimal</html>\n')
     io.open(root+'/etc/config/luci','w').write("config core 'main'\n\toption mediaurlbase '%s'\n"%mub)
     io.open(root+'/etc/config/uhttpd','w').write("config uhttpd 'main'\n\toption index_page 'index.html'\n\toption cgi_prefix '/cgi-bin'\n")
     io.open(root+'/tmp/luci-indexcache.X','w').write('cache')
@@ -63,6 +66,9 @@ chk("option mediaurlbase '/luci-static/ztjm'" in o and os.path.exists(r+'/tmp/lu
 r=run('/luci-static/bootstrap', lua=False); o=rd(r+'/etc/config/luci')
 chk("option mediaurlbase '/luci-static/bootstrap'" in o and os.path.exists(r+'/tmp/luci-indexcache.X'),
     '形态④ R394 6.18 ucode 线（无 dispatcher.lua）→ 保留固件仓原生皮、零归一（菜单不点不开）')
+r=run('/luci-static/bootstrap', lua=True, full_tpl=False); o=rd(r+'/etc/config/luci')
+chk("option mediaurlbase '/luci-static/bootstrap'" in o and os.path.exists(r+'/tmp/luci-indexcache.X'),
+    '形态⑤ R395 5.4 Lua 线但 R374 最小模板无标记 → 零归一（固件仓插件菜单正常显示、可点）')
 shutil.rmtree(T,ignore_errors=True)
 # ---- 3. 6 份页面术语一致 + admin 分工说明 ----
 pages=[p for base,e in [('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm','.htm'),
@@ -82,5 +88,5 @@ chk('固件仓零动作' in rd('package/ztjm-suite/Makefile'),'固件仓零动�
 chk('verify-r392-luci-skin.sh' in LC and '== 100.' in LC,'第 100 项已挂 local-check')
 print()
 if FAIL: print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R392 复核通过：mediaurlbase 唯一写者 + 四形态实桩幂等（含 6.18 ucode 零归一） + 引擎兜底 + 12 页术语 + 两后台不重复 + R374 模板在位')
+print('R392 复核通过：mediaurlbase 唯一写者 + 五形态实桩幂等（含 6.18 ucode / 5.4 最小模板双零归一） + 引擎兜底 + 12 页术语 + 两后台不重复 + R374 模板在位')
 PY

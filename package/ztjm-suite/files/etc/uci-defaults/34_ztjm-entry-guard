@@ -26,14 +26,18 @@ fi
 #   点「高级后台」就是 OpenWrt 原始皮；R374 随包的 themes/ztjm/header.htm 无武之地。
 #   与 index_page 同款「唯一写者、仅当不是目标值才写、幂等」归一到 /luci-static/ztjm，
 #   清 LuCI 模板缓存（30 脚本同款），复用本脚本已有一次 reload，不新增写者/进程。
-# R394：本归一只对 Lua LuCI（21.02~24.10 / 5.4 QSDK）生效，那里随包有 header.htm。
-#   6.18 是 25.12+ ucode LuCI，主题契约是 themes/<basename>/header.ut；主题包不提供
-#   完整 .ut 主题，强归一到 ztjm 会让 dispatcher 找不到模板 → LuCI 原生菜单
-#   「总览 / 网络」等按钮渲染出来却点不开（6.18 实机 TTL 实证）。故按真值判：
-#   存在 /usr/lib/lua/luci/dispatcher.lua 才是 Lua 线；否则保留固件仓原生皮，
-#   高级后台按用户 R386 定义本就是 OpenWrt 系统界面，ZTJM 界面走独立入口。
+# R395：归一只在「Lua LuCI 线 + 包内提供完整主题模板」双重真值下生效。
+#   6.18 是 25.12+ ucode LuCI，契约是 themes/<basename>/header.ut（R394 已零归一）；
+#   5.4 虽是 Lua 线，但随包 header.htm 是 R374 的「纯 HTML 最小模板」——不渲染
+#   LuCI 菜单树、不引 dispatcher 的 JS，强归一会把高级后台里固件仓装的插件
+#   （文件传输等）菜单藏掉、按钮点了没反应，看起来就是卡。故加第二道判定：
+#   模板带 ZTJM_LUCI_FULL_TEMPLATE 标记（未来真做了完整主题才启用），当前最小模板
+#   不带 → 两内核一律保留固件仓原生皮。高级后台按 R386 定义本就是 OpenWrt 系统界面，
+#   ZTJM 的 AP/WDS/系统后台界面走独立静态入口，视觉与职责都不冲突。
 MUB="$(uci -q get luci.main.mediaurlbase 2>/dev/null)"
-if [ -f /usr/lib/lua/luci/dispatcher.lua ] && [ "$MUB" != "/luci-static/ztjm" ]; then
+if [ -f /usr/lib/lua/luci/dispatcher.lua ] \
+	&& grep -q 'ZTJM_LUCI_FULL_TEMPLATE' /usr/lib/lua/luci/view/themes/ztjm/header.htm 2>/dev/null \
+	&& [ "$MUB" != "/luci-static/ztjm" ]; then
 	uci -q set luci.main.mediaurlbase='/luci-static/ztjm' 2>/dev/null && uci -q commit luci 2>/dev/null && {
 		NEED=1
 		rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null

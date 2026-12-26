@@ -212,6 +212,45 @@ function bindTimeSync() {
   });
 }
 document.addEventListener('DOMContentLoaded', bindTimeSync);
+/* R395 · 文件传输入口能力探测（两内核同款）
+ * 固件仓各自选包，主题仓不硬编造插件页面：DOMContentLoaded 时按候选路径
+ * 串行轻量探测一次（最多 3 个 GET，命中即停），命中才显示系统后台入口。
+ * 零轮询、零新增定时器、零常驻；探测失败保持隐藏，不报错不刷屏。 */
+var ZTJM_FILETRANSFER_PATHS = [
+  '/cgi-bin/luci/admin/system/filetransfer',
+  '/cgi-bin/luci/admin/system/filetransfer/',
+  '/cgi-bin/luci/admin/filetransfer'
+];
+function bindFileTransfer() {
+  var b = document.getElementById('ztjmFileTransfer');
+  if (!b) return;
+  var i = 0;
+  function probe() {
+    if (i >= ZTJM_FILETRANSFER_PATHS.length) return;
+    var u = ZTJM_FILETRANSFER_PATHS[i++], x = new XMLHttpRequest();
+    x.timeout = 2500;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status === 200) { b.href = u; b.style.display = ''; return; }
+      probe();
+    };
+    x.onerror = x.ontimeout = function () { probe(); };
+    try { x.open('GET', u, true); x.send(); } catch (e) { probe(); }
+  }
+  probe();
+}
+document.addEventListener('DOMContentLoaded', function () { safeStep('filetransfer', bindFileTransfer); });
+
+/* R395：boot 接线分段容错 —— 任一段因环境差异抛错，后续按钮接线照样挂上。
+ * 此前 boot() 是裸串行，requireLogin/markAdmin/ensureClock 任一异常会让
+ * wireTabsAndConfig() 等全部不执行，表现为「按钮很多但点不开 / 像卡死」。 */
+function safeStep(name, fn) {
+  try { fn(); } catch (e) {
+    try { if (window.console && console.warn) console.warn('[ZTJM] step ' + name + ' skipped: ' + e); } catch (e2) {}
+  }
+}
+
+
 function clockTick() {
     var elT = $('#devTime'), elU = $('#devUp');
     if (!elT) return;
@@ -1541,28 +1580,30 @@ function fillPortCards(d) {
   }
 
   function boot() {
-    requireLogin();   /* R324：无 LuCI 会话跳登录页，口令仍由 LuCI 校验 */
-    markAdmin();      /* R359：进过后台 = 本次会话允许在 AP/WDS 界面修改并保存 */
-
-    applyMode(null); syncClock(null);      /* 先全部置 --，不闪假值 */
-    nodes().meter.forEach(function (b) { paintMeter(b, null); });
-    /* R339：连接时长并入唯一主心跳（ensureClock 已建表），不再另起 setInterval */
-    ensureClock();
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) pause(); else resume();
+    safeStep('requireLogin', requireLogin);        /* R324：无 LuCI 会话跳登录页，口令仍由 LuCI 校验 */
+    safeStep('markAdmin', markAdmin);              /* R359：进过后台 = 本次会话允许在 AP/WDS 界面修改并保存 */
+    safeStep('initial', function () {
+      applyMode(null); syncClock(null);           /* 先全部置 --，不闪假值 */
+      nodes().meter.forEach(function (b) { paintMeter(b, null); });
+      ensureClock();                             /* R339：唯一 1s 主心跳 */
     });
-    if (window.addEventListener) {
-      window.addEventListener('pagehide', function () {
-        pause();
-        if (timerClock) { clearInterval(timerClock); timerClock = null; }
+    safeStep('visibility', function () {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) pause(); else resume();
       });
-    }
-    wireTabsAndConfig();
-    wireTools();
-    wireClients();
-    wireTheme();
-    wirePing();
-    pull();   /* 首次立即拉一次，之后由 schedule() 串行排 */
+      if (window.addEventListener) {
+        window.addEventListener('pagehide', function () {
+          pause();
+          if (timerClock) { clearInterval(timerClock); timerClock = null; }
+        });
+      }
+    });
+    safeStep('tabs', wireTabsAndConfig);
+    safeStep('tools', wireTools);
+    safeStep('clients', wireClients);
+    safeStep('theme', wireTheme);
+    safeStep('ping', wirePing);
+    safeStep('pull', pull);                      /* 首次立即拉一次，之后由 schedule() 串行排 */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

@@ -1,6 +1,13 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
 > [!NOTE]
+> ## 🟢 R395 本轮修复介绍（文件传输显示出来 / 两内核丝滑）
+> - **两仓装了文件传输插件却看不到**：三处都在主题仓 —— ① ZTJM 系统后台从没有这个入口；② 5.4 把 `mediaurlbase` 强归一到 `ztjm` 皮，而随包 `header.htm` 是 R374「纯 HTML 最小模板」，不渲染 LuCI 菜单树也不引 dispatcher JS，把高级后台里固件仓装的插件菜单连带藏了；③ `boot()` 是裸串行，前面任一段抛错后面所有按钮接线全不挂，表现为「按钮很多但点不开 / 像卡死」。R394 已让 6.18 零归一，本轮补齐 5.4。
+> - **修法**：4 份 admin 页加「文件传输」入口（默认隐藏），3 份 JS 用 `bindFileTransfer()` 在 `DOMContentLoaded` 串行探测 3 条候选路径一次、命中才显示，不硬编造插件、零轮询零定时器；`mediaurlbase` 归一加第二道「完整模板标记」判定，当前最小模板不带标记 → **两内核一律保留固件仓原生皮**，LuCI 菜单与插件正常显示可点；`boot()` 十段 `safeStep` 分段容错，任一段异常后续按钮照常挂上。
+> - **丝滑低占用口径不变**：全页唯一 1s 主心跳、链式 `setTimeout` 拉取 3~60s 可配、`inflight` 闸、隐藏页停表、4s 超时、签名不变不重建 DOM；本轮零新增定时器、零新增常驻、零新增请求周期。
+> - 第 103 项护栏：node 实桩真跑能力探测命中/全失败两形态 + boot 分段 + 双零归一 + 全部性能不变量。
+
+> [!NOTE]
 > ## 🟢 R394 本轮修复介绍（6.18 实机：菜单点不开 / 无线 VAP 不创建）
 > - **高级后台「总览/网络」按钮点不开**：R392 把 `mediaurlbase` 归一到 `/luci-static/ztjm` 只对 5.4 Lua LuCI 成立（随包有 `header.htm`）；6.18 是 25.12+ ucode LuCI，主题契约是 `themes/<名>/header.ut`，强归一会让 dispatcher 找不到模板、LuCI 原生菜单渲染出来却点不开。现按 `/usr/lib/lua/luci/dispatcher.lua` 真值判定：**6.18 保留固件仓原生皮、零归一**，高级后台按既定定义就是 OpenWrt 系统界面，ZTJM 界面走独立入口。
 > - **刷完 `ip a` 无 `wlan*`**：无 radio 段时 `detect_wifi()` 兜底造出「无 `device` 的 wifi-iface」残段，`radio_enable_of()` 读不到 device、`wifi up` 建不出 VAP。现三模式共用 `wifi_ensure_config()`：无 radio 段真跑系统自带 `wifi config`，wifi-iface 缺 device 按 radio 真值补齐，幂等、不编驱动不供 BDF。

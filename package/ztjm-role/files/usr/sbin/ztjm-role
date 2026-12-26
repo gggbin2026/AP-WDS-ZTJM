@@ -1297,13 +1297,15 @@ entry_ready_check() {
 	fi
 	# R392：uci-defaults 全缺/被跳过的形态，34 的 mediaurlbase 归一也不会跑 →
 	#   高级后台退回 OpenWrt 原始皮。引擎补同口径兜底（34 仍是 uci-defaults 层唯一写者）。
-	# R394：与 34 同判定 —— 仅 Lua LuCI 线归一，6.18 ucode 线保留固件仓原生皮，
-	#   避免 themes/ztjm/header.ut 缺失导致 LuCI 原生菜单点不开。
-	if [ -f /usr/lib/lua/luci/dispatcher.lua ] && [ "$(uci -q get luci.main.mediaurlbase 2>/dev/null)" != "/luci-static/ztjm" ]; then
+	# R395：与 34 同双重判定 —— Lua 线且包内有完整主题模板（带标记）才归一；
+	#   当前 R374 最小模板不带标记 → 5.4/6.18 均保留固件仓原生皮，插件菜单正常显示。
+	if [ -f /usr/lib/lua/luci/dispatcher.lua ] \
+		&& grep -q 'ZTJM_LUCI_FULL_TEMPLATE' /usr/lib/lua/luci/view/themes/ztjm/header.htm 2>/dev/null \
+		&& [ "$(uci -q get luci.main.mediaurlbase 2>/dev/null)" != "/luci-static/ztjm" ]; then
 		uci -q set luci.main.mediaurlbase='/luci-static/ztjm' 2>/dev/null && uci -q commit luci 2>/dev/null && {
 			_fix=1
 			rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
-			log "R394 高级后台皮肤自检（Lua 线）：mediaurlbase 归一 /luci-static/ztjm（与 34 同口径、幂等）"
+			log "R395 高级后台皮肤自检（Lua 线+完整模板）：mediaurlbase 归一 /luci-static/ztjm（与 34 同口径、幂等）"
 		}
 	fi
 	SRC=/usr/lib/ztjm/ztjm-entry-index.html

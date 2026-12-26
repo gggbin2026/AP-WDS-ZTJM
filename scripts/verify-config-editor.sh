@@ -61,8 +61,8 @@ chk(all(k in Z for k in ['function cfgDirtyCount()','function cfgBadge(n)','func
     'JS：dirty 计数/红色徽标/同段提示/按需 cfgget/POST 保存/重启确认/页签通用接线')
 chk('$$(\'[data-tab]\').forEach' in Z and 'p.dataset.pane === t' in Z,
     '顺带修真 bug：后台 6+1 页签此前无任何 JS 切换接线')
-chk('wireTabsAndConfig();' in Z and 'cfgLoad()' in Z,
-    'boot 只挂一次接线；cfgget 仅进配置页时按需请求，不进 13 段批量响应')
+chk("safeStep('tabs', wireTabsAndConfig)" in Z and Z.count("safeStep('tabs'")==1 and 'cfgLoad()' in Z,
+    'boot 只挂一次接线（R395 safeStep 分段容错）；cfgget 仅进配置页时按需请求，不进 13 段批量响应')
 
 # ---- 3. 后端实桩：假 uci/STATE 真跑引擎函数与 boot 分支 ----
 T=tempfile.mkdtemp(prefix='ztjm-cfg328-')

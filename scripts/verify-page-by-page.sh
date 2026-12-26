@@ -91,7 +91,7 @@ Z=rd(JS[0])
 chk(all(k in Z for k in ['var GATE_MSG','function adminAuthed()','function markAdmin()',
                          'function gateAllow()','function gateDeny(','function gateReply(']),
     'ztjm.js 闸函数齐：sysauth + 本次会话进过后台 + 明确提示 + 服务端应答识别')
-chk(Z.count('if (!gateAllow())')>=4 and 'markAdmin();      /* R359' in Z
+chk(Z.count('if (!gateAllow())')>=4 and "safeStep('markAdmin', markAdmin)" in Z
     and 'gateReply(d, C.out)' in Z and 'gateReply(d, out)' in Z,
     'cfgSave / pwdSave / reboot / boot-markAdmin / 两处 need_admin_login 应答识别 接入')
 chk(T in Z and '请先' not in T and '登录一下' not in T,
