@@ -76,8 +76,8 @@ pages=[p for base,e in [('package/luci-theme-ap-wds-ztjm/files/www/luci-static/z
         ('resources-5.4/resources/luci-static/ztjm','.htm'),
         ('resources-6.18/resources/luci-static/ztjm','.ut')]
        for p in glob.glob(base+'/*'+e) if p.split('/')[-1].split('.')[0] in ('ap','wds','admin')]
-hits=[p for p in pages if '高级后台 = OpenWrt 系统界面（LuCI）· ZTJM 皮肤' in rd(p) and '职责不同，不重复' in rd(p)]
-chk(len(hits)==12,'12 份页面副本（4 目录 × ap/wds/admin）高级后台 title 全写明 ZTJM 皮肤与「职责不同，不重复」：%d'%len(hits))
+hits=[p for p in pages if '高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮）' in rd(p) and '职责不同，不重复' in rd(p)]
+chk(len(hits)==12,'12 份页面副本（4 目录 × ap/wds/admin）高级后台 title 全写明固件仓原生皮与「职责不同，不重复」：%d'%len(hits))
 adm=[p for p in pages if p.split('/')[-1].startswith('admin.')]
 chk(len(adm)==4 and all('两个入口不重复' in rd(p) and '系统后台' in rd(p) and '高级后台' in rd(p) for p in adm),
     '4 份 admin 页（含 6.18 .ut）均有一行分工说明，回答「是不是重复了」')

@@ -73,8 +73,8 @@ for f in PG:
 chk(not bad,'去重叠加不回归：data-k / uf-note 零重复、2 表、3 工具、每页 1 提示框'+str(bad[:3]))
 Z=rd(JS[0])
 chk(len(re.findall(r'setInterval\(',Z))<=1,'唯一 1s 主心跳不变（setInterval( ≤1，零新增定时器）')
-chk(all(rd(f).count('data-cfg-key=')==(14 if os.path.basename(f).split('.')[0]=='admin' else 0) for f in PG),
-    'cfg-key 仍 14 项且只在后台配置页（R357 不变量）')
+chk(all(rd(f).count('data-cfg-key=')==(16 if os.path.basename(f).split('.')[0]=='admin' else 0) for f in PG),
+    'cfg-key 仍 16 项且只在后台配置页（R398 国家码/时区可改可存）')
 # ---- 4. 文档口径与接线侧 ----
 RM=rd('README.md'); LOG=rd('修改日志.md')
 chk('5.4 QSDK 11axa/HE80' not in RM and 'HT160`/`HT40`' in RM,
@@ -92,7 +92,7 @@ chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     '根目录仍 4 份文档，没有再新建第二份日志/清单')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+chk(h(MAIN)=='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1',
     'R358 6.18 主件 sha 不变（R348 A/B/C 现行版）：固件仓无需覆盖、锚点无需同步')
 RI=rd('firmware-integration/README.md')
 m=re.search(r'## 接线补丁文件清单（唯一真值 · R349）.*?```text\n(.*?)\n```',RI,re.S)

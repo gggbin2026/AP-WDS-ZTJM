@@ -1292,6 +1292,10 @@ echo "== 103. R395 文件传输入口 / boot 容错 / 丝滑低占用 =="
 sh scripts/verify-r395-ui-smooth.sh || fail=1
 echo "== 104. R396 普通系统直接安装 / 编入固件 两路径同真值 =="
 sh scripts/verify-r396-any-system-install.sh || fail=1
+echo "== 105. R397 WDS 点测速即出真值 / 三仓互核 =="
+sh scripts/verify-r397-speed-ready.sh || fail=1
+echo "== 106. R398 界面/显示/配置/代码逐行核验优化 =="
+sh scripts/verify-r398-ui-config-polish.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

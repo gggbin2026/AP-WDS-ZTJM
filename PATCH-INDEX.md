@@ -1,13 +1,13 @@
-# 累计补丁包 · R396（唯一补丁交付物）
+# 累计补丁包 · R398（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R396 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R398 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R381 累计包尚未单独提交；R382~R395 由本次 R396 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R396（含主件补写前置真修复 / 装后契约自检 / 文件传输入口 / 双零归一 / boot 分段容错 / wifi config 无线兜底 / 装包零 clash / CN / 上海时区 / 浏览器时间不回弹 / AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。6.18 仓本轮主件有改动，需覆盖 nwrt/scripts/ci/ztjm-install-suite.sh 为新 sha 95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1 并同步 ci-gate 6 处 sha 锚点、重算 CHECKSUMS.sha256；5.4 仓零脚本覆盖；两仓都不再需要 ztjm-force-overwrite.conf。
+> 已核验：R381 累计包尚未单独提交；R382~R397 由本次 R398 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R398（含逐行核验优化：过期文案 / theme-color+favicon / 国家码时区可改可存 / pidof 兼容零 fork 短路 / WDS 点测速即出真值 / 主件补写前置 / 装后契约自检 / 文件传输入口 / 双零归一 / boot 分段容错 / wifi config 无线兜底 / 装包零 clash / CN / 上海时区 / 浏览器时间不回弹 / AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包到主题仓即可；需推 v* 重编。本轮未动接线主件，6.18 主件沿用 R396 的 sha 95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1 与 ci-gate 锚点；5.4 仓零脚本覆盖；两仓文件零改动。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R396`
-- 累计 = diff(基线, 当前轮) 的 **85 个改动 + 52 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R398`
+- 累计 = diff(基线, 当前轮) 的 **85 个改动 + 54 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -152,6 +152,8 @@ scripts/verify-r393-five-fixes.sh
 scripts/verify-r394-618-runtime.sh
 scripts/verify-r395-ui-smooth.sh
 scripts/verify-r396-any-system-install.sh
+scripts/verify-r397-speed-ready.sh
+scripts/verify-r398-ui-config-polish.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -196,5 +198,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R396` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R398` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

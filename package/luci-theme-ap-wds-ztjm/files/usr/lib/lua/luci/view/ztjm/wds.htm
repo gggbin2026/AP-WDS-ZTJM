@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#20242b">
 <title>ZTJM · WDS</title>
 <script>
 /* R292：head 内、CSS 之前定色（上游 25.12 主题契约惯例）。
@@ -17,6 +18,7 @@
 }catch(e){}})();
 </script>
 <link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css?v=1.0.1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2320242b'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='15' font-family='sans-serif' fill='%234c9ffe'%3EZ%3C/text%3E%3C/svg%3E">
 </head>
 <body data-page="wds" data-ztjm-scope="wds">
 
@@ -61,7 +63,7 @@
   <aside class="uf-side">
     <a href="/luci-static/ztjm/wds.htm" class="is-on">WDS 网桥</a>
     <a href="/luci-static/ztjm/admin.htm" data-icon="⚙">系统后台</a>
-    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI）· ZTJM 皮肤，需登录；与「系统后台」职责不同，不重复">高级后台</a>
+    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮），需登录；与「系统后台」职责不同，不重复">高级后台</a>
     <!-- ===== R334 WDS 界面内只允许主↔客切换；切 AP 只在系统后台 ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">WDS 主客切换（不切 AP）</div>

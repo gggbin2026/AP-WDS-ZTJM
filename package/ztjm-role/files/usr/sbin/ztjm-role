@@ -986,8 +986,63 @@ ping_once() {
 	printf '{"ok":true,"ip":"%s","rtt_ms":%s,"loss":%s}' "$ip" "${rtt:-null}" "$loss"
 }
 
+# ---------- R397：WDS 两端按需轻量常驻 iperf3 -s（点测速即出真值）----------
+# 用户口径：「测速软件两固件已装好，我只想在 WDS 主或客点测速就出实际桥接速度」。
+# 链路前端（wds.htm 的 data-tool="speed"）/ ubus ztjm.speed / CGI speed / speed_once
+# 全在位，唯一要"设置"的就是对端 iperf3 -s 没起。这里由主题包自洽补齐：
+#   仅 master/client（WDS 两端）且 iperf3 存在时，开机/切角色幂等起一次 -s -D；
+#   AP 角色不占用，只收自己起的那个（带标记文件，绝不误杀用户手开的 -s）。
+# 空闲几乎零 CPU、单进程小内存；不新增定时器、不轮询、不联网、不写 uci、不改角色。
+IPERF3_TAG=/etc/ztjm/iperf3-server-by-ztjm
+iperf3_listening() {
+	# 5201 = 0x1451；优先 netstat，无则按 /proc/net/tcp 的 LISTEN(0A) 行真值判
+	if command -v netstat >/dev/null 2>&1; then
+		netstat -ltn 2>/dev/null | grep -q ':5201[[:space:]]' && return 0
+		return 1
+	fi
+	# awk 的 END 必执行，不能用 {exit 0} END {exit 1}（会互相覆盖）；用 found 标志
+	[ -r /proc/net/tcp ] && awk '$4=="0A" && $2 ~ /:1451$/ {f=1} END {exit !f}' /proc/net/tcp 2>/dev/null && return 0
+	[ -r /proc/net/tcp6 ] && awk '$4=="0A" && $2 ~ /:1451$/ {f=1} END {exit !f}' /proc/net/tcp6 2>/dev/null && return 0
+	return 1
+}
+ensure_iperf3_server() {
+	local role pid
+	role=$(cat "$ROLE" 2>/dev/null)
+	case "$role" in
+		master|client) ;;
+		*)
+			# AP：只按标记收自己起的，不动用户/固件仓自己开的 -s
+			[ -s "$IPERF3_TAG" ] && {
+				pid=$(cat "$IPERF3_TAG" 2>/dev/null)
+				case "$pid" in ''|*[!0-9]*) ;; *) kill "$pid" 2>/dev/null ;; esac
+				rm -f "$IPERF3_TAG" 2>/dev/null
+			}
+			return 0 ;;
+	esac
+	command -v iperf3 >/dev/null 2>&1 || return 0
+	# R398：先读标记 → 进程还在就零 fork 直接返回（hotplug 每次 refresh 也近零开销）
+	[ -s "$IPERF3_TAG" ] && {
+		pid=$(cat "$IPERF3_TAG" 2>/dev/null)
+		case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null && return 0 ;; esac
+	}
+	iperf3_listening && return 0          # 已有 -s（含用户自己起的）→ 幂等零动作
+	iperf3 -s -D >/dev/null 2>&1
+	# R398：busybox pgrep 未必支持 -x，改用 pidof 通用真值；无 pidof 才回落 pgrep
+	if command -v pidof >/dev/null 2>&1; then
+		pid=$(pidof iperf3 2>/dev/null | awk '{print $1}')
+	else
+		pid=$(pgrep iperf3 2>/dev/null | head -1)
+	fi
+	if [ -n "$pid" ]; then
+		mkdir -p /etc/ztjm 2>/dev/null
+		printf '%s\n' "$pid" > "$IPERF3_TAG" 2>/dev/null
+		log "R397 测速服务端就绪：WDS $role 起 iperf3 -s -D（pid=$pid，仅本角色轻量常驻）"
+	fi
+	return 0
+}
+
 # ---------- 桥接链路测速（R300：无线桥接后仍能测无线链路吞吐） ----------
-# 回答「桥接后还能测速吗」：能，前提是固件侧有 iperf3 且对端运行 iperf3 -s。
+# 回答「桥接后还能测速吗」：能，固件侧有 iperf3，对端 -s 由上面 R397 自动起。
 # 本包不带任何二进制/内核模块，只做能力检测 + 单次 3 秒单流短测，返回真值；
 # 工具缺失或对端没开服务端 → 明确报原因，绝不编造 Mbps、不常驻、不轮询。
 # WDS 是纯二层桥，本机不发 DHCP/不做 NAT，测的是「本机 ↔ 对端」这一段无线链路，
@@ -1011,7 +1066,7 @@ speed_once() {
 	elif command -v iperf >/dev/null 2>&1; then
 		tool=iperf
 	else
-		printf '{"ok":false,"err":"固件未安装 iperf3：本包不含测速二进制。装 iperf3 后在对端运行 iperf3 -s，即可测桥接链路"}'
+		printf '{"ok":false,"err":"固件未安装 iperf3：本包不含测速二进制。装 iperf3 后 WDS 主/客两端由主题包自动起 iperf3 -s，即可测桥接链路"}'
 		return 1
 	fi
 	# 超时护栏：单次最多 8 秒，绝不留下后台进程
@@ -1029,7 +1084,7 @@ speed_once() {
 		fi
 	fi
 	if [ -z "$out" ]; then
-		printf '{"ok":false,"err":"未取到测速结果：请确认对端已运行 %s -s、两端 IP 互通且未被防火墙拦截"}' \
+		printf '{"ok":false,"err":"未取到测速结果：请确认对端 WDS 角色已起 %s -s、两端 IP 互通且未被防火墙拦截"}' \
 			"$tool"
 		return 1
 	fi
@@ -1059,7 +1114,7 @@ speed_once() {
 	case "$rx" in ''|*[!0-9.]*) rx='' ;; esac
 	case "$tx" in ''|*[!0-9.]*) tx='' ;; esac
 	if [ -z "$bps" ]; then
-		printf '{"ok":false,"err":"测速完成但未取到吞吐数值（对端是否已运行 %s -s？）"}' "$tool"
+		printf '{"ok":false,"err":"测速完成但未取到吞吐数值（对端 WDS 是否已起 %s -s？）"}' "$tool"
 		return 1
 	fi
 	# bits_per_second → Mbps（保留 1 位小数），只做单位换算不估算
@@ -1136,6 +1191,7 @@ refresh() {
 	local r=${1:-$(cat "$ROLE" 2>/dev/null)}
 	[ -n "$r" ] || return 0
 	apply_system_policy
+	ensure_iperf3_server   # R397：开机/hotplug/sleep20 都走这里，幂等保服务端
 	apply_snooping "$r"
 	apply_lan_pending   # R363：串行 ifup + 回落，替代原来的裸 lan_fallback_check
 	shutdown_audit
@@ -1365,6 +1421,7 @@ apply() { # apply <role> <是否起看门狗> <是否回滚> <是否强制重灌
 
 	rm -f "$STATE/role.pending"
 	echo "$role" > "$ROLE"
+	ensure_iperf3_server   # R397：切到 WDS 主/客即时起服务端，切到 AP 即时收（幂等）
 	[ "$rb" = "1" ] && rm -f "$CONFIRM"
 	write_history "$role" "$rb"
 	log "=== 切换完成 role=$rb:$role ==="
@@ -1400,7 +1457,7 @@ show() {
 #       cfgsave 只写用户改动的键到 uci 并留 /etc/ztjm/user-config 标记；
 #       之后 30_ztjm-role 不覆盖、boot 不做 force 回灌，用户值永远优先。
 CFG_KEYS="ip_master ip_client ip_ap mask gw extra_ip ssid_5g ssid_ap ssid_24 \
-key_5g key_ap key_24 ntp ntp_client ntp_mode time_format led_boot txpower channel \
+key_5g key_ap key_24 ntp ntp_client ntp_mode time_format country timezone led_boot txpower channel \
 hwmode_5g hwmode_24 htmode_5g htmode_24 poll_interval rollback_sec firewall dhcpd \
 ipv6 stp dhcp_snooping reload_network lan_proto latitude longitude peer_latitude peer_longitude"
 # R357 默认密码提示三项独立标记（真值；30_ztjm-role 首次只在缺失时 touch，改哪个消哪个）
@@ -1506,6 +1563,9 @@ cfg_validate() {
 		ntp_mode) case "$v" in client|server|auto) ;; *) return 1 ;; esac ;;
 		lan_proto) case "$v" in dhcp_fallback|static) ;; *) return 1 ;; esac ;;
 		time_format) case "$v" in 12h|24h) ;; *) return 1 ;; esac ;;
+		# R398：国家码 / 时区进配置页，带格式校验（默认 CN / Asia/Shanghai 不变）
+		country) case "$v" in ''|[A-Z][A-Z]) ;; *) return 1 ;; esac ;;
+		timezone) case "$v" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; *) case "$v" in */*) ;; *) return 1 ;; esac ;; esac ;;
 		channel) case "$v" in auto|''|*[!0-9]*) [ "$v" = auto ] || [ -z "$v" ] || return 1 ;; esac ;;
 		hwmode_5g|hwmode_24|htmode_5g|htmode_24|led_boot|ntp_client|latitude|longitude|peer_latitude|peer_longitude)
 			case "$v" in *[!A-Za-z0-9._-]*) return 1 ;; esac ;;

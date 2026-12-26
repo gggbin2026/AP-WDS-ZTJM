@@ -784,7 +784,13 @@ function fillPortCards(d) {
   function wireTheme() {
     var btn = $('[data-theme-toggle]'), d = document.documentElement;
     if (!btn || !d || !d.getAttribute) return;
-    function sync() { btn.textContent = d.getAttribute('data-theme') === 'light' ? '☀' : '☾'; }
+    function sync() {
+      var t = d.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      btn.textContent = t === 'light' ? '☀' : '☾';
+      /* R398：地址栏配色跟随深浅色（静态 meta 已给深色初值，切换时只改属性、零重绘） */
+      var m = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
+      if (m && m.setAttribute) m.setAttribute('content', t === 'light' ? '#f4f6f8' : '#20242b');
+    }
     sync();
     btn.addEventListener('click', function () {
       var t = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
@@ -990,7 +996,8 @@ function fillPortCards(d) {
   /* ---------- 5c-1. 桥接链路测速（R300） ----------
    * 无线桥接后仍能测：ubus ztjm.speed → 引擎能力检测 iperf3 + 单次 3 秒单流；
    * 1.2 秒没回自动走 CGI 兜底（ACL 组名对不上时仍能测）；inflight 闸防连点堆积。
-   * 只显示真值，固件没装 iperf3 或对端没开 -s 就明确报原因，绝不编造 Mbps。 */
+   * R397：WDS 主/客两端 iperf3 -s 由引擎自动起，点测速即出真值；
+   * 只显示真值，固件没装 iperf3 或对端服务端没起就明确报原因，绝不编造 Mbps。 */
   var speedBusy = false;
   function speedOnce() {
     if (speedBusy) return;
@@ -1055,7 +1062,7 @@ function fillPortCards(d) {
     var msg = {
       survey: '站点扫描：本页「搜索上游 WDS 组」即为扫描入口，点「搜索无线 / WDS 组」即可。',
       ping: 'Ping：已打开本页「Ping 窗口」，点「开始」即测对端延时、抖动与丢包。',
-      speed: '测速：桥接后测本端↔对端无线链路吞吐（需固件 iperf3 与对端 iperf3 -s）。'
+      speed: '测速：点即测本端↔对端无线桥接链路（WDS 主/客两端随包自动起 iperf3 -s，单次 3 秒真值）。'
     };
     var els = $$('[data-tool]');
     els.forEach(function (b) {
