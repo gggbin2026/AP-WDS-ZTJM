@@ -1,6 +1,15 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
 > [!NOTE]
+> ## 🟢 R400 本轮修复（#58 日志实证：R399 自伤断言根修）
+> - **认账**：#58 不是编译失败，是**「准备包源码」步**被 R399 自己新加的 `make -n` 断言判红（日志 298 `Error: R399 编译目标仍不存在`），编译步根本没进。日志 325~331 实证：OpenWrt 顶层 toplevel.mk 的 `cmd()` 含递归 make，**GNU `make -n` 对这类行会真执行编译**，且 `cmd` 内 `>/dev/null 2>&1` 把日志吞掉，只剩 `ERROR: ... failed to build.`；于是"目标未生成"是误判。日志 258~263 证明 `tmp/.packagedeps` 本来完好（含 5 条 ztjm 路径），R399 误判后 `rm -f` 删掉它、`make defconfig` 又不重建 → 日志 336「(未生成)」→ 二次判红。
+> - **根修**：删掉 `make -n` 断言与删 metadata 动作，换成**纯静态三查**（`.config` 选中合包 / `.packagedeps` 含 `ztjm/ztjm-suite` / 合包 Makefile 在）——三者齐 subdir.mk 必生成目标，零 make 调用零副作用；唯一兜底是真跑 `make prereq` 重建 metadata、不删文件。
+> - **顺带对齐单包口径**：#58 日志 253~257 显示 defconfig 把 5 个 ztjm 包全设成 `=m`（还平添 4 个 `uci does not exist` 依赖警告），现 defconfig 后显式关掉其余 4 个，只留合包。
+> - **让 #57 真实报错必露**：编译函数原顺序前两级都走 `cmd()` 吞日志，单线程重试等于白跑。改为 ① 路径目标并行（#56 成功过的产出主路径）② **直接进包目录** `V=s -j1`（日志全留）③ 单线程路径目标兜底；失败时首个真实错误行 `::error::` 直出 + 该级末尾 80 行原样回显。
+> - 第 108 项护栏：静态三查四形态、prereq 兜底、编译顺序与错误可见性共三个实桩真跑。
+> - **动作**：只传 R400 唯一累计包 → 推 `v*` 重跑；两仓文件零改动。若再失败，Annotations 必然给出 make 首错行，贴来即可一次收口。
+
+> [!NOTE]
 > ## 🟢 R399 本轮修复（Actions #57 编译失败收口）
 > - **查证**：#57 页面只给 2 个 `exit 1` 与 9 条 warning，日志需仓库管理员权限；通过 API 拿到 step 结论：两个 job 的「下载并解压 SDK」「准备包源码」均成功，**失败都在「编译」步**，且三条 warning 正是 `首次失败 → 单线程重试 → 直接进包目录兜底` 的三级全败形态。9a3d466 是 R397+R398 纯文本改动（编译期只拷贝、不加删文件），release.yml 自 #56 成功以来只改过发布侧断言，故根因落在 **SDK 运行状态 / metadata / 编译目标生成**，不是界面内容本身。
 > - **逐段根修**：SDK 下载步加完整性预检；准备步加合包装机映射源逐项预检、修 `A&&B||C&&D||true` 左结合 bug、defconfig 后强制回写 `CONFIG_PACKAGE_ztjm-suite=m` 与 `CONFIG_USE_APK`、加 `make -n` 编译目标 dry-run 断言与 `tmp/.packagedeps` 重建兜底；编译步把**首个错误行写成 `::error::`** 并回显末尾 80 行，下次 Annotations 直接看原因，不用登录管理员。

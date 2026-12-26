@@ -412,8 +412,8 @@ jobs:
           # #20 老根因「No rule to make target」的复现形态：预置 SDK 的 tmp/.packagedeps
           # 未包含新拷入的 package/ztjm/<包>，或 defconfig 把 CONFIG_PACKAGE_x=m 洗成
           # "# ... is not set"。旧流程只在 defconfig 后打印诊断就进编译，三级重试全撞
-          # 同一面墙（本次 #57 两个 job 的 "首次失败 / 单线程重试 / 直接进目录兜底"
-          # 三条 warning 正是这个形态）。现在：强制回写 + dry-run 断言 + 重建 metadata。
+          # 同一面墙（#57 两个 job 的 "首次失败 / 单线程重试 / 直接进目录兜底" 三条
+          # warning 正是这个形态）。R400：强制回写 + 纯静态三查（零执行、零副作用）。
           echo "--- R399 defconfig 后强制回写选中项与打包器 ---"
           force_cfg() {
             k="$1"; v="$2"
@@ -426,29 +426,56 @@ jobs:
           }
           force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
           force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
+          # R400：defconfig 会把 SDK 扫到的 5 个 ztjm 包全设成 =m（#58 日志 253~257 实证），
+          #    与 R318 单包口径不符且给 metadata 平添 4 个 +uci 依赖不确定项（日志 237~239）。
+          #    显式关掉其余四个，只留合包；四包源码树仍随包作 install 映射源，不编译不产出。
+          unselect_cfg() {
+            k="$1"
+            sed -i "/^${k}=.*/d" .config
+            grep -q "^# ${k} is not set$" .config || echo "# ${k} is not set" >> .config
+          }
+          for q in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role ztjm-i18n-zh-cn; do
+            unselect_cfg "CONFIG_PACKAGE_${q}"
+          done
           grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || {
             echo "::error::回写后 .config 仍缺合包选中项/打包器"; exit 1; }
-          # dry-run 不执行任何编译，只验证 subdir.mk 目标确实生成了
-          assert_target() {
-            make -n "package/ztjm/${{ env.SUITE_PKG }}/compile" >/tmp/ztjm-dryrun.log 2>&1
+          echo "--- R400 单包口径：上面应只有 ztjm-suite=m ---"
+          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
+          # ===== R400 根修：删掉 R399 的 make -n "dry-run" 断言 =====
+          # #58 日志 298~331 实证：OpenWrt 顶层 toplevel.mk 的 cmd() 含递归 make，
+          #    GNU make -n 对这类行会【真执行】而不是只打印；cmd 内 >/dev/null 2>&1
+          #    又把编译日志吞掉，只剩 "ERROR: ... failed to build."。于是 dry-run 被
+          #    误判成"目标未生成"→ R399 又 rm -f tmp/.packagedeps（日志 258~263 证明
+          #    它本来完好含 5 条 ztjm 路径）→ make defconfig 不重建它 → 日志 336
+          #    "(未生成)" → 准备步二次判红。整个 #58 是断言自伤，编译步根本没进。
+          # 改为【纯静态三查】：这三者齐，subdir.mk 必然生成 compile 目标；
+          #    零 make 调用、零递归、零副作用、绝不删 metadata。
+          echo "--- R400 编译目标静态三查（.config / .packagedeps / Makefile）---"
+          check_target_truth() {
+            local ok=1
+            grep -q '^CONFIG_PACKAGE_ztjm-suite=m$' .config || {
+              echo "::error::R400 静态三查① .config 未选中合包"; ok=0; }
+            [ -f tmp/.packagedeps ] && grep -q 'ztjm/ztjm-suite' tmp/.packagedeps || {
+              echo "::error::R400 静态三查② tmp/.packagedeps 缺合包路径"; ok=0; }
+            [ -f package/ztjm/ztjm-suite/Makefile ] || {
+              echo "::error::R400 静态三查③ 合包 Makefile 不存在"; ok=0; }
+            return $((1-ok))
           }
-          if ! assert_target; then
-            echo "::warning::R399 编译目标未生成 → 删 tmp/.packagedeps 重建 metadata 再试"
-            rm -f tmp/.packagedeps
-            make defconfig || echo "::warning::defconfig 重建失败，继续用直接进目录方式兜底"
+          if ! check_target_truth; then
+            # 唯一允许的修复动作：真跑 prereq 让 SDK 自己重建 metadata（不删任何文件）
+            echo "::warning::R400 静态三查未齐 → make prereq 重建 metadata 后复查"
+            make prereq V=s || echo "::warning::make prereq 报错，继续复查三查真值"
             force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
             force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
-            if ! assert_target; then
-              echo "::error::R399 编译目标仍不存在（metadata / 选中项问题），诊断如下："
-              cat /tmp/ztjm-dryrun.log | tail -40
-              echo "--- .config 选中项 ---"
-              grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || true
-              echo "--- tmp/.packagedeps 合包路径 ---"
-              grep -E 'package/ztjm/ztjm-suite' tmp/.packagedeps 2>/dev/null || echo "(未生成)"
-              exit 1
-            fi
+            check_target_truth || {
+              echo "::error::R400 编译目标真值不齐，诊断如下：";
+              echo "--- .config 选中项 ---";
+              grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || true;
+              echo "--- tmp/.packagedeps 合包路径 ---";
+              grep -E 'package-\$\(CONFIG_PACKAGE_ztjm-suite\)' tmp/.packagedeps 2>/dev/null || echo "(未生成)";
+              exit 1; }
           fi
-          echo "--- R399 编译目标 dry-run OK（metadata / 选中项均在位）---"
+          echo "--- R400 编译目标静态三查 OK（不再 make -n，不再删 .packagedeps）---"
 
       - name: 编译
         run: |
@@ -471,29 +498,34 @@ jobs:
           echo "--- R342 打包器状态（编译前确认，fmt=${{ matrix.fmt }}）---"
           grep -E 'CONFIG_USE_APK' .config || echo "(无 USE_APK 符号，按 SDK 默认)"
 
-          # 统一编译函数：① 路径目标并行 ② 路径目标单线程
-          # ③ 直接进包目录（绕开 metadata/subdir.mk，不依赖 .config 选中）
-          # 三级都失败才报错，且把错误摘要放步骤末尾防 GitHub 日志截断
+          # ===== R400：让 #57 的真实 make 报错一定露出来 =====
+          # 旧顺序 ① 路径目标并行 ② 路径目标单线程 ③ 直接进包目录，前两级都走
+          #    toplevel.mk 的 cmd()，其内部 >/dev/null 2>&1 make -s "$@" 把编译日志
+          #    整段吞掉（#57 只留三条 warning 看不到任何 error 行，就是这么来的）。
+          #    单线程重试与首次失败共享同一面墙，等于白跑一次。
+          # 新顺序：① 路径目标并行（#56 成功过的产出主路径，不动）
+          #         ② 直接进包目录 V=s -j1（绕开 cmd，日志全留；成功也照样产出）
+          #         ③ 路径目标单线程（最后兜底）
+          # 三级都败时把首个真实错误行写成 ::error:: 并回显 ② 末尾 80 行。
           build_pkg() {
             p="$1"
             echo "=== 编译 $p ==="
             if make "package/ztjm/$p/compile" V=s -j$(nproc) 2>&1 | tee "/tmp/build-$p-1.log"; then return 0; fi
-            echo "::warning::$p 首次失败，单线程重试"
-            if make "package/ztjm/$p/compile" V=s -j1 2>&1 | tee "/tmp/build-$p-2.log"; then return 0; fi
-            echo "::warning::$p 路径目标失败，改用直接进包目录方式兜底"
+            echo "::warning::$p 路径目标首次失败，改用直接进包目录（日志不被 cmd 吞）"
             if make -C "package/ztjm/$p" TOPDIR="$D" INCLUDE_DIR="$D/include" \
-                 compile V=s -j1 2>&1 | tee "/tmp/build-$p-3.log"; then return 0; fi
+                 compile V=s -j1 2>&1 | tee "/tmp/build-$p-2.log"; then return 0; fi
+            echo "::warning::$p 直接进目录也失败，最后单线程重试路径目标"
+            if make "package/ztjm/$p/compile" V=s -j1 2>&1 | tee "/tmp/build-$p-3.log"; then return 0; fi
             echo "--- $p 编译错误摘要（防日志截断）---"
             grep -inE 'error|no such file|no rule|missing|failed|cannot|undefined' \
               /tmp/build-$p-*.log | tail -50 || true
-            # R399：把最终失败的首个错误行写成 ::error::，下次直接在
-            # Annotations 里能看到原因，不必登录仓库管理员看日志。
+            # R399/R400：首个真实错误行直出 Annotations，不必登录仓库管理员看日志。
             FIRST="$(grep -im1 -E 'error|cannot|no such file|no rule|failed|undefined' \
-              /tmp/build-$p-3.log 2>/dev/null | head -1)"
+              /tmp/build-$p-2.log 2>/dev/null | head -1)"
             [ -n "$FIRST" ] && echo "::error::$p 编译最终失败：$FIRST" || \
               echo "::error::$p 编译三级兜底全失败（无匹配错误行，见下方原样日志）"
-            echo "--- $p 直接进目录兜底日志末尾 80 行（原样回显）---"
-            tail -80 "/tmp/build-$p-3.log" 2>/dev/null || true
+            echo "--- $p 直进包目录日志末尾 80 行（原样回显）---"
+            tail -80 "/tmp/build-$p-2.log" 2>/dev/null || true
             return 1
           }
 

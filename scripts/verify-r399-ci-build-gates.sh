@@ -20,16 +20,20 @@ chk('A&&B||C&&D||true' in W and '[ -d pkg/ztjm-role ] && [ ! -d' in W,
     'cp 左结合绑定 bug 拆成独立幂等分支')
 chk('R399 defconfig 后强制回写选中项与打包器' in W and 'force_cfg' in W,
     'defconfig 后强制回写 CONFIG_PACKAGE_ztjm-suite=m / CONFIG_USE_APK（防 #20 老根因）')
-chk('R399 编译目标 dry-run OK' in W and 'rm -f tmp/.packagedeps' in W and 'assert_target' in W,
-    'make -n 目标 dry-run 断言 + metadata 重建兜底（不再三级盲目重试）')
-chk('R399：把最终失败的首个错误行写成 ::error::' in W and 'tail -80' in W,
+chk('R400 编译目标静态三查 OK' in W and 'check_target_truth' in W
+    and 'make -n "package/' not in W and 'assert_target' not in W
+    and not any(l.strip().startswith('rm -f tmp/.packagedeps') for l in W.splitlines()),
+    'R400 纯静态三查替代 make -n 自伤断言，绝不删 metadata（#58 根修）')
+chk('首个真实错误行直出 Annotations' in W and 'tail -80' in W
+    and 'cmd()，其内部' in W,
     '编译失败首错行直出 Annotations + 末尾 80 行原样回显（下次不用管理员权限猜）')
 chk('SHA256SUMS.txt' in F and "src='SHA256SUMS.txt'" in F,
     '自仓缓存认可 Release 已有的 SHA256SUMS.txt 校验真值（不再无谓回退官方 403 源）')
 # ---- 2. 实桩 A：defconfig 清掉选中项后 force_cfg 回写 ----
 T=tempfile.mkdtemp(prefix='ztjm-r399-cfg-')
 try:
-    a=W.index('          force_cfg() {'); b=W.index('          # dry-run 不执行任何编译',a)
+    a=W.index('          force_cfg() {')
+    b=W.index('          }',a)+len('          }')
     body='\n'.join(l[10:] for l in W[a:b].splitlines())
     body=body.replace('${{ env.SUITE_PKG }}','ztjm-suite').replace('${WANT_USE_APK}','n')
     cfg=T+'/.config'

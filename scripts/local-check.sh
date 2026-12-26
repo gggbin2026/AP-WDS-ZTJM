@@ -1298,6 +1298,8 @@ echo "== 106. R398 界面/显示/配置/代码逐行核验优化 =="
 sh scripts/verify-r398-ui-config-polish.sh || fail=1
 echo "== 107. R399 CI 编译门禁与 #57 失败收口 =="
 sh scripts/verify-r399-ci-build-gates.sh || fail=1
+echo "== 108. R400 CI 自伤断言根修与编译错误可见 =="
+sh scripts/verify-r400-ci-rootfix.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
