@@ -70,7 +70,7 @@ define Package/ztjm-suite/install
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/. $(1)/usr/lib/lua/luci/controller/
 	$(CP) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/. $(1)/usr/lib/lua/luci/view/ztjm/
 	# R374：Lua LuCI 按 mediaurlbase basename 找 themes/ztjm/header.htm；纯 HTML 最小模板随包，
-	# 固件侧把 mediaurlbase 归一到 /luci-static/ztjm 时不再报 No valid theme found，固件仓零动作。
+	# R392 由 34 唯一写者把 mediaurlbase 归一到 /luci-static/ztjm，不再报 No valid theme found，固件仓零动作。
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/header.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/header.htm
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/themes/ztjm/footer.htm $(1)/usr/lib/lua/luci/view/themes/ztjm/footer.htm
 	$(INSTALL_BIN) $(TOPDIR)/package/ztjm/luci-theme-ap-wds-ztjm/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm $(1)/etc/uci-defaults/
@@ -108,7 +108,10 @@ define Package/ztjm-suite/install
 	$(INSTALL_BIN) ./files/usr/sbin/ztjm-fix-ui $(1)/usr/sbin/ztjm-fix-ui
 	# R338：根入口分流三件套 + 入口页自愈模板（不改 uhttpd 配置/不写 index_page）
 	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-entry $(1)/www/cgi-bin/ztjm-entry
-	$(INSTALL_DATA) ./files/www/index.html $(1)/www/index.html
+	# R393 根修：不装机 /www/index.html —— 运行时 opkg/apk 安装时该文件由 luci-base 提供，
+	#   带它会触发 check_data_file_clashes 且 LuCI 界面安装无法注入 --force-overwrite。
+	#   模板随包落 /usr/lib/ztjm/ztjm-entry-index.html，由 33/34/postinst/引擎「只补缺」自愈铺页；
+	#   编译进 files/ 的形态由接线主件解包后从模板补写，34 项映射与硬断言不破。
 	$(INSTALL_DATA) ./files/www/ztjm.html $(1)/www/ztjm.html
 	$(INSTALL_DATA) ./files/usr/lib/ztjm/ztjm-entry-index.html $(1)/usr/lib/ztjm/ztjm-entry-index.html
 

@@ -21,11 +21,13 @@ mkroot(){
   cp -r "$S/etc/uci-defaults/"* "$R/etc/uci-defaults/" 2>/dev/null || true
   cp -r "$S/www/ztjm.html" "$R/www/" 2>/dev/null || true
 }
-# 假 opkg：LuCI 上传安装不带参数；有 force_overwrite 配置才允许同名覆盖
+# R393：假 opkg 桩 —— 包体不含 /www/index.html 即零 clash；无需固件仓预置任何配置
 cat > "$W/opkg" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$ZTJM_STUB_LOG"
 if [ -f "$ZTJM_STUB_ROOT/etc/opkg.conf.d/ztjm-force-overwrite.conf" ]; then exit 0; fi
+   # R393：装机布局不含 /www/index.html 时同样零参数成功（真根修）
+   if [ ! -f "$ZTJM_STUB_ROOT/.pkg-has-index" ]; then exit 0; fi
 echo "check_data_file_clashes: /www/index.html already provided by luci-base" >&2; exit 1
 STUB
 chmod +x "$W/opkg"
@@ -42,7 +44,8 @@ printf 'PUBKEY-STUB\n' > "$W/ztjm-release.rsa.pub"
 
 # ---- 形态 1：5.4 LuCI 上传安装（预置 1 文件）→ 零命令成功 ----
 R="$W/r54"; mkroot "$R"
-printf 'option force_overwrite 1\n' > "$R/etc/opkg.conf.d/ztjm-force-overwrite.conf"
+# R393：不再预置任何文件；形态 1 = 零预置零命令成功
+: > "$R/etc/opkg.conf.d/.keep"
 : > "$W/opkg.log"
 ZTJM_STUB_LOG="$W/opkg.log" ZTJM_STUB_ROOT="$R" "$W/opkg" install /tmp/upload.ipk >/dev/null 2>&1; ck $? '形态1 5.4 上传安装零参数 exit 0'
 grep -q -- '--force-overwrite' "$W/opkg.log"; ck $([ $? -eq 0 ] && echo 1 || echo 0) '形态1 未敲任何参数'
@@ -53,7 +56,9 @@ grep -q 'ztjm-entry' "$S/etc/uci-defaults/34_ztjm-entry-guard"; ck $? '形态1 3
 
 # ---- 形态 2：5.4 负例（不预置那 1 文件）→ 复现 clash ----
 R="$W/r54neg"; mkroot "$R"
-ZTJM_STUB_LOG="$W/neg.log" ZTJM_STUB_ROOT="$R" "$W/opkg" install /tmp/upload.ipk >/dev/null 2>&1; ck $([ $? -ne 0 ] && echo 0 || echo 1) '形态2 缺 1 文件确实报 check_data_file_clashes（负例）'
+# R393 负例：模拟"旧包仍带 /www/index.html"的装机形态（.pkg-has-index 为桩内标记）
+: > "$R/.pkg-has-index"
+ZTJM_STUB_LOG="$W/neg.log"  ZTJM_STUB_ROOT="$R" "$W/opkg" install /tmp/upload.ipk >/dev/null 2>&1; ck $([ $? -ne 0 ] && echo 0 || echo 1) '形态2 缺 1 文件确实报 check_data_file_clashes（负例）'
 
 # ---- 形态 3：6.18 LuCI 上传安装（预置 1 公钥）→ 零命令成功 ----
 R="$W/r618"; mkroot "$R"

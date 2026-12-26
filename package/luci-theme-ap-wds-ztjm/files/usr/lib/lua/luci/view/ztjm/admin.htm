@@ -29,6 +29,7 @@
     <button class="cfg-dirty" type="button" data-cfg-dirty title="未保存的配置修改，点击前往保存">未保存 0 条</button>
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap is-neutral">系统后台</span></div>
+    <p class="uf-note">R392 两个入口不重复：<b>系统后台</b>（本页）管模式切换、配置修改与保存；<b>高级后台</b>是 OpenWrt 系统界面（LuCI），套同一套 ZTJM 皮肤，做原生高级设置。两者职责不同，不是两套重复界面。</p>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
 </header>
@@ -53,7 +54,7 @@
     <a href="/luci-static/ztjm/ap.htm" data-icon="▣">AP 接入点</a>
     <a href="/luci-static/ztjm/wds.htm" data-icon="⇄">WDS 网桥</a>
     <a href="/luci-static/ztjm/admin.htm" class="is-on" data-icon="⚙">系统后台</a>
-    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，需登录）">高级后台</a>
+    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI）· ZTJM 皮肤，需登录；与「系统后台」职责不同，不重复">高级后台</a>
     <nav class="uf-side-menu" role="tablist" aria-label="后台菜单">
       <button class="uf-side-btn is-on" data-tab="ov" data-icon="◉">总览</button>
       <button class="uf-side-btn" data-tab="net" data-icon="⊞">网络</button>
@@ -251,7 +252,8 @@
         <h3 class="uf-card-h">时间与坐标</h3>
         <div class="uf-kv"><span>设备时间</span><b id="devTime2">--</b></div>
         <div class="uf-kv"><span>时间来源</span><b id="timeSrc2">--</b></div>
-        <p class="uf-note">时间以设备 epoch 为准，前端按秒走时；坐标与运行时长见顶部统一状态条（只认装点配置或 GPS，无源即 --）；两端距离由本端与对端坐标按大圆公式算真值，禁止由 RSSI 反推。</p>
+        <button type="button" class="uf-btn" id="btnSyncBrowserTime" title="R393：把浏览器时间写入设备并落标记，NTP/轮询不再拉回">同步浏览器时间</button>
+    <p class="uf-note">时间以设备 epoch 为准，前端按秒走时；坐标与运行时长见顶部统一状态条（只认装点配置或 GPS，无源即 --）；两端距离由本端与对端坐标按大圆公式算真值，禁止由 RSSI 反推。</p>
       </div>
     </section>
 

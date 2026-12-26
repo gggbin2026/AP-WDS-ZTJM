@@ -9,7 +9,7 @@
 #
 # 只读真值表：/etc/ztjm/version-adapt-matrix.conf（随包装机，出处写在文件头）
 # 报告：/etc/ztjm/version-adapt（覆盖式，幂等；首次启动跑一次）
-# 红线：绝不写 mediaurlbase（R190/R292 固件侧 luci-fix 单写者）、绝不碰
+# 红线：绝不写 mediaurlbase（R392 起归 34_ztjm-entry-guard 唯一写者）、绝不碰
 #       vs010-*/nwrt-* 业务服务（R310 never 白名单口径）、不改用户 uci 值。
 # ============================================================
 STATE=/etc/ztjm
@@ -80,7 +80,7 @@ if [ -s "$MATRIX" ] && [ -n "$KV" ]; then
   done < "$MATRIX"
 fi
 
-# 主题契约只读探测（不写 mediaurlbase，不改固件侧设置）
+# 主题契约只读探测（不写 mediaurlbase；34 唯一写者负责归一，本脚本不改设置）
 MUB="$(uci -q get luci.main.mediaurlbase 2>/dev/null || true)"
 [ -z "$MUB" ] && MUB="(未设置, 由固件侧 luci-fix 决定)"
 THEME="$(uci -q get luci.themes.ZTJM 2>/dev/null || true)"

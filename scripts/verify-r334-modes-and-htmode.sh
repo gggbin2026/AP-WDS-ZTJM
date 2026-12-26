@@ -31,9 +31,9 @@ for f in PAGES:
     GRP.setdefault(p,[]).append((f,s))
 
 # ---- 1. 主机名 ----
-chk(all(k in E for k in ['hn="WDS-Z" ;;','hn="WDS-K" ;;','hn="AP" ;;'])
+chk(all(k in E for k in ['hn="WDS-Z" ;;','hn="WDS-K" ;;','hn="AP-$mid" ;;'])
     and not any(k in E for k in ['ztjm-wds-main','ztjm-wds-cli']),
-    'R384 主机名三角色：AP / WDS-Z（主）/ WDS-K（客），按备份真值；旧名全清')
+    'R393 主机名三角色：AP+MAC / WDS-Z（主）/ WDS-K（客），按备份真值；旧名全清')
 chk('R384 备份真值' in E,'主机名日志写明 R384 三角色备份真值口径')
 
 # ---- 2. 界面按钮分层 ----
@@ -141,7 +141,7 @@ esac\n'''
     def run(env,*a): return subprocess.run(['sh',T+'/engine']+list(a),capture_output=True,text=True,env=env)
     # 4.1 主机名三角色
     os.makedirs(T+'/net/br-lan',exist_ok=True); open(T+'/net/br-lan/address','w').write('aa:bb:cc:dd:ee:ff\n')
-    for role,want in [('master','WDS-Z'),('client','WDS-K'),('ap','AP')]:
+    for role,want in [('master','WDS-Z'),('client','WDS-K'),('ap','AP-')]:
         env=reset(); run(env,'host',role); ul=open(T+'/uci.log').read()
         chk('set system.@system[0].hostname=%s'%want in ul,
             '实桩主机名 %s → %s（R384 备份真值）'%(role,want))

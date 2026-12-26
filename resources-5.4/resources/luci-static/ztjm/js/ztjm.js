@@ -192,7 +192,27 @@
    * 常驻定时器减半、回调次数减半、隐藏页/pagehide 只需停一个表。
    * 链式 setTimeout 拉取（timerPoll）与 inflight 闸口径不变，绝不回退成轮询。
    */
-  function clockTick() {
+  /* R393：用户点「同步浏览器时间」后，5s 轮询不得再用设备 epoch 覆盖显示。 */
+var clockUserOverride = false;
+function bindTimeSync() {
+  var b = document.getElementById('btnSyncBrowserTime');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    var e = Math.floor(Date.now() / 1000);
+    fetch('/cgi-bin/ztjm-role?timesync=1&epoch=' + e, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { b.textContent = '同步失败（需先登录系统后台）'; return; }
+        clockUserOverride = true; clockDev = false; clockT0 = Date.now();
+        var src = document.getElementById('timeSrc');
+        if (src) { src.textContent = '浏览器时间（已写入设备）'; src.dataset.src = 'browser'; }
+        b.textContent = '已同步浏览器时间';
+      })
+      .catch(function () { b.textContent = '同步失败（需先登录系统后台）'; });
+  });
+}
+document.addEventListener('DOMContentLoaded', bindTimeSync);
+function clockTick() {
     var elT = $('#devTime'), elU = $('#devUp');
     if (!elT) return;
     var now = clockDev ? clockBase + Math.floor((Date.now() - clockT0) / 1000)
@@ -216,6 +236,12 @@
   }
   function syncClock(d) {
     var src = $('#timeSrc');
+    if (clockUserOverride) {
+      if (src) { src.textContent = '浏览器时间（已写入设备）'; src.dataset.src = 'browser'; }
+      clockDev = false;
+      ensureClock();
+      return true;
+    }
     if (d && d.time && isFinite(d.time.epoch)) {
       bootEpoch = Number(d.time.epoch) - (Number(d.time.uptime_s) || 0);
       clockBase = Number(d.time.epoch);

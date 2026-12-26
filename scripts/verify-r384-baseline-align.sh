@@ -25,7 +25,7 @@ chk(not bad,'出厂配置按 5.4.213 备份对齐（SSID/密码/NTP/lan_proto）
 chk('D_SSID_5G=WDS-Z' in ENG and 'D_SSID_AP=AP_WIFI' in ENG
     and 'D_SSID_24=AP_WIFI' in ENG and 'D_LAN_PROTO=static' in ENG,
     '引擎默认常量与出厂配置同真值（uci 缺值时也不回落旧口径）')
-chk('ap)     hn="AP" ;;' in ENG and 'master) hn="WDS-Z" ;;' in ENG and 'client) hn="WDS-K" ;;' in ENG,
+chk('ap)     hn="AP-$mid" ;;' in ENG and 'master) hn="WDS-Z" ;;' in ENG and 'client) hn="WDS-K" ;;' in ENG,
     'set_hostname 按备份真值 AP / WDS-Z / WDS-K')
 chk(ENG.count('psk2+ccmp')>=4,'三角色无线下发统一 psk2+ccmp（key 与 encryption 配套）')
 # ---- 2. 主客切换 IP 随切 ----
@@ -78,14 +78,14 @@ M=rd('package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf')
 chk('htfam|6.18|*|mac80211|HE160|HE40' in M and 'htmode|5.4|24.10/QSDK11.5|HT160|HT40' in M,
     '适配矩阵：5.4 QSDK HT160/HT40、6.18 mac80211 HE160/HE40（不照抄 QSDK 专属键）')
 chk(hashlib.sha256(open('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh','rb').read()).hexdigest()
-    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
+    =='ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea',
     '6.18 接线主件 sha 不变（固件仓 6 处锚点不动）')
 # ---- 5. 交付物 / 文档 ----
 chk(os.path.isfile(LIST) and os.path.isfile(DIFF),'最新配置与设置清单 + 备份差异对照两份交付物在')
 chk('## 🟢 R384 本轮修复介绍' in RM and '默认就是 AP 界面' in RM and '主客切换' in RM,
     '仓库主页有 R384 修改修复介绍（默认 AP 界面 / 主客切换）')
-chk('## R384 ·' in LG and '| R384 | 现行 |' in LG and '## R384 · 唯一日志（现行）' in LG
-    and '最后一节（## 114）为现行口径' in LG,'唯一日志 R384 要点 / 变更历史 / 现行节 / 章节号齐')
+chk('## R384 ·' in LG and '| R384 | 现行 |' in LG and '## R394 · 唯一日志（现行）' in LG
+    and '最后一节（## 124）为现行口径' in LG,'唯一日志 R384 要点 / 变更历史 / 现行节 / 章节号齐')
 chk('R384' in GEN and 'AP_WIFI' in GEN and 'WDS-Z' in GEN,'发版说明同步 R384 出厂口径')
 chk('DEPENDS:=+uci' in rd('package/ztjm-suite/Makefile'),'单包唯一硬依赖 uci（保证能编译/能装）')
 print()

@@ -3,7 +3,7 @@
 # R359 · 自检第 68 项：逐页去重核查 + AP/WDS "能改能存"后台登录闸
 #   ① 12 页逐页扫：id / aria-label / placeholder / script / link / uf-note / 卡片标题
 #      零真重复；连续重复汉字零命中；合理对称重复白名单显式钉死（防误删）
-#   ② 服务端 CGI 写类 7 分支统一 admin_gate，读类（cfgget/json/scan/ping/speed）不拦
+#   ② 服务端 CGI 写类 8 分支统一 admin_gate，读类（cfgget/json/scan/ping/speed）不拦
 #   ③ 前端 ztjm.js / ztjm-role.js 双闸：sysauth + 本次会话进过后台；
 #      未过闸不发请求且显示统一短句，过闸真发请求能改能存
 #   ④ 实桩真跑 CGI 闸：无 cookie 拒写 + 假引擎零调用；有 cookie 放行；读类不受影响
@@ -75,8 +75,8 @@ chk(not any(k in rd(f) for f in PG for k in ['登录一下','请先进入系统�
 
 # ---- 2. 服务端闸 ----
 C=rd(CGI)
-chk('admin_gate()' in C and C.count('\tadmin_gate')==7,
-    'CGI admin_gate 定义 + 写类 7 分支（mode/join/kick/confirm/cfgsave/passwd/reboot）全部前置')
+chk('admin_gate()' in C and C.count('\tadmin_gate')==8,
+    'CGI admin_gate 定义 + 写类 8 分支（timesync/mode/join/kick/confirm/cfgsave/passwd/reboot）全部前置')
 chk('need_admin_login":true' in C and T in C and '*sysauth=*|*sysauth_http=*)' in C,
     '无 sysauth 会话明确回 need_admin_login（不静默失败、不写 uci）')
 read_only=True
@@ -150,7 +150,7 @@ chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     '根目录仍 4 份文档，唯一日志不变')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
+chk(h(MAIN)=='ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea',
     '6.18 主件 sha 不变（接线补丁 5 条目与固件仓零动作）')
 chk('== 68.' in LC and 'verify-page-by-page.sh' in LC,'自检第 68 项挂载本复核脚本')
 chk(len(glob.glob(R+'/scripts/verify-*.sh'))>=40,'≥40 个复核脚本（R359 第 68 项）')

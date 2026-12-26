@@ -202,7 +202,8 @@ grep -q 'ztjm-role refresh' "$FILES/etc/init.d/ztjm-role" 2>/dev/null || { say "
 # R335：NTP 服务端 .254 勘误 / AP+MAC 主机名 / 有 DHCP 自动获得无 DHCP 回退 .241 硬断言
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R335 NTP 服务端未回正 .254"; MISS=$((MISS+1)); }
 grep -qF "option lan_proto 'static'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R384 LAN static 口径缺失"; MISS=$((MISS+1)); }
-grep -qF 'hn="AP" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 AP 主机名缺失"; MISS=$((MISS+1)); }
+# R393：用户口径恢复 AP+MAC（多台不重名），主件断言同步
+grep -qF 'hn="AP-$mid" ;;' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R384 AP 主机名缺失"; MISS=$((MISS+1)); }
 grep -q 'lan_fallback_check()' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R333 无 DHCP 回退逻辑缺失"; MISS=$((MISS+1)); }
 grep -q 'ztjm-role refresh' "$FILES/etc/hotplug.d/iface/99-ztjm-lan-fallback" 2>/dev/null || { say "❌ R333 hotplug 快速响应缺失"; MISS=$((MISS+1)); }
 # R334：WDS_Z/WDS_C 主机名、界面按钮分层、160MHz 表述自动匹配硬断言
@@ -222,6 +223,9 @@ grep -qF "option dhcpd '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R
 # R338：根入口分流与界面互访口径硬断言（缺一拒编，防首刷错跳/防 AP↔WDS 直连按钮）
 grep -q 'ui-entry-chosen' "$FILES/www/cgi-bin/ztjm-entry" 2>/dev/null || { say "❌ R338 入口分流 CGI 缺 ui-entry-chosen 真值判定"; MISS=$((MISS+1)); }
 grep -q 'ui-entry-chosen' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R338 引擎缺用户主动切换标记（首刷/切换后无法分流）"; MISS=$((MISS+1)); }
+# R393：合包不再装机 /www/index.html（运行期 opkg/apk 与 luci-base 冲突）；
+#   编译进 files/ 的形态由本主件从随包模板只补缺，34 项映射与分流断言保持原位。
+[ -f "$FILES/www/index.html" ] || { mkdir -p "$FILES/www" 2>/dev/null; cp -f "$FILES/usr/lib/ztjm/ztjm-entry-index.html" "$FILES/www/index.html" 2>/dev/null; }
 grep -q 'ztjm-entry' "$FILES/www/index.html" 2>/dev/null || { say "❌ R338 5.4 入口页 index.html 未指向分流 CGI"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R338 6.18 入口页 ztjm.html 未指向分流 CGI"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-entry-index.html" 2>/dev/null || { say "❌ R338 入口页自愈模板缺失"; MISS=$((MISS+1)); }

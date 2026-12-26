@@ -1,13 +1,13 @@
-# 累计补丁包 · R391（唯一补丁交付物）
+# 累计补丁包 · R394（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R391 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R394 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R381 累计包尚未单独提交；R382~R390 由本次 R391 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R391（含 ztjm-fix-ui 一次定性自愈 / 第 99 项四形态实桩 / 5.4 仓路径勘误 / 唯一同步主件归 6.18 / 包体完整性下限 / `.254` 只作 NTP 服务端 / 切换自动重启 / 高级后台术语 / 未保存标红防丢）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。仅 6.18 仓同步主件（含 ci-gate 锚点与 CHECKSUMS 重算），5.4 仓零脚本覆盖。
+> 已核验：R381 累计包尚未单独提交；R382~R393 由本次 R394 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R394（含 6.18 ucode 不强套皮 / wifi config 无线配置兜底 / 装包零 clash / CN / 上海时区 / 浏览器时间不回弹 / AP+MAC / 高级后台 ZTJM 皮肤（Lua 线） / 5.4 仓路径勘误 / 包体完整性下限）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。6.18 主件本轮未改，沿用 R393 的 ci-gate sha 锚点；5.4 仓零脚本覆盖；两仓都不再需要 ztjm-force-overwrite.conf。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R391`
-- 累计 = diff(基线, 当前轮) 的 **81 个改动 + 46 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R394`
+- 累计 = diff(基线, 当前轮) 的 **84 个改动 + 49 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -31,10 +31,13 @@ package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm
 package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css
 package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js
 package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm
+package/ztjm-i18n-zh-cn/files/etc/uci-defaults/32_ztjm-i18n-zh-cn
 package/ztjm-role/Makefile
 package/ztjm-role/files/etc/config/ztjm
 package/ztjm-role/files/etc/uci-defaults/30_ztjm-role
+package/ztjm-role/files/etc/uci-defaults/32_ztjm-version-adapt
 package/ztjm-role/files/etc/ztjm/plugin-policy-5.4.conf
+package/ztjm-role/files/etc/ztjm/version-adapt-matrix.conf
 package/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json
 package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js
 package/ztjm-role/files/usr/sbin/ztjm-role
@@ -142,6 +145,9 @@ scripts/verify-r388-package-size.sh
 scripts/verify-r389-two-repo-e2e.py
 scripts/verify-r390-54-path-scope.sh
 scripts/verify-r391-fix-ui.sh
+scripts/verify-r392-luci-skin.sh
+scripts/verify-r393-five-fixes.sh
+scripts/verify-r394-618-runtime.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -186,5 +192,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R391` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R394` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

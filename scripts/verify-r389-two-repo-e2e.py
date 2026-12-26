@@ -111,6 +111,9 @@ for repo, pkg, fmt in (('5.4', P_IPK, 'ipk'), ('6.18', P_APK, 'apk')):
     rr = subprocess.run(['sh'], input=lnseg, capture_output=True, text=True)
     chk(rr.returncode == 0 and os.path.islink(OUT + '/etc/rc.d/S96ztjm-role'),
         '%s 副本·S96 开机收敛链软链兜底段真跑（解包后幂等补链）' % repo)
+    # R393：主件解包后从模板只补缺 files/www/index.html（合包不再装机该页）
+    if not os.path.isfile(OUT + '/www/index.html'):
+        io.open(OUT + '/www/index.html', 'w', encoding='utf-8').write(rd(OUT + '/usr/lib/ztjm/ztjm-entry-index.html'))
     # 3c 34 项映射 + 后段硬断言（MISS 段真跑）
     block = M[M.index('MISS=0'):]
     block = block[:block.rindex('exit 0')] + 'echo MISS=$MISS\n'

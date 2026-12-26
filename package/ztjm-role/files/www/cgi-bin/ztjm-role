@@ -79,6 +79,30 @@ admin_gate() {
 cur_role() { cat "$STATE/role" 2>/dev/null || echo unknown; }
 uci_get() { uci -q get "$1" 2>/dev/null; }
 
+# R393 · 同步浏览器时间：LuCI/系统后台里同步后又被 NTP/设备旧时钟拉回的根修。
+#   浏览器把本地 epoch 送来 → CGI 真正 date -s 写系统时间 → 落标记 → 停 sysntpd，
+#   引擎 set_ntp() 见标记本开机周期不再重下发；前端亦不再被设备 epoch 覆盖显示。
+if [ -n "$(qs timesync)" ]; then
+	admin_gate
+	_ep=$(qsv epoch)
+	case "$_ep" in ''|*[!0-9]*) _ep="" ;; esac
+	if [ -z "$_ep" ] || [ "$_ep" -lt 1700000000 ]; then
+		echo "Content-Type: application/json; charset=utf-8"; echo
+		echo '{"ok":false,"err":"epoch 非法"}'; exit 0
+	fi
+	date -s "@$_ep" >/dev/null 2>&1 || \
+		date -s "$(date -u -d "@$_ep" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >/dev/null 2>&1
+	rc=$?
+	if [ "$rc" = 0 ]; then
+		: > "$STATE/time-browser-synced" 2>/dev/null
+		[ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd stop >/dev/null 2>&1
+	fi
+	echo "Content-Type: application/json; charset=utf-8"; echo
+	printf '{"ok":%s,"epoch":%s,"dev_epoch":%s,"timezone":"Asia/Shanghai"}' \
+		"$([ "$rc" = 0 ] && echo true || echo false)" "$_ep" "$(date +%s 2>/dev/null || echo 0)"
+	exit 0
+fi
+
 MODE=$(qs mode)
 if [ -n "$MODE" ]; then
 	admin_gate

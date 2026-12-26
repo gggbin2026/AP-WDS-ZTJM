@@ -10,7 +10,8 @@
 #   ② 仅当本次真的改了才 uhttpd reload（reload 不是 restart，不断会话）；
 #   ③ 保证 /www/cgi-bin/ztjm-entry 可执行、两入口页存在（缺则从模板补）。
 # 静态入口页只指向 /cgi-bin/ztjm-entry；分流逻辑全在 CGI 一处（R338）。
-# 不碰 mode / wireless / 口令 / mediaurlbase / .config；不启服务、不装包、
+# R392：mediaurlbase 也由本脚本唯一写者归一（收口固件侧 luci-fix 单写者）；
+# 不碰 mode / wireless / 口令 / .config；不启服务、不装包、
 # 不建 cron、不常驻、零请求；首次开机跑一次，普通下载安装由 postinst 当场跑。
 # ============================================================
 [ -n "${IPKG_INSTROOT}" ] && exit 0
@@ -19,6 +20,24 @@ NEED=0
 CUR="$(uci -q get uhttpd.main.index_page 2>/dev/null)"
 if [ "$CUR" != "$TARGET" ]; then
 	uci -q set uhttpd.main.index_page="$TARGET" 2>/dev/null && uci -q commit uhttpd 2>/dev/null && NEED=1
+fi
+# R394：Lua LuCI 线上高级后台套 ZTJM 皮；ucode 线不强套（见下方判定）。
+#   固件侧 luci-fix / luci-theme-bootstrap 把 mediaurlbase 留在 bootstrap/argon 时，
+#   点「高级后台」就是 OpenWrt 原始皮；R374 随包的 themes/ztjm/header.htm 无武之地。
+#   与 index_page 同款「唯一写者、仅当不是目标值才写、幂等」归一到 /luci-static/ztjm，
+#   清 LuCI 模板缓存（30 脚本同款），复用本脚本已有一次 reload，不新增写者/进程。
+# R394：本归一只对 Lua LuCI（21.02~24.10 / 5.4 QSDK）生效，那里随包有 header.htm。
+#   6.18 是 25.12+ ucode LuCI，主题契约是 themes/<basename>/header.ut；主题包不提供
+#   完整 .ut 主题，强归一到 ztjm 会让 dispatcher 找不到模板 → LuCI 原生菜单
+#   「总览 / 网络」等按钮渲染出来却点不开（6.18 实机 TTL 实证）。故按真值判：
+#   存在 /usr/lib/lua/luci/dispatcher.lua 才是 Lua 线；否则保留固件仓原生皮，
+#   高级后台按用户 R386 定义本就是 OpenWrt 系统界面，ZTJM 界面走独立入口。
+MUB="$(uci -q get luci.main.mediaurlbase 2>/dev/null)"
+if [ -f /usr/lib/lua/luci/dispatcher.lua ] && [ "$MUB" != "/luci-static/ztjm" ]; then
+	uci -q set luci.main.mediaurlbase='/luci-static/ztjm' 2>/dev/null && uci -q commit luci 2>/dev/null && {
+		NEED=1
+		rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
+	}
 fi
 [ "$NEED" = "1" ] && [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
 # R363：精简固件常不带 uhttpd CGI 前缀，/cgi-bin/ztjm-data 会 404 → 13 段真值全空

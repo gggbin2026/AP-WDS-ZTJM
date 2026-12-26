@@ -1,6 +1,29 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
 > [!NOTE]
+> ## 🟢 R394 本轮修复介绍（6.18 实机：菜单点不开 / 无线 VAP 不创建）
+> - **高级后台「总览/网络」按钮点不开**：R392 把 `mediaurlbase` 归一到 `/luci-static/ztjm` 只对 5.4 Lua LuCI 成立（随包有 `header.htm`）；6.18 是 25.12+ ucode LuCI，主题契约是 `themes/<名>/header.ut`，强归一会让 dispatcher 找不到模板、LuCI 原生菜单渲染出来却点不开。现按 `/usr/lib/lua/luci/dispatcher.lua` 真值判定：**6.18 保留固件仓原生皮、零归一**，高级后台按既定定义就是 OpenWrt 系统界面，ZTJM 界面走独立入口。
+> - **刷完 `ip a` 无 `wlan*`**：无 radio 段时 `detect_wifi()` 兜底造出「无 `device` 的 wifi-iface」残段，`radio_enable_of()` 读不到 device、`wifi up` 建不出 VAP。现三模式共用 `wifi_ensure_config()`：无 radio 段真跑系统自带 `wifi config`，wifi-iface 缺 device 按 radio 真值补齐，幂等、不编驱动不供 BDF。
+> - **归 6.18 固件仓**：默认密码 admin 提示错误（shadow 编译期）、文件传输插件（编译期选包）、ath11k BDF/caldata 与 ucode LuCI 资源；主题包分别只 touch 提示标记、唯一 `DEPENDS:=+uci`、零驱动文件。
+> - 第 102 项护栏真跑 `wifi config` 三形态与 6.18 零归一形态；AP 界面唯一 1s 心跳 / inflight 闸 / 隐藏页停表口径不变。
+
+> [!NOTE]
+> ## 🟢 R393 本轮修复介绍（一装就成 · CN · 上海时区 · 时间不回弹）
+> - **系统后台里装包不再报错**：合包不再把 `/www/index.html` 打进 ipk/apk（它归 `luci-base`），LuCI 软件包管理器点一下上传、零参数零预置直接装成；页面由随包模板 + 33/34/postinst/引擎「只补缺」自愈铺，编译进固件的形态由接线主件解包后从模板补写，34 项映射不破。原 `ztjm-force-overwrite.conf` 建议作废。
+> - **无线国家代码 = 中国（CN）**：按 iface 找物理 radio 归一，AP / WDS 主客三模式共用，不写死 radio0/radio1。
+> - **时区 = 上海**：`zonename=Asia/Shanghai` + `timezone=CST-8`，LuCI 系统属性同款真值，仅当值不是目标才写。
+> - **同步浏览器时间不再变回路由器时间**：系统后台新增「同步浏览器时间」，CGI 真正 `date -s` 写入设备 + 落标记 + 停 sysntpd，引擎本开机周期不再重下发 NTP，前端 5s 轮询也不再用设备 epoch 覆盖显示。`.254` 只作 NTP 服务端口径不变。
+> - **AP 模式主机名 = AP+MAC**（多台不重名），WDS 主/客仍按 5.4.213 备份真值 `WDS-Z`/`WDS-K`。
+> - 第 101 项护栏：假 opkg 桩真跑零参数安装、国家码/时区/时间/主机名逐项可复验，5.4 与 6.18 资源树同款。
+
+> [!NOTE]
+> ## 🟢 R392 本轮修复介绍（高级后台皮 + 两个后台讲清）
+> - **这轮 5.4 实机其实全落地了**：`br-lan 172.10.10.241/22`、双频 `wlan0+wlan1` 进桥、IP/无线/收敛链全通，之前"没界面"翻篇。
+> - **高级后台是 OpenWrt 原始皮**：根因是 `luci.main.mediaurlbase` 留在 `bootstrap`/`argon`，R374 随包的 ZTJM 模板没被选中。现由 34 脚本**唯一写者**幂等归一到 `/luci-static/ztjm` 并清 LuCI 缓存，引擎有同口径兜底；高级后台仍是 OpenWrt 系统界面（LuCI），但**皮换成 ZTJM**，固件仓零动作。
+> - **两个后台不重复**：「系统后台」= ZTJM 的 admin 页（模式切换/配置修改与保存）；「高级后台」= OpenWrt 系统界面（原生高级设置，同一套皮）。6 份页面副本的按钮说明与两份 admin 页分工说明都写清了，不是两套重复界面。
+> - 第 100 项护栏真跑三形态（bootstrap / argon → 归一、已是 ztjm → 零动作），唯一写者与不重复口径可复验。
+
+> [!NOTE]
 > ## 🟢 R391 本轮修复介绍（刷完没界面 → 一次定死）
 > - **不再叠第五层自愈**：包内已有 33/34/postinst/引擎四层同口径兜底。刷完"没主题界面"剩下的断点在**编译接线层**（包没解进 `files/` / 被旧接线覆盖）与**裁包层**（uhttpd/luci-base 被一起卸了），主题仓再出多少包都补不回。
 > - 新增随包 `/usr/sbin/ztjm-fix-ui`：TTL 跑一次，**逐层打印 6 个断点真值**，主题包职责内的当场幂等修好（入口页被普通 LuCI 页覆盖、CGI 执行位、index_page/cgi_prefix、S96 收敛链），归固件仓的明确标 `[固件仓]` 并给出该查哪条编译日志。一次输出就能定死，不用再来回贴。

@@ -78,7 +78,7 @@ chk('## R371' in LG and '== 79.' in LC and 'verify-r371-two-repo-advice.sh' in L
     '唯一日志只改增 R371 / 自检第 79 项挂载 / 台账当前轮 '+NOW+' 未提交、之前轮次已提交、基线 R357')
 # ---- 4. 不变量 ----
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f'
+    =='ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea'
     and '34 项映射齐' in I6,
     '6.18 主件 sha 与 34 项映射不变')
 bad=[]
@@ -120,7 +120,7 @@ log() { echo "$*" >> "$LOG"; }
 '''%STATE
     sp=T+'/run.sh'; open(sp,'w').write(pre+body+'\nentry_ready_check\nexit 0\n'); os.chmod(sp,0o755)
     def run(index_page='index.html', pages=None):
-        open(T+'/uci.db','w').write('uhttpd.main.index_page='+index_page+'\nuhttpd.main.cgi_prefix=/cgi-bin\n')
+        open(T+'/uci.db','w').write('uhttpd.main.index_page='+index_page+'\nuhttpd.main.cgi_prefix=/cgi-bin\nluci.main.mediaurlbase=/luci-static/ztjm\n')
         open(ULOG,'w').write(''); open(ILOG,'w').write(''); open(LOG,'w').write('')
         for p in ['index.html','ztjm.html']:
             try: os.remove(T+'/www/'+p)

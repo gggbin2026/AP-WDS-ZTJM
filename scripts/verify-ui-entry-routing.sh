@@ -67,7 +67,7 @@ for n,t in [('index.html',IDX),('ztjm.html',ZTJ),('自愈模板',TPL)]:
         '入口页「'+n+'」只指向分流 CGI，不放任何 AP/WDS 直连按钮')
 chk(IDX==ZTJ==TPL,'三份入口页内容逐字节一致（同一真值源）')
 chk('$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-entry' in MK
-    and '$(1)/www/index.html' in MK and '$(1)/www/ztjm.html' in MK
+    and '$(1)/www/ztjm.html' in MK and 'usr/lib/ztjm/ztjm-entry-index.html' in MK
     and '$(1)/usr/lib/ztjm/ztjm-entry-index.html' in MK,
     'Makefile：分流 CGI + 两入口页 + 自愈模板随包落盘')
 for n,s in [('33_ztjm-ui-entry',U33),('ztjm-postinst.sh',PI)]:

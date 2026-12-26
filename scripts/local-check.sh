@@ -1282,6 +1282,12 @@ echo "== 98. R390 5.4 仓路径归属防回潮 =="
 sh scripts/verify-r390-54-path-scope.sh || fail=1
 echo "== 99. R391 一次性定性/自愈脚本四形态实桩 =="
 sh scripts/verify-r391-fix-ui.sh || fail=1
+echo "== 100. R392 高级后台 ZTJM 皮肤 / 两后台术语 =="
+sh scripts/verify-r392-luci-skin.sh || fail=1
+echo "== 101. R393 装包零 clash / CN / 上海时区 / 浏览器时间 / AP+MAC =="
+sh scripts/verify-r393-five-fixes.sh || fail=1
+echo "== 102. R394 6.18 ucode 不强套皮 / 无线配置兜底 / 归属不变量 =="
+sh scripts/verify-r394-618-runtime.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

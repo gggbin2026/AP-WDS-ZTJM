@@ -63,8 +63,8 @@ chk('D_NTP=172.10.10.254' in E and 'D_LAN_PROTO=static' in E
     and "option ntp '172.10.10.254'" in U30 and "option ntp_client '172.10.10.254'" in U30
     and "option lan_proto 'static'" in U30,
     'NTP 服务端与客户端 .254（R335 勘误回正，引擎 + 出厂配置）；lan_proto R384 默认 static')
-chk('mac_id()' in E and 'hn="AP" ;;' in E and 'R384 备份真值' in E,
-    'R384 AP 主机名 = AP（备份真值）')
+chk('mac_id()' in E and 'hn="AP-$mid" ;;' in E and 'R384 备份真值' in E,
+    'R393 AP 主机名 = AP+MAC（用户口径，多台不重名）')
 chk('lan_fallback_check()' in E and 'proto=dhcp' in E and '$STATE/lan-fallback' in E
     and '169\\.254' in E and '/sbin/ifup lan' in E,
     '有 DHCP 自动获得 / 无 DHCP 回退 .241 的引擎逻辑齐（排除 169.254 自协商）')
@@ -170,8 +170,8 @@ esac\n'''
     # 4.6 AP 主机名（R384 备份真值）
     os.makedirs(T+'/net/br-lan',exist_ok=True); open(T+'/net/br-lan/address','w').write('aa:bb:cc:dd:ee:ff\n')
     env=reset('ap'); run(env,'host','ap'); ul=open(T+'/uci.log').read()
-    chk('set system.@system[0].hostname=AP' in ul,
-        '实桩 AP 主机名 = AP（R384 备份真值；本机 MAC 由界面设备卡区分多台）')
+    chk('set system.@system[0].hostname=AP-' in ul,
+        '实桩 AP 主机名 = AP+MAC（R393 用户口径）')
     # 4.7 校验拒非法 lan_proto
 finally: shutil.rmtree(T,ignore_errors=True)
 

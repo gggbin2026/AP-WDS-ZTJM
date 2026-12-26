@@ -121,7 +121,7 @@ set_hostname() {
 	suf=$(mac_suffix)
 	mid=$(mac_id)
 	case "$role" in
-		ap)     hn="AP" ;;
+		ap)     hn="AP-$mid" ;;   # R393：用户口径 AP+MAC，多台不重名
 		master) hn="WDS-Z" ;;
 		client) hn="WDS-K" ;;
 		*)      hn="ztjm-$suf" ;;
@@ -129,7 +129,16 @@ set_hostname() {
 	# R384：按 5.4.213 备份文件真值（AP / WDS-Z / WDS-K）。备注要求「设备名称 AP+设备MAC」，
 	#   MAC 由本机真值 mac_id() 提供、界面设备信息卡展示；主机名本身不写备份文件里的 MAC。
 	uci -q set system.@system[0].hostname="$hn" 2>/dev/null
-	log "hostname=$hn (R384 备份真值: AP / WDS-Z 主 / WDS-K 客；本机 MAC=$mid 供界面区分多台)"
+	# R393：时区上海（zonename=Asia/Shanghai + timezone=CST-8，LuCI 系统属性同款）。
+	#   仅当值不是目标才写，用户/固件仓已设过的一律不动；复用同一次 system commit。
+	_zn=$(gv timezone 'Asia/Shanghai')
+	[ "$(uci -q get system.@system[0].zonename 2>/dev/null)" = "$_zn" ] || \
+		uci -q set system.@system[0].zonename="$_zn" 2>/dev/null
+	case "$_zn" in
+		*Shanghai*) [ "$(uci -q get system.@system[0].timezone 2>/dev/null)" = "CST-8" ] || \
+			uci -q set system.@system[0].timezone='CST-8' 2>/dev/null ;;
+	esac
+	log "hostname=$hn (R393: AP+MAC / WDS-Z 主 / WDS-K 客；时区 Asia/Shanghai，国家码 CN)"
 }
 
 # ---------- IP 固化 ----------
@@ -208,8 +217,36 @@ radio_disable_of() {
 	echo "$r"
 }
 
+# ---------- R394：无线 uci 配置兜底（6.18 实机 VAP 不创建的真因之一）----------
+# 6.18 mac80211/ath11k 线：若 /etc/config/wireless 无 radio 段（编译期未跑 wifi config），
+#   detect_wifi() 会兜底 echo default_radio1 → uci set 造出「无 device 的 wifi-iface」残段，
+#   radio_enable_of() 读不到 device 不改物理 radio，wifi up 也建不出 VAP（ip a 无 wlan*）。
+# 这里只做配置层兜底：调系统自带 wifi config 生成 radio 段；已有段绝不重生成；
+# 不给 wifi-iface 补 device 时按 radio 顺序补真值。不编驱动、不供 BDF/caldata、不写固件仓文件。
+wifi_ensure_config() {
+	# R394：不手工创建 /etc/config/wireless（重定向失败在 ash/dash 是致命错误，
+	#   且桩环境 /etc 不可写）；文件缺失时由下面系统自带 wifi config 自行生成。
+	# uci show 的段名具名(radio0)/匿名(@wifi-device[0])都按 "=wifi-device" 行取，不猜顺序
+	_r=$(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p' | head -20)
+	if [ -z "$_r" ] && command -v wifi >/dev/null 2>&1; then
+		wifi config >/dev/null 2>&1
+		_r=$(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p' | head -20)
+		[ -n "$_r" ] && log "R394 无线配置兜底：wifi config 生成 radio 段（无 BDF/驱动改动）"
+	fi
+	# 已有 wifi-iface 段却缺 device → 按首个 radio 段真值补，不改用户已设值
+	_first=$(printf '%s\n' "$_r" | head -1)
+	for _s in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-iface$/\1/p'); do
+		[ -n "$(uci -q get wireless.$_s.device 2>/dev/null)" ] && continue
+		[ -n "$_first" ] && {
+			uci -q set wireless.$_s.device="$_first" 2>/dev/null
+			log "R394 无线配置兜底：$_s 缺 device，按 radio 真值补 $_first"
+		}
+	done
+}
+
 # ---------- 无线：主(AP+WDS 4addr) / 客(STA+WDS) / AP(纯AP双频) ----------
 wireless_master() {
+	wifi_ensure_config
 	w5=$(detect_wifi); w24=$(detect_wifi24)
 	[ -z "$w5" ] && { log "ERR: 5G iface 未探测到"; return 1; }
 	uci -q set wireless.$w5.mode=ap
@@ -236,6 +273,7 @@ wireless_master() {
 }
 
 wireless_client() {
+	wifi_ensure_config
 	local radio bssid ch fq pw
 	w5=$(detect_wifi); w24=$(detect_wifi24)
 	[ -z "$w5" ] && { log "ERR: 5G iface 未探测到"; return 1; }
@@ -275,6 +313,7 @@ wireless_client() {
 }
 
 wireless_ap() {
+	wifi_ensure_config
 	w5=$(detect_wifi); w24=$(detect_wifi24)
 	[ -n "$w5" ] && {
 		uci -q set wireless.$w5.mode=ap
@@ -506,7 +545,18 @@ apply_radio_defaults() {
 			*)       uci -q set wireless.$r24.channel="$ch" 2>/dev/null ;;
 		esac
 	fi
-	log "radio: ax=$hw5/$hw24 txpower=$tx channel=${ch:-auto} htmode=$h5/$h24 (R334 按内核归一，只 AX)"
+	log "radio: ax=$hw5/$hw24 txpower=$tx channel=${ch:-auto} htmode=$h5/$h24 (R334 按内核归一，只 AX)"	# R393：无线国家代码 = 中国（CN），按 iface 段名找物理 radio，不写死 radio0/radio1。
+	#   只在值不是目标时写，用户/固件仓已设过的合规值不动；驱动不支持时如实记日志。
+	for _i in "$@"; do
+		[ -n "$_i" ] || continue
+		_r=$(radio_enable_of "$_i" 2>/dev/null)
+		[ -n "$_r" ] || continue
+		_c=$(gv country 'CN')
+		[ "$(uci -q get wireless.$_r.country 2>/dev/null)" = "$_c" ] || {
+			uci -q set wireless.$_r.country="$_c" 2>/dev/null && log "R393 无线国家代码: $_r=$_c（中国）"
+		}
+	done
+
 }
 
 # ---------- R335：关闭与防护口径自检报告 ----------
@@ -689,6 +739,9 @@ apply_snooping() {
 
 # ---------- NTP：客户端模式指内网主路由，不查公网 ----------
 set_ntp() {
+	# R393：用户点了「同步浏览器时间」并真正写入系统时间后，本开机周期内
+	#   不再重下发 NTP 客户端，避免 sysntpd/.254 把时间拉回路由器旧时钟。
+	[ -f "$STATE/time-browser-synced" ] && { log "R393 浏览器时间已同步：本开机周期不重下发 NTP（.254 口径不变）"; return 0; }
 	local role=$1 srv mode
 	mode=$(gv ntp_mode "$D_NTP_MODE")
 	case "$mode" in
@@ -1240,6 +1293,17 @@ entry_ready_check() {
 		uci -q set uhttpd.main.cgi_prefix='/cgi-bin' 2>/dev/null && uci -q commit uhttpd 2>/dev/null && {
 			_fix=1
 			log "R376 入口就绪自检：cgi_prefix 补 /cgi-bin（与 34 同口径、仅补缺）"
+		}
+	fi
+	# R392：uci-defaults 全缺/被跳过的形态，34 的 mediaurlbase 归一也不会跑 →
+	#   高级后台退回 OpenWrt 原始皮。引擎补同口径兜底（34 仍是 uci-defaults 层唯一写者）。
+	# R394：与 34 同判定 —— 仅 Lua LuCI 线归一，6.18 ucode 线保留固件仓原生皮，
+	#   避免 themes/ztjm/header.ut 缺失导致 LuCI 原生菜单点不开。
+	if [ -f /usr/lib/lua/luci/dispatcher.lua ] && [ "$(uci -q get luci.main.mediaurlbase 2>/dev/null)" != "/luci-static/ztjm" ]; then
+		uci -q set luci.main.mediaurlbase='/luci-static/ztjm' 2>/dev/null && uci -q commit luci 2>/dev/null && {
+			_fix=1
+			rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
+			log "R394 高级后台皮肤自检（Lua 线）：mediaurlbase 归一 /luci-static/ztjm（与 34 同口径、幂等）"
 		}
 	fi
 	SRC=/usr/lib/ztjm/ztjm-entry-index.html

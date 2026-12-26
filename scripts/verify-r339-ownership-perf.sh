@@ -58,17 +58,20 @@ chk('ui-entry-chosen' in CGI and 'ui-entry-chosen' in ENG and 'function beat()' 
 T=tempfile.mkdtemp(prefix='ztjm-r339-guard-')
 try:
     ROOT=T+'/root'; os.makedirs(ROOT+'/etc/init.d'); os.makedirs(ROOT+'/www/cgi-bin')
-    VAL=T+'/val'; LOG=T+'/log'; UCI=T+'/uci'; RELOAD=T+'/reload'
+    # R394：34 桩按 Lua LuCI 线造 dispatcher.lua，mediaurlbase 归一才生效
+    os.makedirs(ROOT+'/usr/lib/lua/luci',exist_ok=True); open(ROOT+'/usr/lib/lua/luci/dispatcher.lua','w').write('-- lua\n')
+    VAL=T+'/val'; LOG=T+'/log'; UCI=T+'/uci'; RELOAD=T+'/reload'; MUB=T+'/mub'
     open(LOG,'w').write(''); open(UCI,'w').write('')
-    # 假 uci：get 读 val；set 写 val 并记一次；commit 记一次
+    # R392：假 uci 按 key 区分 uhttpd.main.index_page（VAL）与 luci.main.mediaurlbase（MUB）；
+    #   get 读对应文件，set 写对应文件并记一次，commit 记一次。保证 34 原幂等口径可复验。
     open(UCI,'w').write('''#!/bin/sh
 [ "$1" = "-q" ] && shift
 case "$1" in
- get) cat "%s" 2>/dev/null ;;
- set) echo "${2#*=}" > "%s"; echo set >> "%s" ;;
+ get) case "$2" in luci.main.mediaurlbase) cat "%s" 2>/dev/null ;; *) cat "%s" 2>/dev/null ;; esac ;;
+ set) k="${2%%=*}"; v="${2#*=}"; case "$k" in luci.main.mediaurlbase) echo "$v" > "%s" ;; *) echo "$v" > "%s" ;; esac; echo set >> "%s" ;;
  commit) echo commit >> "%s" ;;
 esac
-'''%(VAL,VAL,LOG,LOG))
+'''%(MUB,VAL,MUB,VAL,LOG,LOG))
     os.chmod(UCI,0o755)
     open(ROOT+'/etc/init.d/uhttpd','w').write('#!/bin/sh\necho reload >> "%s"\n'%LOG); os.chmod(ROOT+'/etc/init.d/uhttpd',0o755)
     shutil.copy(R+'/package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html',ROOT+'/www/tpl.html')
@@ -78,9 +81,10 @@ esac
     code=code.replace('/www/cgi-bin/ztjm-entry',ROOT+'/www/cgi-bin/ztjm-entry')
     code=code.replace('/www/index.html',ROOT+'/www/index.html').replace('/www/ztjm.html',ROOT+'/www/ztjm2.html')
     code=code.replace('SRC=/usr/lib/ztjm/ztjm-entry-index.html','SRC='+ROOT+'/www/tpl.html')
+    code=code.replace('/usr/lib/lua/luci/dispatcher.lua',ROOT+'/usr/lib/lua/luci/dispatcher.lua')  # R394 Lua 线判定
     p=T+'/34.sh'; open(p,'w').write(code); os.chmod(p,0o755)
-    def run(v):
-        open(VAL,'w').write(v); open(LOG,'w').write('')
+    def run(v,mub='/luci-static/ztjm'):
+        open(VAL,'w').write(v); open(MUB,'w').write(mub); open(LOG,'w').write('')
         r=subprocess.run(['sh',p],capture_output=True,text=True)
         return r.returncode,open(LOG).read().splitlines(),open(VAL).read().strip()
     rc,L,v=run('index.html')
@@ -89,6 +93,9 @@ esac
     rc,L,v=run('ztjm.html')
     chk(rc==0 and L.count('set')==1 and L.count('commit')==1 and L.count('reload')==1 and v=='index.html',
         '实桩 34② 值不对：恰好一次 set + commit + reload（不 restart、不重启整机）')
+    rc,L,v=run('index.html','/luci-static/bootstrap')
+    chk(rc==0 and L.count('set')==1 and L.count('commit')==1 and L.count('reload')==1 and open(MUB).read().strip()=='/luci-static/ztjm',
+        '实桩 34④ R392：mediaurlbase 为 bootstrap → 恰好一次归一 set/commit，reload 仍只一次（不 restart）')
     # 入口页自愈
     open(ROOT+'/www/index.html','w').write('<html>旧页</html>')
     rc,L,v=run('index.html')

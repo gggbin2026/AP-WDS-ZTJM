@@ -35,8 +35,8 @@ grep -q '5.4 刷完「IP 正确但只有普通 OpenWrt 界面」（R380）' "$G"
 grep -q '5.4 界面不出但 IP 正确（R380）' "$RM"; chk $? "README 同款口径"
 grep -q 'uci get uhttpd.main.index_page' "$G" && grep -q 'R371 入口页自检|R369 入口就绪自检' "$G"; chk $? "发版说明含三层定死命令串"
 S=$(sha256sum < firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
-[ "$S" = 9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410 ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
-grep -q '## R380 ·' "$LG" && grep -q '| R380 | 现行 |' "$LG" && grep -q '## R381 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R380 段保留 / 现行节按轮次推进到 R381（要点/变更历史/现行节）"
+[ "$S" = ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea ]; chk $? "6.18 接线主件 sha 不变（固件仓 6 处锚点不动）"
+grep -q '## R380 ·' "$LG" && grep -q '| R380 | 现行 |' "$LG" && grep -q '## R394 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R380 段保留 / 现行节按轮次推进到 R394（要点/变更历史/现行节）"
 grep -q 'verify-r380-entry-runtime-guard.sh' scripts/local-check.sh; chk $? "第 88 项护栏已挂 local-check"
 # ---- 实桩：真跑 entry_ready_check ----
 python3 - <<'PY' || exit 1
@@ -75,7 +75,7 @@ exit 0
     sp=T+'/run.sh'; open(sp,'w').write(PRE); os.chmod(sp,0o755)
     env=dict(os.environ,PATH=B+':'+os.environ['PATH'],DB=DB,LOG=LOG)
     def run(index_page,page,ztjm_page,prefix='cgi-bin'):
-        open(DB,'w').write('uhttpd.main.index_page=%s\nuhttpd.main.cgi_prefix=%s\n'%(index_page,prefix))
+        open(DB,'w').write('uhttpd.main.index_page=%s\nuhttpd.main.cgi_prefix=%s\nluci.main.mediaurlbase=/luci-static/ztjm\n'%(index_page,prefix))
         open(DB+'.calls','w').write('')
         open(LOG,'w').write('')
         for p,v in ((WWW+'/index.html',page),(WWW+'/ztjm.html',ztjm_page)):

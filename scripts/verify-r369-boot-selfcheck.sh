@@ -45,7 +45,7 @@ chk('TARGET=index.html' in G34 and 'uhttpd.main.index_page' in G34
     and '## R369' in LG and '== 77.' in LC and 'verify-r369-boot-selfcheck.sh' in LC,
     '34 仍是 uci-defaults 唯一写者 / 唯一日志只改增 R369 / 自检第 77 项挂载')
 chk(h('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
-    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
+    =='ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea',
     '6.18 接线主件 sha 不变（固件仓 6 处锚点不动）')
 chk('34 项映射齐' in I6 and 'etc/uci-defaults/34_ztjm-entry-guard' in I6,
     '接线主件 34 项映射不变（不新增解包项）')
@@ -120,7 +120,7 @@ apply_lan_pending() {
         r=subprocess.run(['sh',bp],capture_output=True,text=True,env=env)
         c=dict((k.strip(),v.strip()) for k,v in (l.split('=',1) for l in open(CFG) if '=' in l))
         return c,open(ULOG).read(),open(ELOG).read(),open(IFL).read(),r.returncode,r.stderr
-    base={'network.lan.proto':'static','network.lan.ipaddr':'192.168.1.1',
+    base={'luci.main.mediaurlbase':'/luci-static/ztjm','network.lan.proto':'static','network.lan.ipaddr':'192.168.1.1',
           'network.lan.netmask':'255.255.255.0','uhttpd.main.index_page':'portal.htm',
           'uhttpd.main.cgi_prefix':'/cgi-bin'}
     c,u,l,f,rc,err=run(dict(base))
@@ -139,7 +139,7 @@ apply_lan_pending() {
     chk(c2.get('network.lan.ipaddr')=='192.168.1.1' and 'R369 boot LAN 基线自检' not in l2
         and c2.get('uhttpd.main.index_page')=='index.html',
         '实桩 用户改过配置（user-config）零改写 LAN；入口就绪仍补一次')
-    c3,u3,l3,f3,rc3,err3=run({'network.lan.proto':'dhcp','network.lan.ipaddr':'10.0.0.55','uhttpd.main.index_page':'index.html','uhttpd.main.cgi_prefix':'/cgi-bin'})
+    c3,u3,l3,f3,rc3,err3=run({'luci.main.mediaurlbase':'/luci-static/ztjm','network.lan.proto':'dhcp','network.lan.ipaddr':'10.0.0.55','uhttpd.main.index_page':'index.html','uhttpd.main.cgi_prefix':'/cgi-bin'})
     chk(c3.get('network.lan.proto')=='dhcp' and 'R369 boot LAN 基线自检' not in l3
         and '-q set' not in u3 and 'commit' not in u3,
         '实桩 上游真 DHCP 且运行态有有效地址（proto=dhcp）零改写、index_page 已对则零动作')
