@@ -3,7 +3,7 @@
 # R343 · 自仓构建物料缓存「拉取器」（CI 与固件仓通用）
 # R345 · 缓存宿主改为用户实际上传的 Release：v1.0.33（并保留 build-cache 兼容）；
 #        无 MANIFEST.sha256 时可用同名 <name>.sha256 伴随资产 / --sha256 /
-#        ZTJM_CACHE_SHA256 作为校验真值，绝不"没有校验就静默用"。
+#        ZTJM_CACHE_SHA256 / SHA256SUMS.txt 作为校验真值，绝不"没有校验就静默用"。
 # ------------------------------------------------------------
 # 从自己仓库的 Release 资产拉一个常用文件（典型：OpenWrt SDK tarball，
 # 官方 downloads.openwrt.org 常 403/0 字节/串版），逐字节校验；
@@ -20,7 +20,7 @@
 #   ZTJM_CACHE_TOKEN 可选 token，仅用于 gh 下载（默认走匿名 HTTPS）
 #
 # 校验真值优先级（每个候选 tag 内）：
-#   MANIFEST.sha256 条目 → <name>.sha256 伴随资产 → --sha256/ZTJM_CACHE_SHA256
+#   MANIFEST.sha256 条目 → <name>.sha256 伴随资产 → --sha256/ZTJM_CACHE_SHA256 → SHA256SUMS.txt
 #   三者皆无 → 该候选不采用（继续下一候选）；全部候选皆无 → 判红并提示补齐办法。
 #   --sha256 给了还必须与清单一致（双保险，防清单被改坏）。
 # 铁律：只下载+校验，不解压、不安装、不写 uci、不碰 .config、不改仓库文件；
@@ -86,8 +86,16 @@ for BASE in bases:
     # ③ 调用方给定的期望值
     if not exp and WANT and len(WANT)==64:
         exp=WANT; src='--sha256/ZTJM_CACHE_SHA256'
+    # ④ R399：Release 常见的 SHA256SUMS.txt 合并清单（sha256sum 输出格式）也是真值。
+    #    v1.0.33 缓存宿主已带该清单但无 MANIFEST/同名 .sha256，旧逻辑判"无真值"直接回退
+    #    官方源（403/串版风险），把 SDK 来源问题一路拖到编译步。仅当清单含 NAME 条目才采用。
     if not exp:
-        tried.append('%s: 无 MANIFEST.sha256 条目 / %s.sha256 / ZTJM_CACHE_SHA256，跳过'%(tag,NAME))
+        b=try_get(BASE+'/SHA256SUMS.txt')
+        if b:
+            e=parse_manifest(b).get(NAME)
+            if e: exp=e; src='SHA256SUMS.txt'
+    if not exp:
+        tried.append('%s: 无 MANIFEST.sha256 条目 / %s.sha256 / SHA256SUMS.txt / ZTJM_CACHE_SHA256，跳过'%(tag,NAME))
         continue
     if WANT and WANT!=exp:
         die('tag=%s --sha256=%s 与缓存真值 %s 不符（拒绝信任说谎的清单）'%(tag,WANT[:12],exp[:12]))
@@ -105,6 +113,6 @@ for BASE in bases:
     raise SystemExit(0)
 for t in tried: print('[build-cache] ⚠ '+t)
 die('全部候选均无可用缓存/校验真值；回退官方源。'
-    ' 补齐办法：在 v1.0.33（或 build-cache）上传 MANIFEST.sha256 或 <name>.sha256，'
+    ' 补齐办法：在 v1.0.33（或 build-cache）上传 MANIFEST.sha256 / <name>.sha256 / SHA256SUMS.txt，'
     '或设 ZTJM_CACHE_SHA256=<期望sha256>；绝不无校验使用。')
 PY

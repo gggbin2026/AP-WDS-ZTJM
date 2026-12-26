@@ -298,6 +298,13 @@ jobs:
           [ -n "$D" ] || { echo "::error::解压后找不到 openwrt-sdk-* 目录"; exit 1; }
           echo "dir=$PWD/$D" >> "$GITHUB_OUTPUT"
           echo "SDK 目录：$D"
+          # R399：坏 / 残缺 SDK 在下载步当场判红，不再拖到编译步三级重试后才炸。
+          # 官方源 403/串版时曾出现"解压出目录但编译必备件缺失"的形态，这里给明确诊断。
+          [ -f "$D/rules.mk" ] && [ -f "$D/include/package.mk" ] || {
+            echo "::error::SDK 解压后缺 rules.mk / include/package.mk（疑似错误页或残缺包）：$URL";
+            echo "--- SDK 根目录实况 ---"; ls -la "$D" | head -30; exit 1; }
+          echo "--- R399 SDK 完整性预检 OK ---"
+          ls -l "$D/rules.mk" "$D/include/package.mk"
 
       - name: 准备包源码
         run: |
@@ -309,7 +316,11 @@ jobs:
           cp -r package/luci-theme-ap-wds-ztjm "$D/package/ztjm/" 2>/dev/null \
             || { echo "::error::找不到 package/luci-theme-ap-wds-ztjm"; ls -R package; exit 1; }
           [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$D/package/ztjm/" || true
-          [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || [ -d pkg/ztjm-role ] && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
+          # R399：旧写法 A&&B||C&&D||true 按左结合会误执行 D（cp 不存在的 pkg/ztjm-role），
+          #    虽被 || true 吞掉但污染日志；拆成两条独立幂等分支。
+          [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || true
+          [ -d pkg/ztjm-role ] && [ ! -d "$D/package/ztjm/ztjm-role" ] \
+            && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
           [ -d package/ztjm-suite ] && cp -r package/ztjm-suite "$D/package/ztjm/" || true
           [ -d package/ztjm-i18n-zh-cn ] && cp -r package/ztjm-i18n-zh-cn "$D/package/ztjm/" || true
           # R318 单包化：三包/中文包的源码树仍拷入 SDK，但【仅作 ztjm-suite
@@ -330,6 +341,25 @@ jobs:
           grep -rhoE '\?v=[0-9A-Za-z.\-]+' "$D/package/ztjm" | sort -u | head -5
           echo "--- 可用编译目标 ---"
           ( cd "$D" && make help 2>/dev/null | grep -i ztjm || echo "(make help 未列出，继续)" )
+
+          # ===== R399 装机映射源预检（编译期 install 段会真执行 $(CP)/$(INSTALL_*)，
+          #   任一源文件缺失就是 "cp: cannot stat" → 编译步三级全失败。这里在准备步
+          #   逐项核真值，缺哪个直接点名，不再让用户在 annotations 里只看到 exit 1。=====
+          echo "--- R399 合包 install 源预检 ---"
+          MK="$D/package/ztjm/${{ env.SUITE_PKG }}/Makefile"
+          MISS=0; NSRC=0
+          for src in $(grep -oE '\$\(TOPDIR\)/package/ztjm/[^ ]+' "$MK" \
+                       | sed "s|\$(TOPDIR)|$D|"); do
+            NSRC=$((NSRC+1))
+            [ -e "$src" ] || { echo "::error::合包 install 引用源不存在：$src"; MISS=$((MISS+1)); }
+          done
+          for src in $(grep -oE '\./files/[^ ]+' "$MK" \
+                       | sed "s|^\./|$D/package/ztjm/${{ env.SUITE_PKG }}/|"); do
+            NSRC=$((NSRC+1))
+            [ -e "$src" ] || { echo "::error::合包自有装机源不存在：$src"; MISS=$((MISS+1)); }
+          done
+          echo "R399 源预检：核 $NSRC 条，缺 $MISS 条"
+          [ "$MISS" -eq 0 ] || { echo "::error::合包装机源不齐，拒绝进入编译（先修源，别再盲目三级重试）"; exit 1; }
 
           # ===== #20 根因：包必须被 .config 选中 =====
           # OpenWrt subdir.mk 只为 $(package/builddirs) 里的路径生成
@@ -378,6 +408,48 @@ jobs:
           echo "--- .packagedeps 里合包路径 ---"
           grep -E 'package-\$\(CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)\)' tmp/.packagedeps 2>/dev/null || echo "(未生成，编译步将用直接进目录方式兜底)"
 
+          # ===== R399 根修：defconfig 可能把自定义包选中项清掉 / metadata 未重建 =====
+          # #20 老根因「No rule to make target」的复现形态：预置 SDK 的 tmp/.packagedeps
+          # 未包含新拷入的 package/ztjm/<包>，或 defconfig 把 CONFIG_PACKAGE_x=m 洗成
+          # "# ... is not set"。旧流程只在 defconfig 后打印诊断就进编译，三级重试全撞
+          # 同一面墙（本次 #57 两个 job 的 "首次失败 / 单线程重试 / 直接进目录兜底"
+          # 三条 warning 正是这个形态）。现在：强制回写 + dry-run 断言 + 重建 metadata。
+          echo "--- R399 defconfig 后强制回写选中项与打包器 ---"
+          force_cfg() {
+            k="$1"; v="$2"
+            sed -i "/^# ${k} is not set$/d" .config
+            if grep -q "^${k}=" .config; then
+              sed -i "s|^${k}=.*|${k}=${v}|" .config
+            else
+              echo "${k}=${v}" >> .config
+            fi
+          }
+          force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
+          force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
+          grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || {
+            echo "::error::回写后 .config 仍缺合包选中项/打包器"; exit 1; }
+          # dry-run 不执行任何编译，只验证 subdir.mk 目标确实生成了
+          assert_target() {
+            make -n "package/ztjm/${{ env.SUITE_PKG }}/compile" >/tmp/ztjm-dryrun.log 2>&1
+          }
+          if ! assert_target; then
+            echo "::warning::R399 编译目标未生成 → 删 tmp/.packagedeps 重建 metadata 再试"
+            rm -f tmp/.packagedeps
+            make defconfig || echo "::warning::defconfig 重建失败，继续用直接进目录方式兜底"
+            force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
+            force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
+            if ! assert_target; then
+              echo "::error::R399 编译目标仍不存在（metadata / 选中项问题），诊断如下："
+              cat /tmp/ztjm-dryrun.log | tail -40
+              echo "--- .config 选中项 ---"
+              grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || true
+              echo "--- tmp/.packagedeps 合包路径 ---"
+              grep -E 'package/ztjm/ztjm-suite' tmp/.packagedeps 2>/dev/null || echo "(未生成)"
+              exit 1
+            fi
+          fi
+          echo "--- R399 编译目标 dry-run OK（metadata / 选中项均在位）---"
+
       - name: 编译
         run: |
           set -e
@@ -414,6 +486,14 @@ jobs:
             echo "--- $p 编译错误摘要（防日志截断）---"
             grep -inE 'error|no such file|no rule|missing|failed|cannot|undefined' \
               /tmp/build-$p-*.log | tail -50 || true
+            # R399：把最终失败的首个错误行写成 ::error::，下次直接在
+            # Annotations 里能看到原因，不必登录仓库管理员看日志。
+            FIRST="$(grep -im1 -E 'error|cannot|no such file|no rule|failed|undefined' \
+              /tmp/build-$p-3.log 2>/dev/null | head -1)"
+            [ -n "$FIRST" ] && echo "::error::$p 编译最终失败：$FIRST" || \
+              echo "::error::$p 编译三级兜底全失败（无匹配错误行，见下方原样日志）"
+            echo "--- $p 直接进目录兜底日志末尾 80 行（原样回显）---"
+            tail -80 "/tmp/build-$p-3.log" 2>/dev/null || true
             return 1
           }
 
