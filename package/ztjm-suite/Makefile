@@ -104,6 +104,8 @@ define Package/ztjm-suite/install
 	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-zh-cn.json $(1)/usr/share/luci/menu.d/ztjm-zh-cn.json
 	# R337：普通下载安装的当场收敛脚本（postinst 调用；也供 apk 侧手动补跑）
 	$(INSTALL_BIN) ./files/usr/lib/ztjm/ztjm-postinst.sh $(1)/usr/lib/ztjm/ztjm-postinst.sh
+	# R391：刷机后「没主题界面」一次性定性 + 自愈（复用 33/34/引擎口径，TTL 可上传单跑）
+	$(INSTALL_BIN) ./files/usr/sbin/ztjm-fix-ui $(1)/usr/sbin/ztjm-fix-ui
 	# R338：根入口分流三件套 + 入口页自愈模板（不改 uhttpd 配置/不写 index_page）
 	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-entry $(1)/www/cgi-bin/ztjm-entry
 	$(INSTALL_DATA) ./files/www/index.html $(1)/www/index.html

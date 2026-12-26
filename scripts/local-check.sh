@@ -1274,6 +1274,14 @@ echo "== 94. R386 切换即自动保存并重启生效 / 高级后台术语 / �
 sh scripts/verify-r386-mode-switch-reboot-prompt.sh || fail=1
 echo "== 95. R387 .254 只作 NTP 服务端 / extra_ip 留空 =="
 sh scripts/verify-r387-extra-ip-dedup.sh || fail=1
+echo "== 96. R388 安装包体积与内容完整性 ="
+sh scripts/verify-r388-package-size.sh || fail=1
+echo "== 97. R389 两仓编译链→装包→使用 端到端实桩 =="
+python3 scripts/verify-r389-two-repo-e2e.py || fail=1
+echo "== 98. R390 5.4 仓路径归属防回潮 =="
+sh scripts/verify-r390-54-path-scope.sh || fail=1
+echo "== 99. R391 一次性定性/自愈脚本四形态实桩 =="
+sh scripts/verify-r391-fix-ui.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

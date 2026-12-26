@@ -89,8 +89,10 @@ def run_py(code,cwd,args=None):
 
 def make_dist(T,fmt54='ipk',sdk54='24.10.8',fmt618='apk',sdk618='25.12.6'):
     shutil.rmtree(T,ignore_errors=True); os.makedirs(T)
-    open(T+'/ztjm-suite_1.0.999-r1_all.ipk','wb').write(IPK if fmt54=='ipk' else APK)
-    open(T+'/ztjm-suite-1.0.999-r1.apk','wb').write(APK if fmt618=='apk' else IPK)
+    # R388：发布链有包体下限（<48 KiB 拒发版），实桩假包填充到 60 KiB 模拟正常真包
+    pad=lambda x: x+b'\x00'*max(0,60000-len(x))
+    open(T+'/ztjm-suite_1.0.999-r1_all.ipk','wb').write(pad(IPK if fmt54=='ipk' else APK))
+    open(T+'/ztjm-suite-1.0.999-r1.apk','wb').write(pad(APK if fmt618=='apk' else IPK))
     for lab,fmt,ks,pm,sdk in [('5.4-ipk',fmt54,'5.4','opkg',sdk54),('6.18-apk',fmt618,'6.18','apk',sdk618)]:
         open(T+'/buildinfo-%s.txt'%lab,'w').write(
             'sdk_url=https://downloads.openwrt.org/releases/%s/targets/x86/64/openwrt-sdk-%s.tar.zst\n'%(sdk,sdk)
@@ -164,11 +166,13 @@ try:
         '实桩 fetch：5.4 内核被要求拉 apk → 立即判红（不再靠 runner 上有没有 apk 命令猜）')
     # 清单里 ipk 组指向 apk 内容 → magic 校验必须拦下
     shutil.copy(dl+'/ztjm-suite-1.0.999-r1.apk',dl+'/ztjm-suite_1.0.999-r1_all.ipk')
+    # R388：假包已填充到正常体积，sha/size 按落地文件真值算（别再按裸 APK 常量）
+    BAD=open(dl+'/ztjm-suite_1.0.999-r1_all.ipk','rb').read()
     open(dl+'/ztjm-suite_1.0.999-r1_all.ipk.sha256','w').write(
-        hashlib.sha256(APK).hexdigest()+'  ztjm-suite_1.0.999-r1_all.ipk\n')
-    j=json.load(open(dl+'/latest-release.json')); j['assets']['ipk']['ztjm-suite']['sha256']=hashlib.sha256(APK).hexdigest()
+        hashlib.sha256(BAD).hexdigest()+'  ztjm-suite_1.0.999-r1_all.ipk\n')
+    j=json.load(open(dl+'/latest-release.json')); j['assets']['ipk']['ztjm-suite']['sha256']=hashlib.sha256(BAD).hexdigest()
     j['assets']['ipk']['ztjm-suite']['latest_url']='file://'+dl+'/ztjm-suite_1.0.999-r1_all.ipk'
-    j['assets']['ipk']['ztjm-suite']['size']=len(APK)
+    j['assets']['ipk']['ztjm-suite']['size']=len(BAD)
     open(dl+'/latest-release.json','w').write(json.dumps(j,ensure_ascii=False))
     r=fetch({'ZTJM_KERNEL':'5.4','ZTJM_DEST':T+'/badmagic'})
     chk(r.returncode!=0 and '包体格式与内核不符' in r.stdout,

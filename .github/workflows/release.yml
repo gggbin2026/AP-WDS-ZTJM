@@ -594,9 +594,23 @@ jobs:
                             'url':'https://github.com/%s/releases/download/v%s/%s'%(repo,v,n),
                             'latest_url':'https://github.com/%s/releases/latest/download/%s'%(repo,n)}
                           break
+          # R388：单包契约 + 包体完整性下限（防「16 KB 半包」流出去）。
+          # 装机树是 41 个纯文本文件（sh/js/css/htm/json），0 图片 0 字体，gzip -9 实测约 150 KB；
+          # README 自述 130~140 KB。48 KiB 是远低于任何正常产物的保守下限，不误伤 apk v3
+          # ADBd(zstd) 容器；16 KB 这类空壳/半包必判红，绝不发版。
+          MIN_PKG=48*1024
           for ext in assets:
               miss=[p for p in pkgs if p not in assets[ext]]
-              if miss: print('::warning::latest-release.json: %s 缺包 %s'%(ext,','.join(miss)))
+              if miss:
+                  print('::error::latest-release.json: %s 缺包 %s（单包契约，拒发版）'%(ext,','.join(miss)))
+                  sys.exit(1)
+              for pkg,d in assets[ext].items():
+                  print('::notice::[包体完整性] %s size=%d bytes sha256=%s'%(d['name'],d['size'],d['sha256'][:16]))
+                  if d['size'] < MIN_PKG:
+                      print('::error::%s 仅 %d bytes < %d：疑似空壳/半包（正常 130~150 KB），拒发版'%(d['name'],d['size'],MIN_PKG))
+                      sys.exit(1)
+                  if len(d['sha256'])!=64:
+                      print('::error::%s 缺 sha256，拒发版'%d['name']); sys.exit(1)
           signing={}
           if os.path.isfile('signing.json'):
               try: signing=json.load(open('signing.json',encoding='utf-8'))

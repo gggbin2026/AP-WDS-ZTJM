@@ -13,7 +13,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
-import os,re,sys,glob,json,hashlib,io,tarfile,gzip,tempfile,subprocess,shutil
+import os,hashlib,re,sys,glob,json,hashlib,io,tarfile,gzip,tempfile,subprocess,shutil
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -114,12 +114,21 @@ try:
         return '\n'.join(l[10:] if l.startswith(' '*10) else l for l in lines[st+1:en])
     JSONPY=extract_w('JSONPY')
     def run_jsonpy(dist):
+        # R388：发布链要求 sha256 齐全；实桩每次按当前假包内容重算 SHA256SUMS.txt
+        with open(dist+'/SHA256SUMS.txt','w') as fh:
+            for n in sorted(os.listdir(dist)):
+                if n.endswith(('.ipk','.apk')):
+                    fh.write(hashlib.sha256(open(dist+'/'+n,'rb').read()).hexdigest()+'  '+n+'\n')
         env=dict(os.environ); env['ZTJM_RUN_NUMBER']='34'
         return subprocess.run(['python3','-','1.0.34','gggbin2026/AP-WDS-ZTJM'],
                               input=JSONPY,capture_output=True,text=True,cwd=dist,env=env)
     D=T+'/dist'; os.makedirs(D)
+    # R388：发布链新增包体下限（<48 KiB 拒发版）。实桩假包只有几百字节但形态合法，
+    # 追加尾部填充到 60 KiB 模拟"体积正常的真包"，不影响 magic/容器解析；
+    # 另用 16 KiB 半包做新门禁的负例（见下）。
+    def pad(b): return b + b'\x00'*max(0,60000-len(b))
     for n,b in [('ztjm-suite_1.0.34-r1_all.ipk',IPK),('ztjm-suite-1.0.34-r1.apk',ADB_APK)]:
-        open(D+'/'+n,'wb').write(b)
+        open(D+'/'+n,'wb').write(pad(b))
     open(D+'/SHA256SUMS.txt','w').write('')
     for lab,fmt,ks,pm,sdk in [('5.4-ipk','ipk','5.4','opkg','24.10.8'),('6.18-apk','apk','6.18','apk','25.12.6')]:
         open(D+'/buildinfo-%s.txt'%lab,'w').write(
@@ -138,10 +147,15 @@ try:
             'R344 实桩 magic_allowed 允许集含 v3 现行与 v2 兼容')
     else: chk(False,'实桩 清单生成')
     # 坏包形态：把 ipk 换成 apk 内容，JSONPY 应 assert 判红
-    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(APK)
+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(APK))
     r=run_jsonpy(D)
     chk(r.returncode!=0 and 'R344 清单真值不符' in r.stderr+r.stdout,
         '实桩 坏包形态 → 清单生成段当场判红，不再生成说谎的 latest-release.json')
+    # R388 新门禁负例：形态合法但 16 KiB 空壳/半包必须被发布链拒发
+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK + b'\x00'*(16*1024-len(IPK)))
+    r=run_jsonpy(D)
+    chk(r.returncode!=0 and ('空壳/半包' in r.stdout or '拒发版' in r.stdout),
+        '实桩 16 KiB 半包 → R388 包体下限当场判红（正常包 130~150 KB 不受影响）')
     # ---- R346 实桩：24.10 opkg gzip-tar ipk 全链路 ----
     r=subprocess.run(['python3','scripts/verify-package-magic.py','ipk',GZ],capture_output=True,text=True,cwd=R)
     chk(r.returncode==0 and 'ipk:gzip-tar(24.10 opkg)' in r.stdout and 'Architecture: all' in r.stdout,
@@ -156,13 +170,13 @@ try:
     chk(r.returncode==0 and r.stdout.count('✅')==2,
         'R346 实桩 auto：ipk 的 ar 与 24.10 gzip-tar 两种合法容器都通过')
     # 清单真值：dist 的 ipk 换成 24.10 gzip-tar
-    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(GZIP_IPK)
+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(GZIP_IPK))
     r=run_jsonpy(D)
     chk(r.returncode==0 and os.path.isfile(D+'/latest-release.json')
         and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_actual']=='ipk:gzip-tar(24.10 opkg)'
         and 'ipk:gzip-tar(24.10 opkg)' in json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_allowed'],
         'R346 实桩 真跑 JSONPY：清单 magic_actual=ipk:gzip-tar(24.10 opkg) 且在允许集')
-    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK)
+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(IPK))
     # 真跑两主件的「包体断言段」与「解包段」Python heredoc
     def heredoc(text,mark):
         a=text.index(mark); st=text.index('\n',a)+1; en=text.index('\nPY\n',st)
@@ -181,8 +195,8 @@ try:
             'R346 实桩 %s 主件解包段：./ 前缀归一化后落地真实装机文件（不是 0 文件）'%repo)
 
     # 真跑 PYFMT 段（第二层），正常双形态
-    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK)
-    open(D+'/ztjm-suite-1.0.34-r1.apk','wb').write(APK)   # v2 兼容形态
+    open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(IPK))
+    open(D+'/ztjm-suite-1.0.34-r1.apk','wb').write(pad(APK))   # v2 兼容形态（R388 填充到正常体积）
     r=run_jsonpy(D)
     chk(r.returncode==0 and os.path.isfile(D+'/latest-release.json')
         and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['apk']['magic_actual']=='apk:gzip-tar-segments(v2)',

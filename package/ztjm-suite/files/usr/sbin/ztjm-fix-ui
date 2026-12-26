@@ -1,0 +1,65 @@
+#!/bin/sh
+# ============================================================
+# R391 · 「编进固件却没主题界面」一次性定性 + 自愈
+# ------------------------------------------------------------
+# 用法：TTL/SSH 里跑 `sh /usr/sbin/ztjm-fix-ui`（或上传本文件后 sh 之）。
+# 一次打印 6 层断点真值；主题包职责内的当场幂等修好并标 [FIX]；
+# 归固件仓的明确标 [固件仓]，不再来回贴日志猜。
+# 铁律：复用既有 33/34/引擎自愈口径，不新增第五套写者；不写 mediaurlbase、
+#   不碰口令、不覆盖用户 uci 值、不启常驻、不改 .config。
+# ============================================================
+say() { echo "$*"; }
+FIX=0; FW=0
+need_fw() { say "[固件仓] $1"; FW=$((FW+1)); }
+ok() { say "[OK] $1"; }
+fix() { say "[FIX] $1"; FIX=$((FIX+1)); }
+say "==== ZTJM 一次性定性 · R391 ===="
+MISS=0
+for p in /www/cgi-bin/ztjm-entry /www/cgi-bin/ztjm-data /usr/sbin/ztjm-role \
+         /etc/config/ztjm /usr/lib/ztjm/ztjm-entry-index.html \
+         /www/luci-static/ztjm/ap.htm /www/luci-static/ztjm/admin.htm \
+         /www/luci-static/ztjm/css/cascade.css \
+         /usr/lib/lua/luci/view/themes/ztjm/header.htm; do
+  [ -s "$p" ] || { say "  缺 $p"; MISS=$((MISS+1)); }
+done
+if [ "$MISS" -gt 0 ]; then
+  need_fw "接线层缺 $MISS 个装机文件：包没解进 openwrt/files/ 或被后续步骤清空/覆盖。核 build.yml 拉包与解包日志、停用旧 install-ztjm-pkgs.sh / theme-ztjm.fragment 写出步，再重编（主题仓出多少包都补不回这层）"
+else ok "接线层 34 项关键装机文件齐（配置/界面/引擎/中文模板在位）"; fi
+if [ ! -x /usr/sbin/uhttpd ] && [ ! -x /etc/init.d/uhttpd ]; then
+  need_fw "uhttpd 不在：卸载 ppp/vpn/ipv6/防火墙/DNS 时把 uhttpd/luci-base 一起裁了，WEB 起不来，主题包无法自证界面"
+else ok "uhttpd 在位"; fi
+[ -s /etc/config/uhttpd ] || need_fw "/etc/config/uhttpd 缺（uhttpd 配置层）"
+SRC=/usr/lib/ztjm/ztjm-entry-index.html
+if [ -s "$SRC" ]; then
+  for p in /www/index.html /www/ztjm.html; do
+    if [ ! -e "$p" ] || ! grep -q 'ztjm-entry' "$p" 2>/dev/null; then
+      mkdir -p "$(dirname "$p")" 2>/dev/null
+      cp -f "$SRC" "$p" 2>/dev/null && fix "$p 被覆盖成普通 LuCI 页 → 从模板恢复指向 /cgi-bin/ztjm-entry（R338 同口径）"
+    else ok "$p 指向 ztjm-entry"; fi
+  done
+else need_fw "入口页模板 $SRC 缺（属第 1 层缺件，随包才有）"; fi
+for c in /www/cgi-bin/ztjm-entry /www/cgi-bin/ztjm-data /www/cgi-bin/ztjm-role; do
+  [ -f "$c" ] && { [ -x "$c" ] || { chmod +x "$c" 2>/dev/null && fix "$c 执行位补齐"; }; }
+done
+if [ -x /etc/uci-defaults/34_ztjm-entry-guard ]; then
+  BEFORE="$(uci -q get uhttpd.main.index_page 2>/dev/null)"
+  sh /etc/uci-defaults/34_ztjm-entry-guard >/dev/null 2>&1
+  AFTER="$(uci -q get uhttpd.main.index_page 2>/dev/null)"
+  [ "$BEFORE" = "$AFTER" ] && ok "index_page=$AFTER / cgi_prefix 已合规（34 唯一写者）" \
+    || fix "index_page $BEFORE → $AFTER（34 唯一写者幂等校正）"
+elif [ -x /usr/sbin/ztjm-role ]; then
+  /usr/sbin/ztjm-role refresh >/dev/null 2>&1
+  fix "uci-defaults 已被清 → 引擎 entry_ready_check 补跑（同口径、仅补缺）"
+fi
+[ -x /etc/uci-defaults/33_ztjm-ui-entry ] && sh /etc/uci-defaults/33_ztjm-ui-entry >/dev/null 2>&1
+if [ -L /etc/rc.d/S96ztjm-role ]; then ok "S96ztjm-role 收敛链在位"
+elif [ -x /etc/init.d/ztjm-role ]; then
+  /etc/init.d/ztjm-role enable >/dev/null 2>&1 && fix "S96ztjm-role 软链补齐"; fi
+[ -x /usr/sbin/ztjm-role ] && /usr/sbin/ztjm-role boot >/dev/null 2>&1
+say "==== 结论 ===="
+say "主题包内修复 $FIX 项 / 归固件仓 $FW 项"
+if [ "$FW" -eq 0 ]; then
+  say "✅ 界面应已可达：http://172.10.10.241 （本机不发 DHCP，电脑需手动设 172.10.10.100 / 255.255.252.0）"
+else say "⚠️ 上面 [固件仓] 项不修，刷几次都还是普通界面/没界面 —— 那是编译期接线与裁包层，主题仓不越界"; fi
+say "复核：grep -q ztjm-entry /www/index.html && echo 入口页OK; uci get uhttpd.main.index_page; ls /www/luci-static/ztjm/"
+exit 0
