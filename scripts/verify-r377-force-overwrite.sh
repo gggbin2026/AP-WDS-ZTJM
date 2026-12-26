@@ -22,12 +22,12 @@ grep -q '\$(INSTALL_DATA) ./files/usr/lib/ztjm/ztjm-entry-index.html' "$M"; chk 
 grep -q 'cp -f "$FILES/usr/lib/ztjm/ztjm-entry-index.html" "$FILES/www/index.html"' firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh; chk $? "R393 接线主件解包后从模板补写 files/www/index.html（34 项映射不破）" 
 ! grep -q 'opkg remove' "$I" && ! grep -q 'rm -f /www/index.html' "$I"; chk $? "不删 luci-base 文件、不卸包（只用 --force-overwrite 精准解）"
 grep -q 'postinst' "$I" && grep -q 'ztjm-postinst.sh' "$I"; chk $? "装完仍补跑收敛链（33/34 只补缺自愈同口径）"
-grep -q '## R377 ·' "$LG" && grep -q '| R377 | 现行 |' "$LG" && grep -q '## R394 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R377 段保留 / 现行节按轮次推进到 R394"
+grep -q '## R377 ·' "$LG" && grep -q '| R377 | 现行 |' "$LG" && grep -q '## R396 · 唯一日志（现行）' "$LG"; chk $? "唯一日志 R377 段保留 / 现行节按轮次推进到 R396"
 grep -q 'verify-r377-force-overwrite.sh' scripts/local-check.sh; chk $? "第 85 项护栏已挂 local-check"
 # 不变量：两件接线主件 sha、34 项映射、R374 模板
 S1=$(sha256sum < firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
 S2=$(sha256sum < firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh | cut -d' ' -f1)
-grep -q 'R393：合包不再装机 /www/index.html' firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh; chk $? "R393 6.18 主件已带补写逻辑（6 处 sha 锚点随发版同步重算，见交付说明）"
+grep -q 'R393/R396：合包不再装机 /www/index.html' firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh; chk $? "R393 6.18 主件已带补写逻辑（6 处 sha 锚点随发版同步重算，见交付说明）"
 [ -n "$S1" ] && [ -n "$S2" ]; chk $? "两主件 sha 可验（R393 同步后锚点重算）" 
 [ -n "$S2" ] && grep -q 'www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html' firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh; chk $? "5.4 接线主件 34 项映射入口页三项仍在"
 [ -s package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm ]; chk $? "R374 LuCI 主题模板未在 R377 回退"

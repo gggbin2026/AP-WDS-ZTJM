@@ -1290,6 +1290,8 @@ echo "== 102. R394 6.18 ucode 不强套皮 / 无线配置兜底 / 归属不变�
 sh scripts/verify-r394-618-runtime.sh || fail=1
 echo "== 103. R395 文件传输入口 / boot 容错 / 丝滑低占用 =="
 sh scripts/verify-r395-ui-smooth.sh || fail=1
+echo "== 104. R396 普通系统直接安装 / 编入固件 两路径同真值 =="
+sh scripts/verify-r396-any-system-install.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

@@ -68,4 +68,12 @@ else
 fi
 [ -s /www/cgi-bin/ztjm-entry ] && echo "[ztjm]   根入口 CGI: 在" || echo "[ztjm]   根入口 CGI: 缺（包不完整）"
 
+# R396：全量收敛完成落标记，装后契约自检此后只读一个文件即返回（幂等、零常驻）
+_ok=1
+for _p in /www/index.html /www/ztjm.html; do
+	[ -f "$_p" ] && grep -q 'ztjm-entry' "$_p" 2>/dev/null || _ok=0
+done
+[ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" = "index.html" ] || _ok=0
+[ "$_ok" = 1 ] && { mkdir -p /etc/ztjm 2>/dev/null; : > /etc/ztjm/install-settled 2>/dev/null; }
+
 exit 0

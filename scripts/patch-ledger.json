@@ -260,11 +260,17 @@
     {
       "round": "R395",
       "patch": "（本轮唯一累计补丁包）",
+      "uploaded": true,
+      "status": "已提交（由 R396 累计补丁覆盖）"
+    },
+    {
+      "round": "R396",
+      "patch": "（本轮唯一累计补丁包）",
       "uploaded": false,
       "status": "待提交（唯一累计包）"
     }
   ],
-  "cumulative_hint": "已核验：R381 累计包尚未单独提交；R382~R394 由本次 R395 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R395（含文件传输入口两内核同款 / 双零归一 / boot 分段容错 / 6.18 ucode 不强套皮 / wifi config 无线兜底 / 装包零 clash / CN / 上海时区 / 浏览器时间不回弹 / AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。6.18 主件本轮未改，沿用 R393 的 ci-gate sha 锚点；5.4 仓零脚本覆盖；两仓都不再需要 ztjm-force-overwrite.conf。",
+  "cumulative_hint": "已核验：R381 累计包尚未单独提交；R382~R395 由本次 R396 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R396（含主件补写前置真修复 / 装后契约自检 / 文件传输入口 / 双零归一 / boot 分段容错 / wifi config 无线兜底 / 装包零 clash / CN / 上海时区 / 浏览器时间不回弹 / AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包即可；需推 v* 重编。6.18 仓本轮主件有改动，需覆盖 nwrt/scripts/ci/ztjm-install-suite.sh 为新 sha 95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1 并同步 ci-gate 6 处 sha 锚点、重算 CHECKSUMS.sha256；5.4 仓零脚本覆盖；两仓都不再需要 ztjm-force-overwrite.conf。",
   "force_include": [
     "docs/screenshots/AP界面-浅色.png",
     "docs/screenshots/AP界面-深色.png",

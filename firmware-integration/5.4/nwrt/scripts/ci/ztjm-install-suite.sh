@@ -141,6 +141,10 @@ ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
 
 # ---- 3. 34 项装机映射逐项断言（R339 +1：34_ztjm-entry-guard 主题包全责根入口）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
+# R393/R396：合包不再装机 /www/index.html（运行期 opkg/apk 与 luci-base 零 clash）；
+#   编译进 files/ 的形态由本主件从随包模板只补缺。R396 前移到 34 项映射之前：
+#   否则真实 CI 拉新包解包后，清单先判「缺 www/index.html」直接拒编（R393 遗留真缺口）。
+[ -f "$FILES/www/index.html" ] || { mkdir -p "$FILES/www" 2>/dev/null; cp -f "$FILES/usr/lib/ztjm/ztjm-entry-index.html" "$FILES/www/index.html" 2>/dev/null; }
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
@@ -223,9 +227,6 @@ grep -qF "option dhcpd '0'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R
 # R338：根入口分流与界面互访口径硬断言（缺一拒编，防首刷错跳/防 AP↔WDS 直连按钮）
 grep -q 'ui-entry-chosen' "$FILES/www/cgi-bin/ztjm-entry" 2>/dev/null || { say "❌ R338 入口分流 CGI 缺 ui-entry-chosen 真值判定"; MISS=$((MISS+1)); }
 grep -q 'ui-entry-chosen' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R338 引擎缺用户主动切换标记（首刷/切换后无法分流）"; MISS=$((MISS+1)); }
-# R393：合包不再装机 /www/index.html（运行期 opkg/apk 与 luci-base 冲突）；
-#   编译进 files/ 的形态由本主件从随包模板只补缺，34 项映射与分流断言保持原位。
-[ -f "$FILES/www/index.html" ] || { mkdir -p "$FILES/www" 2>/dev/null; cp -f "$FILES/usr/lib/ztjm/ztjm-entry-index.html" "$FILES/www/index.html" 2>/dev/null; }
 grep -q 'ztjm-entry' "$FILES/www/index.html" 2>/dev/null || { say "❌ R338 5.4 入口页 index.html 未指向分流 CGI"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/www/ztjm.html" 2>/dev/null || { say "❌ R338 6.18 入口页 ztjm.html 未指向分流 CGI"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-entry-index.html" 2>/dev/null || { say "❌ R338 入口页自愈模板缺失"; MISS=$((MISS+1)); }

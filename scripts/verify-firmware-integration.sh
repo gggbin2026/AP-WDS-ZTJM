@@ -133,6 +133,7 @@ MAP={
  'usr/lib/rpcd/acl.d/ztjm.json':'package/ztjm-role/files/usr/lib/rpcd/acl.d/ztjm.json',
  'usr/lib/ztjm/ztjm-role.js':'package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js',
  'usr/lib/ztjm/ztjm-postinst.sh':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-postinst.sh',
+ 'usr/lib/ztjm/ztjm-install-settle.sh':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-install-settle.sh',
  'usr/share/luci/menu.d/ztjm-role.json':'package/ztjm-role/files/usr/share/luci/menu.d/ztjm-role.json',
  'usr/share/luci/menu.d/ztjm-zh-cn.json':'package/ztjm-suite/files/usr/share/luci/menu.d/ztjm-zh-cn.json',
  'etc/ztjm/i18n/zh-cn.json':'package/ztjm-suite/files/etc/ztjm/i18n/zh-cn.json',
@@ -153,7 +154,8 @@ MAP={
  'etc/hotplug.d/iface/99-ztjm-lan-fallback':'package/ztjm-suite/files/etc/hotplug.d/iface/99-ztjm-lan-fallback',
  # R338 根入口分流三件套 + 模板
  'www/cgi-bin/ztjm-entry':'package/ztjm-suite/files/www/cgi-bin/ztjm-entry',
- 'www/index.html':'package/ztjm-suite/files/www/index.html',
+ # R396：合包 install 段自 R393 起不含 /www/index.html（与 luci-base 零 clash），
+ #   装配树实桩必须对齐真实包体；files/ 形态由主件解包后从模板补写（同 34/postinst 口径）。
  'www/ztjm.html':'package/ztjm-suite/files/www/ztjm.html',
  'usr/lib/ztjm/ztjm-entry-index.html':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html',
  # R339 主题包全责：根入口唯一写者

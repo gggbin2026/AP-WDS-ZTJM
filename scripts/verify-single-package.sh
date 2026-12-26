@@ -55,8 +55,10 @@ three=[]
 for p in ['package/luci-theme-ap-wds-ztjm/Makefile','package/ztjm-rpcd/Makefile','package/ztjm-role/Makefile']:
     three+=inst(p)
 # R391：合包自有附加 ztjm-fix-ui 不参与"三包逐条等价"比对（与 verify-r317.sh 同口径）
-suite=[l for l in inst('package/ztjm-suite/Makefile') if not l.startswith('$(INSTALL_DATA) ./files/') and 'ztjm-fix-ui' not in l]
+# R396：装后契约自检脚本同属合包自有附加（与 verify-r317.sh 同口径）
+suite=[l for l in inst('package/ztjm-suite/Makefile') if not l.startswith('$(INSTALL_DATA) ./files/') and 'ztjm-fix-ui' not in l and 'ztjm-install-settle.sh' not in l]
 chk('ztjm-fix-ui' in SM, 'R391 合包自有附加：ztjm-fix-ui 装机（单次定性/自愈入口）')
+chk('ztjm-install-settle.sh' in SM, 'R396 合包自有附加：装后契约自检脚本装机（普通系统直接安装兜底）')
 norm=lambda x: re.sub(r'\s+',' ',x.replace('$(TOPDIR)/package/ztjm/','')).strip()
 chk(len(suite)==len(three)+6 and all(norm(l) in [norm(x) for x in suite] for l in three)
     and 'ztjm-role.js' in ' '.join(suite) and '33_ztjm-ui-entry' in ' '.join(suite),

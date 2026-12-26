@@ -30,9 +30,12 @@ suite=install_lines('package/ztjm-suite/Makefile')
 # 合包用 ./files 中文两条 + 三包逐条（源路径相同，目标相同）
 # R391：合包自有附加条目 ztjm-fix-ui（一次性定性/自愈）不属于"三包逐条等价"比对范围，
 #   单列一条断言确认装机；其余合包自有附加条目口径不变。
-core=[l for l in suite if not l.startswith('$(INSTALL_DATA) ./files/') and 'ztjm-fix-ui' not in l]
+# R396：装后契约自检脚本同属合包自有附加，不参与三包逐条等价比对
+core=[l for l in suite if not l.startswith('$(INSTALL_DATA) ./files/') and 'ztjm-fix-ui' not in l and 'ztjm-install-settle.sh' not in l]
 chk('$(INSTALL_BIN) ./files/usr/sbin/ztjm-fix-ui' in '\n'.join(suite),
     'R391 合包自有附加：ztjm-fix-ui 装机（不参与三包等价比对）')
+chk('$(INSTALL_BIN) ./files/usr/lib/ztjm/ztjm-install-settle.sh' in '\n'.join(suite),
+    'R396 合包自有附加：装后契约自检脚本装机（不参与三包等价比对）')
 chk(len(core)==len(three)+6, '合包 install 核心条目数 = 三包之和 + R324 两项自愈装机 + R333 hotplug 一项 (%d/%d)'%(len(core),len(three)))
 norm=lambda x: re.sub(r'\s+',' ',x.replace('$(TOPDIR)/package/ztjm/','')).strip()
 missing=[l for l in three if norm(l) not in [norm(x) for x in core]]

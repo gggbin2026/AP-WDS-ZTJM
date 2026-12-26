@@ -6,6 +6,9 @@
 [ "$INTERFACE" = "lan" ] || exit 0
 case "${ACTION:-}" in ifup|ifupdate|ifdown) ;; *) exit 0 ;; esac
 [ -x /usr/sbin/ztjm-role ] || exit 0
+# R396：接口事件是既有零常驻触发点 —— 包管理器没跑 postinst 时在这里补一次
+#   装后契约自检（幂等、只在契约不齐时补跑收敛，绝不影响本次 refresh）。
+[ -x /usr/lib/ztjm/ztjm-install-settle.sh ] && sh /usr/lib/ztjm/ztjm-install-settle.sh >/dev/null 2>&1
 # R370：接口事件是第二个可靠触发点 —— 若 uci-defaults 与 S96 都没落下收敛标记，
 #   先补一次 boot（幂等），再由 refresh 串行同步运行态；不新增常驻、不改角色。
 # R376 / 5.4 仓 R256 建议 C：标记不再"跑过就算成功"。boot 幂等，事件里补一次

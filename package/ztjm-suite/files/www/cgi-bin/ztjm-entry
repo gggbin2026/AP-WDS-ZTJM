@@ -27,6 +27,9 @@ CHOSEN=$STATE/ui-entry-chosen
 ADMIN=/luci-static/ztjm/admin.htm
 LUCI=/cgi-bin/luci
 WWW=/www
+# R396：直接访问 /cgi-bin/ztjm-entry 也是既有触发点 —— 包管理器没跑 postinst 时
+#   补一次装后契约自检（本 CGI 自身仍不写 uci、不启服务、不改角色）。
+[ -x /usr/lib/ztjm/ztjm-install-settle.sh ] && sh /usr/lib/ztjm/ztjm-install-settle.sh >/dev/null 2>&1
 
 # 只发一次 302，绝不附带 meta refresh（回环源）
 redir() {
