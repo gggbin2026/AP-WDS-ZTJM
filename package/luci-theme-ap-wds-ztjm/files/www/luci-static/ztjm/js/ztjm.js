@@ -214,12 +214,16 @@ function bindTimeSync() {
 document.addEventListener('DOMContentLoaded', bindTimeSync);
 /* R395 · 文件传输入口能力探测（两内核同款）
  * 固件仓各自选包，主题仓不硬编造插件页面：DOMContentLoaded 时按候选路径
- * 串行轻量探测一次（最多 3 个 GET，命中即停），命中才显示系统后台入口。
+ * 串行轻量探测一次（最多 4 个 GET，命中即停），命中才显示系统后台入口。
+ * R403 第 4 条：5.4 QSDK 官方 feed 无 luci-app-filetransfer，本仓固化快照
+ *   .config.vs010 是 CONFIG_PACKAGE_luci-app-opkg=y，软件管理页自带上传软件包；
+ *   放末尾 → 6.18 命中第 1 条即停零额外请求，5.4 前三条 404 后由第 4 条兜住。
  * 零轮询、零新增定时器、零常驻；探测失败保持隐藏，不报错不刷屏。 */
 var ZTJM_FILETRANSFER_PATHS = [
   '/cgi-bin/luci/admin/system/filetransfer',
   '/cgi-bin/luci/admin/system/filetransfer/',
-  '/cgi-bin/luci/admin/filetransfer'
+  '/cgi-bin/luci/admin/filetransfer',
+  '/cgi-bin/luci/admin/system/package-manager'
 ];
 function bindFileTransfer() {
   var b = document.getElementById('ztjmFileTransfer');

@@ -1,6 +1,14 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
 > [!NOTE]
+> ## 🟢 R403 本轮：5.4 文件传输入口补候选（采纳 5.4 仓建议）
+> - **采纳的建议属实**：`ZTJM_FILETRANSFER_PATHS` 原 3 条全是 `luci-app-filetransfer` 路径；仓内固化 5.4 快照 `.config.vs010` 实证 `CONFIG_PACKAGE_luci-app-opkg=y`、`luci-app-filetransfer` 与 `luci-app-filebrowser` 均 `is not set` → `bindFileTransfer()` 在 5.4 三条全 404，R395 加的「文件传输」入口永不显示。
+> - **修法**：三份 JS 候选末尾补第 4 条 `/cgi-bin/luci/admin/system/package-manager`（`luci-app-opkg` 软件管理页自带上传软件包）。放末尾：6.18 命中第 1 条即停、零额外请求；5.4 前三条 404 后由第 4 条兜住，命中后 JS 把入口 href 改写成实际可用路径。
+> - **不需要下载任何包到仓库**：5.4 仓本来就有 `luci-app-opkg=y`；缺的是主题仓探测清单，不是固件仓选包。主题仓唯一硬依赖仍是 uci，不动固件仓 `.config`。
+> - 4 份 admin 页 title 与「高级设置」页签说明同步成「文件传输页或软件包管理页」两种命中形态；第 103 项护栏候选清单由 3 条改 4 条，并新增 5.4 快照真值断言与「前三条 404、第 4 条 200」node 实桩。
+> - **动作**：只传 R403 唯一累计包 → 推 `v*` → 两仓拉新包重编；两仓文件零改动。
+
+> [!NOTE]
 > ## 🟢 R402 本轮：系统后台与高级后台合一，少一个界面、好设置好维护
 > - **按你拍板的原则**：把「系统后台」和「高级后台」合成**一个系统后台**，不再有第二个并列界面。AP 页、WDS 页顶栏只留**一个「系统后台」入口**（title 写明已合并），删掉并列的「高级后台」链接；前台不再散出 `/cgi-bin/luci`。
 > - **系统后台内加「切换模式」页签**：原侧栏 AP/WDS 主/WDS 客三键与「确认连接正常」整组搬进 `data-pane="mode"`，配真实提示（WDS 客 IP 变 `.242`、AP 需局域网 DHCP、切完自动保存并重启一次生效）。
