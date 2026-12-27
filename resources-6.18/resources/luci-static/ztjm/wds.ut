@@ -62,9 +62,8 @@
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/wds.htm" class="is-on">WDS 网桥</a>
-    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙">系统后台</a>
-    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮），需登录；与「系统后台」职责不同，不重复">高级后台</a>
-    <!-- ===== R334 WDS 界面内只允许主↔客切换；切 AP 只在系统后台 ===== -->
+    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙" title="系统后台（含切换模式与高级设置，已合并为一个入口）">系统后台</a>
+    <!-- ===== R334 WDS 界面内只允许主↔客切换；切 AP 与高级设置均在系统后台页签 ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">WDS 主客切换（不切 AP）</div>
       <button class="uf-side-btn uf-side-role" type="button" data-ztjm-role="master" data-icon="⇄">WDS 主模式</button>

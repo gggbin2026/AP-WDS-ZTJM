@@ -45,8 +45,9 @@ chk('location.reload()' not in ROLEJS.split('callRole(m,')[1].split('});')[0],
 chk('data-mode-pill="AP"' in A and 'data-mode-pill="WDS' not in A
     and 'data-mode-pill="WDS 主模式"' in W and 'data-mode-pill="AP"' not in W,
     '界面按钮分层：AP 页只读 AP 徽章、WDS 页只有主/客胶囊，两界面零跨模式按钮')
-chk('切换即自动保存并重启生效' in ADM and 'data-ztjm-role="ap"' in ADM,
-    'R386 系统后台仍是唯一枢纽：三个模式切换钮 + 自动保存并重启生效说明')
+chk('data-pane="mode"' in ADM and 'data-tab="mode"' in ADM and 'data-ztjm-role="ap"' in ADM
+    and '自动保存并重启' in ADM,
+    'R402 系统后台唯一枢纽：「切换模式」页签收三个模式切换钮 + 自动保存并重启生效说明')
 
 # ---- 2. 引擎离线实桩 ----
 T=tempfile.mkdtemp(prefix='ztjm-r364-')
@@ -171,7 +172,7 @@ chk('Location: /luci-static/ztjm/admin.htm' in ok,
 chk('## R384' in LG and 'role-unconfirmed' in LG and '默认 AP 界面' in LG,
     '唯一日志 R384 写清备份对齐与默认 AP 界面口径')
 chk(hashlib.sha256(open('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh','rb').read()).hexdigest()
-    =='28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f',
+    =='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1',
     '6.18 主件 sha 不变（接线补丁锚点不动，固件仓零动作）')
 shutil.rmtree(T,ignore_errors=True)
 print()

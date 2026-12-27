@@ -1,6 +1,25 @@
 # AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
 
 > [!NOTE]
+> ## 🟢 R402 本轮：系统后台与高级后台合一，少一个界面、好设置好维护
+> - **按你拍板的原则**：把「系统后台」和「高级后台」合成**一个系统后台**，不再有第二个并列界面。AP 页、WDS 页顶栏只留**一个「系统后台」入口**（title 写明已合并），删掉并列的「高级后台」链接；前台不再散出 `/cgi-bin/luci`。
+> - **系统后台内加「切换模式」页签**：原侧栏 AP/WDS 主/WDS 客三键与「确认连接正常」整组搬进 `data-pane="mode"`，配真实提示（WDS 客 IP 变 `.242`、AP 需局域网 DHCP、切完自动保存并重启一次生效）。
+> - **系统后台内加「高级设置」页签**：OpenWrt 系统界面（LuCI，固件仓原生皮）入口「打开高级设置」+ R395 的文件传输入口都收进 `data-pane="adv"`。原生皮仍不归一、不重复造界面。
+> - **改动面极小**：12 份页面副本同步；3 份 JS / 3 份 CSS **零改** —— `wireTabsAndConfig()` 本来就是 `[data-tab]`/`[data-pane]` 通用接线，新页签自动生效；零新增定时器、零新增请求、零新增常驻。两仓文件零改动（6.18 主件 sha 沿用 R396 现行值，5.4 零脚本覆盖）。
+> - 第 111 项护栏：12 页单一入口 / 双页签收拢 / `data-tab` 与 `data-pane` 九页签一一配对 / node 真跑页签回调（点切换模式只亮 mode、点高级设置只亮 adv、不误触发配置加载），17 项全过。
+> - **动作**：只传 R402 唯一累计包 → 推 `v*` → 两仓拉新包重编。
+
+> [!NOTE]
+> ## 🟢 R401 本轮修复（#59 日志实证：missing separator 真因，一次性收口）
+> - **这次日志终于给出真实 make 报错**：`Makefile:153: *** missing separator.  Stop.`（556 行），三级编译全撞同一行。R400 让错误可见的机制生效了，所以能精确收口，不再"换着失败"。
+> - **逐行机理**：153 行是 `$(eval $(call BuildPackage,ztjm-suite))`，报错行号归属 eval 展开产物；用真实 24.10 `include/package-pack.mk` 在本地复现证实，第 212 行 `	$(call Package/$(1)/install,$$(IDIR_$(1)))` 展开时 `Package/<包>/install` 的每一行都成为 recipe 的一部分，**必须 TAB 开头**。真凶是**合包 Makefile 第 108 行**（R396 新增 `ztjm-install-settle.sh` 装机项时漏了 TAB）顶格写成 `$(INSTALL_BIN) ./files/...`，展开成 `install -m0755 ...` 裸文本行 → `missing separator`。#57/#58 都没进编译步，所以这个错误一直藏着。
+> - **唯一真修**：第 108 行补 TAB。本地用真实 `package-pack.mk` 桩验证：补 TAB 后不再报 separator（只报桩环境缺 include 文件）；补之前必报。全仓 5 份 Makefile 的 `/install` 块逐行扫过，**只有这一处**，postinst/prerm 脚本文本顶格是正常形态不误伤。
+> - **防再犯**：新增 `scripts/check-makefile-tabs.py` 纯静态预检（零 make 调用、零副作用），`release.yml` 准备步真调用；缺 TAB 会在编译前点名文件:行号，不会再等到 `missing separator`。
+> - 第 109 项护栏：预检脚本三形态 + 「模拟 `$(call)` 展开」双实桩真跑（修复前出现顶格裸文本行、修复后零裸文本行）。
+> - **前窗合仓验收**：本轮**不再改任何流水线/源码逻辑**，只把最终态再合一遍并固化门禁。新增第 110 项护栏 `verify-r401-preflight-e2e.sh`：造「合仓后」模拟 SDK 树 → 跑准备步三段静态预检（缩进 / 40 条装机源 / R400 静态三查）→ 跑编译步「机理等价桩」正反双验（合仓后 Makefile 正常展开 75 行装机命令零 separator；人为还原漏 TAB 形态精确复现 `Makefile:153`）。以后每轮上传前自动跑，同类问题出不了门 —— 越学越好，不是越修越坏。
+> - **动作**：只传 R401 唯一累计包 → 推 `v*` 重跑；两仓文件零改动。这次编译链的确定性阻塞已清完。
+
+> [!NOTE]
 > ## 🟢 R400 本轮修复（#58 日志实证：R399 自伤断言根修）
 > - **认账**：#58 不是编译失败，是**「准备包源码」步**被 R399 自己新加的 `make -n` 断言判红（日志 298 `Error: R399 编译目标仍不存在`），编译步根本没进。日志 325~331 实证：OpenWrt 顶层 toplevel.mk 的 `cmd()` 含递归 make，**GNU `make -n` 对这类行会真执行编译**，且 `cmd` 内 `>/dev/null 2>&1` 把日志吞掉，只剩 `ERROR: ... failed to build.`；于是"目标未生成"是误判。日志 258~263 证明 `tmp/.packagedeps` 本来完好（含 5 条 ztjm 路径），R399 误判后 `rm -f` 删掉它、`make defconfig` 又不重建 → 日志 336「(未生成)」→ 二次判红。
 > - **根修**：删掉 `make -n` 断言与删 metadata 动作，换成**纯静态三查**（`.config` 选中合包 / `.packagedeps` 含 `ztjm/ztjm-suite` / 合包 Makefile 在）——三者齐 subdir.mk 必生成目标，零 make 调用零副作用；唯一兜底是真跑 `make prereq` 重建 metadata、不删文件。

@@ -23,13 +23,14 @@ PAGES=[p for base,ext in [('package/luci-theme-ap-wds-ztjm/files/www/luci-static
         ('resources-6.18/resources/luci-static/ztjm','.ut')]
        for p in glob.glob(base+'/*'+ext) if os.path.basename(p).split('.')[0] in ('ap','wds','admin')]
 # ---- 1. 术语：高级后台 = OpenWrt 系统界面 ----
-chk(all('title="高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮）' in rd(p) and '职责不同，不重复' in rd(p)
-        and '/cgi-bin/luci/"' in rd(p)
-        and '>高级后台</a>' in rd(p) for p in PAGES),
-    '12 份页面副本：高级后台按钮 = OpenWrt 系统界面（/cgi-bin/luci/），术语统一')
+chk(all('>高级后台</a>' not in rd(p) for p in PAGES)
+    and all('title="系统后台（含切换模式与高级设置，已合并为一个入口）"' in rd(p) for p in PAGES if not p.endswith(('admin.htm','admin.ut')))
+    and all('一个后台' in rd(p) and 'data-tab="adv"' in rd(p) and '打开高级设置' in rd(p)
+            and '/cgi-bin/luci/' in rd(p) for p in PAGES if p.endswith(('admin.htm','admin.ut'))),
+    '12 份页面副本：R402 两后台合一（零并列高级后台链接 / 系统后台内含高级设置页签 = OpenWrt 系统界面）')
 chk('admin.htm' in rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm')
     and '系统后台' in rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm'),
-    '「系统后台」仍是 ZTJM admin.htm 配置后台，与「高级后台」互不混称')
+    '「系统后台」= ZTJM admin.htm 唯一后台，切换模式与高级设置均为其内页签')
 chk('/cgi-bin/luci/' in RM and '高级后台' in LG and os.path.isfile(LIST) and 'OpenWrt 系统界面' in rd(LIST),
     'R375 边界与唯一日志/清单均写明 OpenWrt 系统界面口径')
 # ---- 2. 切换：自动保存 + 自动重启生效（提示前置）----
@@ -124,7 +125,7 @@ chk(len(set(h(p) for p in JS3))==1 and len(set(h(p) for p in CSS3))==1,
 # ---- 6. 文档与交付 ----
 chk(os.path.isfile(LIST) and 'R386' in rd(LIST),'最新配置与设置清单 R386 在位')
 chk('## 🟢 R386 本轮修复介绍' in RM,'主页 R386 修复介绍在位')
-chk('## R386 ·' in LG and '| R386 | 现行 |' in LG and '## R398 · 唯一日志（现行）' in LG,
+chk('## R386 ·' in LG and '| R386 | 现行 |' in LG and '## R402 · 唯一日志（现行）' in LG,
     '唯一日志 R386 要点 / 变更历史 / 现行节')
 chk('R386' in GEN and '"R386"' in LED,'发版说明与补丁台账同步 R386')
 chk('verify-r386-mode-switch-reboot-prompt.sh' in rd('scripts/local-check.sh'),'第 94 项护栏已挂 local-check')

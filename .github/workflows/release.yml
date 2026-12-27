@@ -361,6 +361,15 @@ jobs:
           echo "R399 源预检：核 $NSRC 条，缺 $MISS 条"
           [ "$MISS" -eq 0 ] || { echo "::error::合包装机源不齐，拒绝进入编译（先修源，别再盲目三级重试）"; exit 1; }
 
+          # ===== R401 编译前静态预检：Makefile install 块 TAB 完整性 =====
+          # #59 日志 556 实证：Makefile:153: *** missing separator —— 错误归到
+          #    $(eval $(call BuildPackage,...)) 所在行，真凶是 Package/<包>/install
+          #    块内某行顶格无 TAB（R396 新增 settle 装机项时漏了 TAB）。
+          #    OpenWrt include/package-pack.mk 展开 install 块时每行都成为 recipe。
+          # 纯静态扫描，零 make 调用、零副作用；缺 TAB 在准备步直接点名。
+          echo "--- R401 Makefile install 块缩进预检 ---"
+          python3 scripts/check-makefile-tabs.py "$D/package/ztjm" || exit 1
+
           # ===== #20 根因：包必须被 .config 选中 =====
           # OpenWrt subdir.mk 只为 $(package/builddirs) 里的路径生成
           # package/<path>/compile 目标；builddirs 由 .packagedeps 的

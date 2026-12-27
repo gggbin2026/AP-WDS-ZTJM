@@ -1,13 +1,13 @@
-# 累计补丁包 · R400（唯一补丁交付物）
+# 累计补丁包 · R402（唯一补丁交付物）
 
 ## 核验结果
-已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R400 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
+已核验台账：R381 共 1 个补丁包未提交（R381 累计补丁（待上传））。本次累计补丁已把这些轮次与 R402 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。 基线 R357 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。
 
-> 已核验：R381 累计包尚未单独提交；R382~R399 由本次 R400 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R400（含 #58 实证根修：删 make -n 自伤断言 / 静态三查 / 单包口径 / 编译错误可见、#57 编译失败收口、逐行核验优化、WDS 点测速即出真值、主件补写前置、装后契约自检、文件传输入口、双零归一、boot 分段容错、wifi config 无线兜底、装包零 clash、CN、上海时区、浏览器时间不回弹、AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包到主题仓即可；需推 v* 重跑。本轮未动接线主件，6.18 主件沿用 R396 的 sha 95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1 与 ci-gate 锚点；5.4 仓零脚本覆盖；两仓文件零改动。
+> 已核验：R381 累计包尚未单独提交；R382~R401 由本次 R402 累计补丁一并覆盖。基线保守保持 R357，本次唯一累计补丁已把 R381~R402（含两后台合一：单一入口 / 切换模式页签 / 高级设置页签 / 12 页同步 / 第 111 项护栏、#59 missing separator 根修与第 110 项前窗合仓验收、#58 自伤断言根修、#57 编译失败收口、逐行核验优化、WDS 点测速即出真值、主件补写前置、装后契约自检、文件传输入口、双零归一、boot 分段容错、wifi config 无线兜底、装包零 clash、CN、上海时区、浏览器时间不回弹、AP+MAC）与基线到现行未覆盖项一并叠加，只传本次这一个补丁包到主题仓即可；需推 v* 重跑。本轮未动接线主件，6.18 主件沿用 R396 的 sha 95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1 与 ci-gate 锚点；5.4 仓零脚本覆盖；两仓文件零改动。
 
 ## 口径
-- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R400`
-- 累计 = diff(基线, 当前轮) 的 **86 个改动 + 56 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R402`
+- 累计 = diff(基线, 当前轮) 的 **86 个改动 + 60 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -115,6 +115,7 @@ package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm
 package/ztjm-suite/files/usr/lib/ztjm/ztjm-install-settle.sh
 package/ztjm-suite/files/usr/sbin/ztjm-fix-ui
 scripts/__pycache__/sign-release.cpython-312.pyc
+scripts/check-makefile-tabs.py
 scripts/verify-any-openwrt-e2e.py
 scripts/verify-any-openwrt-install.sh
 scripts/verify-firstboot-chain.sh
@@ -157,6 +158,9 @@ scripts/verify-r397-speed-ready.sh
 scripts/verify-r398-ui-config-polish.sh
 scripts/verify-r399-ci-build-gates.sh
 scripts/verify-r400-ci-rootfix.sh
+scripts/verify-r401-makefile-tabs.sh
+scripts/verify-r401-preflight-e2e.sh
+scripts/verify-r402-unified-backend.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```
@@ -201,5 +205,5 @@ scripts/verify-ui-entry-routing.sh
 
 ## 用法
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
-`python3 scripts/gen-cumulative-patch.py --mark-uploaded R400` 把台账推进到本轮，
+`python3 scripts/gen-cumulative-patch.py --mark-uploaded R402` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。

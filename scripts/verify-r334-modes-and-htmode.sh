@@ -42,13 +42,13 @@ chk(len(PAGES)==12 and set(GRP)=={'admin','wds','ap'} and all(len(v)==4 for v in
 chk(all(('data-ztjm-scope="%s"'%p) in s for p,v in GRP.items() for f,s in v),
     '12 页 body 全部有 data-ztjm-scope（JS 作用域判定依据）')
 adm_ok=all(s.count('data-ztjm-role=')==3 and all(('data-ztjm-role="%s"'%m) in s for m in ['master','client','ap'])
-    and '模式选择（全部切换，仅本页）' in s for f,s in GRP['admin'])
+    and 'data-tab="mode"' in s and 'data-pane="mode"' in s for f,s in GRP['admin'])
 wds_ok=all(s.count('data-ztjm-role=')==2 and 'data-ztjm-role="master"' in s
     and 'data-ztjm-role="client"' in s and 'data-ztjm-role="ap"' not in s
     and 'WDS 主客切换（不切 AP）' in s for f,s in GRP['wds'])
 ap_ok=all('data-ztjm-role=' not in s for f,s in GRP['ap'])
 chk(adm_ok and wds_ok and ap_ok,
-    '按钮矩阵：后台 3 个全切（仅本页）/ WDS 界面 2 个主↔客（无切 AP）/ AP 界面 0 个（无切 WDS）')
+    '按钮矩阵：后台「切换模式」页签 3 个全切 / WDS 界面 2 个主↔客（无切 AP）/ AP 界面 0 个（无切 WDS）')
 chk(all(k in J for k in ['var ALLOWED = { admin: [\'master\', \'client\', \'ap\'], wds: [\'master\', \'client\'], ap: [] }',
     'data-ztjm-scope','var ok = ALLOWED[SCOPE] || []','if (!permit)','此页面不允许该切换','fail-closed',
     '模式已自动保存','rebootToApply']),

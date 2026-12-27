@@ -32,7 +32,7 @@
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
     <!-- R364：AP 界面与 WDS 界面之间零按钮。这里只留本页模式的只读状态徽章，
-         不放 WDS 主/客户端切换按钮；模式切换只在系统后台进行。 -->
+         不放 WDS 主/客户端切换按钮；模式切换只在系统后台「切换模式」页签进行。 -->
     <div class="uf-segmented" role="group" aria-label="运行模式">
       <span class="uf-seg is-on" data-mode-pill="AP" aria-pressed="true">AP</span>
     </div>
@@ -58,8 +58,7 @@
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" class="is-on" data-icon="▣">AP 接入点</a>
-    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙">系统后台</a>
-    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮），需登录；与「系统后台」职责不同，不重复">高级后台</a>
+    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙" title="系统后台（含切换模式与高级设置，已合并为一个入口）">系统后台</a>
     <!-- ===== R327 统一组件②：工具按钮，全项目只此一套（仅保留 3 个真实可用工具，上下铺开） ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">工具</div>

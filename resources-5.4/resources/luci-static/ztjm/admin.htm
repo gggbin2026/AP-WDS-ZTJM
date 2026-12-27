@@ -31,7 +31,7 @@
     <button class="cfg-dirty" type="button" data-cfg-dirty title="未保存的配置修改，点击前往保存">未保存 0 条</button>
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap is-neutral">系统后台</span></div>
-    <p class="uf-note">两个入口不重复：<b>系统后台</b>（本页）管模式切换、配置修改与保存；<b>高级后台</b>是 OpenWrt 系统界面（LuCI，固件仓原生皮），做原生高级设置。两者职责不同，不是两套重复界面。</p>
+    <p class="uf-note">一个后台：<b>系统后台</b>（本页）管模式切换、配置修改与保存；<b>切换模式</b>页签集中放 AP / WDS 主 / WDS 客三键；<b>高级设置</b>页签收拢 OpenWrt 系统界面（LuCI，固件仓原生皮）与文件传输。不再有第二个并列后台入口。</p>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
 </header>
@@ -56,8 +56,6 @@
     <a href="/luci-static/ztjm/ap.htm" data-icon="▣">AP 接入点</a>
     <a href="/luci-static/ztjm/wds.htm" data-icon="⇄">WDS 网桥</a>
     <a href="/luci-static/ztjm/admin.htm" class="is-on" data-icon="⚙">系统后台</a>
-    <a href="/cgi-bin/luci/admin/system/filetransfer" id="ztjmFileTransfer" data-icon="⇅" style="display:none" title="固件仓已装文件传输插件时，由界面能力探测命中后显示">文件传输</a>
-    <a href="/cgi-bin/luci/" data-icon="⚙" title="高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮），需登录；与「系统后台」职责不同，不重复">高级后台</a>
     <nav class="uf-side-menu" role="tablist" aria-label="后台菜单">
       <button class="uf-side-btn is-on" data-tab="ov" data-icon="◉">总览</button>
       <button class="uf-side-btn" data-tab="net" data-icon="⊞">网络</button>
@@ -66,11 +64,8 @@
       <button class="uf-side-btn" data-tab="cfg" data-icon="✎">配置</button>
       <button class="uf-side-btn" data-tab="svc" data-icon="▤">服务</button>
       <button class="uf-side-btn" data-tab="log" data-icon="≡">日志</button>
-      <div class="uf-side-group">模式选择（全部切换，仅本页）<br><small>切换即自动保存并重启生效，再输入 IP 即进对应模式界面</small></div>
-      <button class="uf-side-btn uf-side-role" data-ztjm-role="master" data-icon="⇄">WDS 主模式</button>
-      <button class="uf-side-btn uf-side-role" data-ztjm-role="client" data-icon="⇇">WDS 客户端</button>
-      <button class="uf-side-btn uf-side-role" data-ztjm-role="ap" data-icon="▣">AP 接入点</button>
-      <button class="uf-side-btn" data-ztjm-confirm data-icon="✓">确认连接正常</button>
+      <button class="uf-side-btn" data-tab="mode" data-icon="⇄">切换模式</button>
+      <button class="uf-side-btn" data-tab="adv" data-icon="⚙">高级设置</button>
     </nav>    <!-- ===== R327 统一组件②：工具按钮，全项目只此一套（仅保留 3 个真实可用工具，上下铺开） ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">工具</div>
@@ -324,6 +319,32 @@
           <button class="uf-btn" id="btnLogRefresh">刷新</button>
         </div>
         <div class="logbox" id="tblLog"><div class="td-na">--</div></div>
+      </div>
+    </section>
+    <!-- R402：系统后台与高级后台合一；模式切换收成独立页签（原侧栏三键迁入） -->
+    <section class="uf-pane" data-pane="mode">
+      <div class="uf-card">
+        <h3 class="uf-card-h">切换模式 <span class="uf-hint">点即自动保存并重启一次生效</span></h3>
+        <p class="uf-note">切 WDS 客后本机 IP 变 172.10.10.242/22，请用 http://172.10.10.242 访问；AP 模式需局域网有 DHCP 服务（本机不发 DHCP）。重启后再输入 IP 即进对应模式界面。</p>
+        <div class="uf-row-btn">
+          <button class="uf-side-btn uf-side-role" data-ztjm-role="ap" data-icon="▣">AP 接入点</button>
+          <button class="uf-side-btn uf-side-role" data-ztjm-role="master" data-icon="⇄">WDS 主模式</button>
+          <button class="uf-side-btn uf-side-role" data-ztjm-role="client" data-icon="⇇">WDS 客户端</button>
+        </div>
+        <div class="uf-row-btn">
+          <button class="uf-side-btn" data-ztjm-confirm data-icon="✓">确认连接正常</button>
+        </div>
+      </div>
+    </section>
+    <!-- R402：高级后台不再独立成页，收成系统后台一个页签 -->
+    <section class="uf-pane" data-pane="adv">
+      <div class="uf-card">
+        <h3 class="uf-card-h">高级设置 <span class="uf-hint">OpenWrt 系统界面（LuCI，固件仓原生皮）</span></h3>
+        <p class="uf-note">原生高级设置与文件传输插件都在本页进入；需登录，固件仓原生皮不归一、不重复造界面。</p>
+        <div class="uf-row-btn">
+          <a class="uf-btn" href="/cgi-bin/luci/" data-icon="⚙">打开高级设置</a>
+          <a class="uf-btn" href="/cgi-bin/luci/admin/system/filetransfer" id="ztjmFileTransfer" data-icon="⇅" style="display:none" title="固件仓已装文件传输插件时，由界面能力探测命中后显示">文件传输</a>
+        </div>
       </div>
     </section>
   </main>

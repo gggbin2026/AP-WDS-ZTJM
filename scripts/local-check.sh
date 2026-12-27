@@ -281,12 +281,13 @@ for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.1
       && grep -q 'data-k="wireless.snr_db"' "$f" && grep -q 'data-bar="quality"' "$f" \
       && grep -q 'data-ztjm-syspass' "$f" && grep -q 'data-tool=' "$f" \
       || { echo "FAIL $f 缺搜索密码/Ping/链路状态字段/工具"; fail=1; } ;;
-    *admin.htm|*admin.ut) grep -q 'uf-side-menu' "$f" && grep -q '模式选择（全部切换，仅本页）' "$f" \
-      || { echo "FAIL $f 缺左侧菜单"; fail=1; } ;;
+    *admin.htm|*admin.ut) grep -q 'uf-side-menu' "$f" && grep -q 'data-tab="mode"' "$f" \
+      && grep -q 'data-tab="adv"' "$f" && ! grep -q '>高级后台</a>' "$f" \
+      || { echo "FAIL $f 缺左侧菜单/切换模式与高级设置页签"; fail=1; } ;;
   esac
   N=$((N+1))
 done
-echo "OK  $N 份页面结构齐（连接用户/Ping/运行时长/左侧菜单/链路状态）"
+echo "OK  $N 份页面结构齐（连接用户/Ping/运行时长/左侧菜单与 R402 双页签/链路状态）"
 # 互进口径：侧栏也不得出现对方链接
 for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.18 -name 'ap.htm' -o -name 'ap.ut'); do
   grep -q 'wds.htm' "$f" && { echo "FAIL $f 有 WDS 入口"; fail=1; }
@@ -1300,6 +1301,12 @@ echo "== 107. R399 CI 编译门禁与 #57 失败收口 =="
 sh scripts/verify-r399-ci-build-gates.sh || fail=1
 echo "== 108. R400 CI 自伤断言根修与编译错误可见 =="
 sh scripts/verify-r400-ci-rootfix.sh || fail=1
+echo "== 109. R401 Makefile install 块 TAB 根修 ="
+sh scripts/verify-r401-makefile-tabs.sh || fail=1
+echo "== 110. R401 前窗合仓验收（准备步+编译步全链演练）=="
+sh scripts/verify-r401-preflight-e2e.sh || fail=1
+echo "== 111. R402 两后台合一与页签配对 ="
+sh scripts/verify-r402-unified-backend.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

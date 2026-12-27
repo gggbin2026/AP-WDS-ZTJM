@@ -42,7 +42,14 @@ for gn,base,fs in G:
     if 'ap.htm' in w or 'data-ztjm-role="ap"' in w: bad.append(gn+' WDS 页混入 AP 按钮')
     for nm,t in [('AP',a),('WDS',w),('后台',adm)]:
         if 'admin.htm' not in t: bad.append(gn+' '+nm+' 页缺系统后台入口')
-        if '/cgi-bin/luci/"' not in t: bad.append(gn+' '+nm+' 页缺高级后台按钮')
+        # R402：系统后台与高级后台合一，AP/WDS 页只留一个入口且零 /cgi-bin/luci 并列链接；
+        # 高级功能收进 admin 的 adv 页签（打开高级设置按钮仍指向 /cgi-bin/luci/）。
+        if nm in ('AP','WDS') and ('/cgi-bin/luci/' in t or '>高级后台</a>' in t):
+            bad.append(gn+' '+nm+' 页仍有并列高级后台入口')
+        if nm=='后台' and ('data-pane="adv"' not in t or '打开高级设置' not in t):
+            bad.append(gn+' 后台缺高级设置页签')
+        if '已合并为一个入口' not in t and '一个后台' not in t:
+            bad.append(gn+' '+nm+' 页缺 R402 合一口径说明')
     if 'ap.htm' not in adm or 'wds.htm' not in adm: bad.append(gn+' 后台未同时放行 AP/WDS')
     if 'data-ztjm-role="ap"' not in adm: bad.append(gn+' 后台缺三模式切换枢纽')
 chk(not bad,'9 份页面副本：AP/WDS 零跨模式按钮 + 各有高级后台/系统后台 + 后台唯一枢纽 '+str(bad))
@@ -132,7 +139,7 @@ finally: shutil.rmtree(T,ignore_errors=True)
 # ---- 7. 文档与不变量 ----
 chk(os.path.isfile(LIST) and 'R385 定稿' in rd(LIST),'最新配置与设置清单 R385 在位')
 chk('## 🟢 R385 本轮修复介绍' in RM and '高级后台' in RM,'主页 R385 修复介绍在位')
-chk('## R385 ·' in LG and '| R385 | 现行 |' in LG and '## R387 · 唯一日志（现行）' in LG,
+chk('## R385 ·' in LG and '| R385 | 现行 |' in LG and '## R402 · 唯一日志（现行）' in LG,
     '唯一日志 R385 要点 / 变更历史 / 现行节')
 chk('R385' in rd('scripts/gen-release-notes.sh'),'发版说明同步 R385')
 chk('verify-r385-ui-and-unsaved-guard.sh' in rd('scripts/local-check.sh'),'第 93 项护栏已挂 local-check')

@@ -76,11 +76,14 @@ pages=[p for base,e in [('package/luci-theme-ap-wds-ztjm/files/www/luci-static/z
         ('resources-5.4/resources/luci-static/ztjm','.htm'),
         ('resources-6.18/resources/luci-static/ztjm','.ut')]
        for p in glob.glob(base+'/*'+e) if p.split('/')[-1].split('.')[0] in ('ap','wds','admin')]
-hits=[p for p in pages if '高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮）' in rd(p) and '职责不同，不重复' in rd(p)]
-chk(len(hits)==12,'12 份页面副本（4 目录 × ap/wds/admin）高级后台 title 全写明固件仓原生皮与「职责不同，不重复」：%d'%len(hits))
+hits=[p for p in pages if '>高级后台</a>' not in rd(p)
+      and (('已合并为一个入口' in rd(p) and '系统后台' in rd(p)) if not p.split('/')[-1].startswith('admin.')
+           else ('一个后台' in rd(p) and 'data-tab="adv"' in rd(p) and '高级设置' in rd(p)))]
+chk(len(hits)==12,'12 份页面副本（4 目录 × ap/wds/admin）R402 合一口径：零并列高级后台 / 唯一系统后台入口 / admin 内高级设置页签：%d'%len(hits))
 adm=[p for p in pages if p.split('/')[-1].startswith('admin.')]
-chk(len(adm)==4 and all('两个入口不重复' in rd(p) and '系统后台' in rd(p) and '高级后台' in rd(p) for p in adm),
-    '4 份 admin 页（含 6.18 .ut）均有一行分工说明，回答「是不是重复了」')
+chk(len(adm)==4 and all('一个后台' in rd(p) and '切换模式' in rd(p) and '高级设置' in rd(p)
+    and '不再有第二个并列后台入口' in rd(p) for p in adm),
+    '4 份 admin 页（含 6.18 .ut）均有一行 R402 合一说明，回答「是不是重复了」')
 # ---- 4. R374 模板仍在（皮肤有落点）+ 两仓零动作 ----
 chk(os.path.isfile('package/ztjm-suite/files/usr/lib/lua/luci/view/themes/ztjm/header.htm'),
     'R374 themes/ztjm/header.htm 随包，mediaurlbase 归一后 Lua dispatcher 找得到')

@@ -31,10 +31,12 @@ chk(all('rel="icon" href="data:image/svg+xml,' in rd(p) and "rel=\"icon\"" in rd
 chk(all('meta[name="theme-color"]' in rd(p) and "#f4f6f8" in rd(p) and 'setAttribute(\'content\'' in rd(p) for p in JS),
     '3 份 JS 的 wireTheme 深浅切换同步 theme-color（只改属性、零重绘）')
 # ---- 2. 逐句文案：过期口径与内部轮次零残留 ----
-chk(all('高级后台 = OpenWrt 系统界面（LuCI，固件仓原生皮）' in rd(p) and 'ZTJM 皮肤' not in rd(p) for p in PAGES),
-    '12 页高级后台 title 改为固件仓原生皮（R395 双零归一后 R392 旧口径已过期）')
-chk(all('两个入口不重复' in rd(p) and 'R392 两个入口' not in rd(p) and '套同一套' not in rd(p) for p in ADMIN),
-    '4 份 admin 分工说明：保留「两个入口不重复」、去掉轮次前缀与过期皮肤说法')
+chk(all('>高级后台</a>' not in rd(p) and 'ZTJM 皮肤' not in rd(p)
+        and '职责不同，不重复' not in rd(p) for p in PAGES),
+    '12 页 R402 合一：零并列高级后台链接 / 零旧职责口径 / 零过期 ZTJM 皮肤说法')
+chk(all('一个后台' in rd(p) and '不再有第二个并列后台入口' in rd(p)
+    and 'R392 两个入口' not in rd(p) and '套同一套' not in rd(p) for p in ADMIN),
+    '4 份 admin 合一说明：一个后台 + 两页签分工，零旧双入口说法')
 chk(not any(re.search(r'title="R\d{3}',rd(p)) for p in PAGES),
     '页面 title 属性零内部轮次前缀（鼠标悬停不露开发编号）')
 chk(all('本界面任何修改保存，需先正确登录系统后台后才能修改和保存。' in rd(p) for p in PAGES),
