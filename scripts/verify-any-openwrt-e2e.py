@@ -168,7 +168,7 @@ exit 0
     chk('brightness' not in E and '/sys/class/leds' not in E,'实桩 G①：主题包零 LED sysfs 写者（灯色归固件仓）')
     C=rd(RO+'etc/config/ztjm'); chk("option ntp '172.10.10.254'" in C,'实桩 G①：NTP .254 口径未漂移')
     chk('DEPENDS:=+uci' in rd('package/ztjm-suite/Makefile'),'实桩 G②：唯一硬依赖仍为 uci')
-    chk('opkg install --force-reinstall --force-overwrite' in rd('scripts/ztjm-install-offline.sh'),'实桩 G②：luci-base 冲突用 --force-overwrite 精准解')
+    chk('opkg install "$PKG"' in rd('scripts/ztjm-install-offline.sh') and '零 clash' in rd('scripts/ztjm-install-offline.sh'),'实桩 G②：R408 包内不装 /www/index.html → opkg 零参数零 clash，不再 --force-overwrite')
     chk('entry_ready_check' in E.split('\trefresh)')[1].split('\n\t*)')[0],'实桩 G③：refresh 分支运行期入口自愈在')
     print('\n===== 端到端实桩：'+('全过' if ok else '有 '+str(len(problems))+' 项 FAIL')+' =====')
     for p in problems: print('  - '+p)

@@ -1315,6 +1315,8 @@ echo "== 114. R406 六段式固件镜像命名与主题包名的命名域边界 
 sh scripts/verify-r406-naming-boundary.sh || fail=1
 echo "== 115. R407 刷机后接线与取数依赖材料核验 ="
 sh scripts/verify-r407-wiring-materials.sh || fail=1
+echo "== 116. R408 普通 OpenWrt 一次性安装 / 真值 / 零报错 ="
+sh scripts/verify-r408-any-openwrt-once-install.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

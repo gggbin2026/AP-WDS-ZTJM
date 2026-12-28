@@ -1,12 +1,13 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 276
+文件数: 278
    53158  34ba3a9cab543f94939e59b70df0c55ea9c1a3368c74df204116b3004161b8b5  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-   92422  7efb4ef39f1ff5098b0ed333c72dfee3e16fbc838becb714115c26e66fbf47aa  README.md
+   92832  dd8e0cb4bb19953b6d601d0a51871708151a8a17e9a9bfccde57500fdca57d40  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
     8183  792e13f8d069ca4cc829812c0851ccdd2461029fc094150adf3d49843ab2a056  docs/R405-三模式与取数总览表.md
     7842  aabc244679384479f7e114bb1a0641aeb247513a81d1880b4bb23ef9d51fdc2b  docs/R405-主题仓职责与取数调用边界.md
+    7367  02bc4009f23e10a7a8d4c197fe22c27ebffd95d5759ecb98166a74a46dab13cb  docs/R408-普通系统一次性安装口径.md
   643620  42b829652bd63bee5c95260e32c8fb2d889490edae93a383ece74a448519d4da  docs/screenshots/AP界面-浅色.png
   755190  ca60d5461842dcb8561b9d8e228397c7ade770af228a4c95e84c0c433a8a5ebe  docs/screenshots/AP界面-深色.png
   525321  bac788e58921aa8b058080a2b9d05cd24a747107cf43e6b79c75167deec266ef  docs/screenshots/R405-AP界面-深色.png
@@ -21,7 +22,7 @@
   107226  8d266b27f968582ad39bfea28c93da0f6001a6d88b8e1bbc0a90801cd974cc66  docs/screenshots/信号三色条-局部高清.png
   121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
   256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
-    6828  62df63af6f79d59cf9aa1d4a29ec902f2aa19b5c72b18b980205a9c8538f7779  docs/三包分模式架构-现行口径.md
+    7056  e3dd4c9269f37b32d350876cf997ee842f3dd39afff56ff3f0bc51c6157a1d5b  docs/三包分模式架构-现行口径.md
     2287  3739cf30a6bc1357eb0075652947fb9a6474a6452c45ef8313156816ea6a20a8  firmware-integration/5.4/nwrt/scripts/ci/sync-ztjm-theme.sh
    21366  4b9aa01982baf2225803dab2311713c1b2f74af7feaeb5d69c379291ad8613f2  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
     1780  ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
@@ -29,7 +30,7 @@
     5274  24d64e1a674d976bf5cf8ecadfadd5b32b758e1b7f6307b2bf663f7d4eb9467e  firmware-integration/R404-6.18固件仓修复意见.md
     5969  6af2f0c0eb75fe4ace0514325976cccd3ec329be3d3244c9e73e6e2e806416c1  firmware-integration/R405-分模式三包对接意见.md
     6256  6b248431a611bfcd784f9ec0649cc835ff6ecf3e69c8110383e9ffdd71c70c42  firmware-integration/R406-六段式命名建议-主题仓逐条处置.md
-    9143  2c537836382328f2cdc4df4e10d8ae80d16ea3e427377d51df166ce6ecaaed78  firmware-integration/R407-刷机后接线与取数依赖核验表.md
+    9337  4480136288d030cc8ca7ad0b304a1bb37910f564620cb1a2b20919e87bf9bd02  firmware-integration/R407-刷机后接线与取数依赖核验表.md
    15524  590eb0075c5375945b13ae7d9ce117b93e01af48c707e0a2137fb029da4b717f  firmware-integration/README.md
     5129  5069a0005c732c53272d05dcb53f22625798d1a691f3b210c22500aad111100a  firmware-integration/出厂配置口径-R326.md
     5552  e1096742e9bc858d43d4bdb982a1a004bd4b60be160e48c77cdbf55fea22ada0  firmware-integration/备份配置差异对照-R384.md
@@ -176,14 +177,14 @@
     6435  78bac6eade0907d49badf778d9331546cb44deb42035438d577dce7f3310fd86  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
     6975  bf6abd3d345b2201e791baa165c28d2ae33e00b94fe70a9f5805c3d08624d407  scripts/gen-cumulative-patch.py
-   60257  ebad8575fec1d03d2c96ca1579d064f2eb685f2fc9b8cef07184d96380c43559  scripts/gen-release-notes.sh
-   81076  e4ecf61f1f3f37ba0aabd4c46ce559f04e03ae80420387b6ec9b37672e364200  scripts/local-check.sh
+   61483  de81e4862c71ab388be88db13f4611cf33424d2f6727a8245d60b45a82c1d18a  scripts/gen-release-notes.sh
+   81211  13c7f1cf90ecc48ac5b0b8572d4c62de78a89dc632f35d326b3cf21fb555cbc7  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
    13230  1a7658e6929c541bdfbf5d3e84328b49179e47541dcb4d3ea213d06c81ad4d90  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
     8993  174c8709f1e6023f3405c40ebe5abd6ccfe00e909674d199c1c5ed923ce11e21  scripts/sign-release.sh
-   12836  d01cd2a23a30158550e770a6392464b6faab46c7c16f5ab56eb907ce2d977f56  scripts/verify-any-openwrt-e2e.py
-   10091  4f29758161f2b9b548925e552dbd4d7665246915b937a0bc5774d8d1a8f04ed3  scripts/verify-any-openwrt-install.sh
+   12905  eba249e6d1afa849f41d782b2cd469e7d6cdde383c6923fdf6688e52d2133cb2  scripts/verify-any-openwrt-e2e.py
+   10086  166e31d6a98d88442ed2ac0579ad363fbd48e6ea775609b0943217d57f498cf5  scripts/verify-any-openwrt-install.sh
    12214  2f403041407da5f60299312810637b947ea7ee15761c0e6c4e0c0338d8abae7a  scripts/verify-build-cache.sh
     5151  64e6138c5063525e4b1281f3cc3c567a328125bdf77db5e1fc4c2b5e0f0a7e0b  scripts/verify-build-chain.sh
    11544  24f6e775e41ec5e56ae8f805a8727c61c6c43dab5c7940b81903cbb415d0f6d2  scripts/verify-config-editor.sh
@@ -204,7 +205,7 @@
    16639  f394595be403ee04fd2ea53bed367d72f141a725309fd349a7e0af4f7a9fc9a7  scripts/verify-kernel-format-separation.sh
    12059  ce92fb685bcb90795ee0a14afadd9993c32e6bd10b99e01fe33d80268976ee17  scripts/verify-legacy-ip-fallback.sh
    10143  a02dd68b268d8ae83c52f00382ac15421469838b8722951088ed9dda1539ad77  scripts/verify-offline-boot-ip.sh
-    8237  bb9e87712a567ec577dea30ee72a250ecf8dafff4b4417fae94310e89ed9c1d5  scripts/verify-offline-install.sh
+    8413  c083fc2b0e65d39446fc706eacbda766dd20d71e4d656904ca5a34e55becd794  scripts/verify-offline-install.sh
     9090  42e9d90943ca4e421726b4aa6612c4ed43101226c1c4d8fecc891f496fe0d39f  scripts/verify-ownership-and-dedup.sh
     7215  a499efe74b2ce8b38ecb1624bd1516428b0354d78517389549916332097503ac  scripts/verify-package-magic.py
     7546  804727e763d8e39f0ec632657810ba25eb21bf0c9cf2aabb212a848730311a61  scripts/verify-package-naming.sh
@@ -212,7 +213,7 @@
    11177  409c7fb67a9681f7211aa2d431651892b539286c824917443f330c4b622499ff  scripts/verify-post-cover.sh
    13345  964d3183064f317cb9eefb680500b81f25db57c7781f305712762ff65cb79dd5  scripts/verify-public-usage.sh
     5662  1bd282645d1d84d0dc1b7ccb916767f1387e8898c6ec15bb2c8f4dcf3fca9c58  scripts/verify-r312.sh
-   11360  67782cc6c7f2bd3f5afec0db36271d7e1f58d5ce1049cc939b62c7dff3727cae  scripts/verify-r317.sh
+   11410  fe56abd89a90f22952fa03eac5d85c2060d1c51745885eac43993ffabedb1f64  scripts/verify-r317.sh
    13914  da71718ef514751576e11b88b4a17806910170f162357b9368c64d2166c8cab2  scripts/verify-r333-consolidation.sh
    13987  230b9ddc8d320168520ff18ec2402b0c5eab986462d657e459276e3512c8c324  scripts/verify-r334-modes-and-htmode.sh
    18409  4ce5a1984b05c4c4c191afa0ad55ffa91b3477c7d04dd9338e25024662c03614  scripts/verify-r335-ntp-correction.sh
@@ -226,12 +227,12 @@
     2534  9195726bee179fe7a66ad46662289df5b1b764c93abb1ab29361cd90907cf62d  scripts/verify-r374-luci-theme-template.sh
     2465  58e06bff2d2195b15dbaec359892df119aec83da03c2bb2efd5096307d32c789  scripts/verify-r375-luci-boundary.sh
     5735  67571bf1f04d29e79431596b521039e3ba20be71e63a81fb2b635b0a596d0bfb  scripts/verify-r376-lan-landing-selfheal.sh
-    5856  abe9e233263cda40a71fbd45b9eaeee794047d5a90beb4b56efd63a38aed420f  scripts/verify-r377-force-overwrite.sh
+    6035  767ac06c1b088a1b5ec52b561a8c44c131d5660f8c77aa12566f76702d589bb7  scripts/verify-r377-force-overwrite.sh
     6103  c9e69feeb2e5f07786f5e8ab4bd38e8e35a6b845b2341b3510e3b3c61cacdf9e  scripts/verify-r378-dualband-radio.sh
     8222  26cd97fbc8bc631e5d5961f9f2ffe8af3b5155a2c09e2c4187bd4ff1ab069c21  scripts/verify-r379-login-handoff.sh
     6942  66140e541a719cdbf65f1a918f7f070d2c98dd55a6d03b521db400a7600d722b  scripts/verify-r380-entry-runtime-guard.sh
     1066  41ab814d43592d18d556720b1f33f05687a3dadb8c04af7ce78aaef5c5a56db2  scripts/verify-r381-e2e-install.sh
-    3134  aba32d2f8b38dbfab16d1883392eb3674667228b443cdffcbc188abacc08f555  scripts/verify-r382-apk-trust.sh
+    3166  8a7c79faf14555d79308de0434229e4537624db090b069c6c3456e2e660e867a  scripts/verify-r382-apk-trust.sh
     5813  f4baf9fbb451ee1d20be5fe98586a85e2290930f55758b4f05da77fc3cbc6354  scripts/verify-r383-zero-command-install.sh
     6622  b0efc0b37548809f0996fe7c5f0cf6bb65b7c667763fe5a020024eaaf42173b3  scripts/verify-r384-baseline-align.sh
    10934  244a68dedce1363bc71e6ec4444a91510d2823a69d7561edbc5c2737adf70865  scripts/verify-r385-ui-and-unsaved-guard.sh
@@ -257,10 +258,11 @@
    10609  e4ccd8ab4255c5e7b0ea932d2f1d38cb5502bd712a945169a145871d8515e9d7  scripts/verify-r405-mode-packages.sh
     5587  2a9bc55738d2d15c3706af47102700acf10b13938f415e30b7b8bb9022bad7f1  scripts/verify-r406-naming-boundary.sh
     4358  7dedf7d31eb3ea4089c2ae9804d4d6590e8c8c9d143f682266be4a57278e8580  scripts/verify-r407-wiring-materials.sh
+    7923  c340bdd03073b4966144cde3023593569771fec4ad07e150d6f803852afb935d  scripts/verify-r408-any-openwrt-once-install.sh
     5728  ad86d4ba5294bd978ee16db9ce298ab7b9f7dc4d35e605e9cf89b82650d6c984  scripts/verify-readme-front.sh
     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
    21621  145637a378ad5fb8a8fa8fae24495a2f8d757838f18155866a2c91888fa5a6c2  scripts/verify-release-magic.sh
-    7305  60ba790646aa9565c5c927337c18b80d29771975d05403c14fcb9dad64a3fb38  scripts/verify-release-notes.sh
+    7461  0bf284cf5145e25eb44ab3af550fbdbd6f6e6ae7da900d7ae937ff23b41aac4b  scripts/verify-release-notes.sh
     4562  bbe71b21a0db03aa84e6eb8beead912426ed07f84fd78db0294c447779b49989  scripts/verify-single-log.sh
    10706  0fd9287e289ba626d41a4d0efc31087ec3e66ae7dd032460f4d18b21c45a9e8a  scripts/verify-single-package.sh
     9157  b85dc6035995f0755661f64916fedfad02d46e72ee301110a9c872da968f489a  scripts/verify-standalone-install.sh
@@ -271,10 +273,10 @@
     7447  dc78f490892c3c78c36ec2f8825e9c09e21d59a04ff756e23d9c8409f07712ad  scripts/verify-ui-wording.sh
     9416  9b0cc6f5f0dafd28f7a0683042d16737093966b82ee297fae7f2acb5455dd17c  scripts/verify-version-adapt.sh
    26240  74f71499c1e029161bf55b4beff3ef41df18d1821edbafc18bd99e090ff6101a  scripts/verify-version-band.sh
-   10168  3365fdaf14444fe641fe2b1f05178b2e417fe3ff935cfc984ed883f91be34d0f  scripts/ztjm-install-offline.sh
+   10861  89ec71569587f69c88c20e229bc12ba5704d1e83bff423b85c862062cadb4e60  scripts/ztjm-install-offline.sh
    14276  71f4e2158c1eb3fc1d0ec57bf7be90fc407b7ca123548159e483a7e696d3b17b  scripts/ztjm-latest-fetch.sh
     6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
-  360712  2ed11f97b79d806a28958b36aca18791e8c3426d88bc10db3cb719b6ed74ec7c  修改日志.md
+  364569  2410ffef0544c931388755ea86f9119d60cfdc62b0aee9ec52b9ee8e1bfb4373  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 8965218
+原始总字节: 8987908

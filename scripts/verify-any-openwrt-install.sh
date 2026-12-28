@@ -109,7 +109,7 @@ chk('master|client|ap)' in ENG and 'apply_lan_baseline' in ENG and 'role-unconfi
     '模式引擎 CLI 可切 ap/master/client，且不依赖固件仓配置（首刷仅 LAN 基线）')
 
 # ---- 5. 离线安装器双格式实桩 ----
-for fmt,pkg in [('ipk','ztjm-suite_1.0.44-r1_all.ipk'),('apk','ztjm-suite-1.0.44-r1.apk')]:
+for fmt,pkg in [('ipk','ztjm-theme-ap_1.0.1-1_all.ipk'),('apk','ztjm-theme-ap-1.0.1-r1.apk')]:
     FT=tempfile.mkdtemp(prefix='ztjm-r366-inst-')
     os.makedirs(FT+'/bin'); os.makedirs(FT+'/tmp')
     open(FT+'/tmp/'+pkg,'wb').write(b'STUBPACKAGE')
@@ -150,12 +150,12 @@ for fmt,pkg in [('ipk','ztjm-suite_1.0.44-r1_all.ipk'),('apk','ztjm-suite-1.0.44
     out=r.stdout+r.stderr
     chk(r.returncode==0 and '安装完成' in out,
         '实桩 离线安装器 %s 格式：装完不报错'%fmt)
-    chk('装后自检' in out and '模式引擎: 在' in out and '收敛链已补跑一次' in out,
-        '实桩 %s：装后自检 + 收敛补跑 + 模式引擎可用'%fmt)
+    chk('装后自检' in out and '不写 uci' in out and '收敛链已补跑一次' not in out,
+        '实桩 %s：R408 装后自检 + 现行装完必读，不再补跑历史收敛链'%fmt)
     shutil.rmtree(FT,ignore_errors=True)
 
-chk('首刷输 IP 先显示登录界面' in INST and '保存重启后' in INST,
-    '安装器装完必读与 R365 首刷口径一致（登录页→后台→选模式重启后分流）')
+chk('/ztjm.html' in INST and '13 段真值' in INST and '不写 uci' in INST,
+    '安装器装完必读为 R408 现行口径（入口 / 真值 / 不写 uci）')
 chk('## R366' in LOG and '一个安装包' in LOG,
     '唯一日志只改增 R366 通用安装口径')
 

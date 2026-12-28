@@ -1,23 +1,29 @@
 #!/bin/sh
 # ============================================================
-# R361 · 一键离线安装器（普通下载自行安装唯一入口）
+# R408 · 普通 OpenWrt 一次性安装器（现行三模式主题包唯一照抄命令）
 # ------------------------------------------------------------
-# 解决：纯二层 AP/桥设备无外网出口时，apk add 会去拉 7 个 feed 索引，
-#   刷 "wget Operation not permitted / packages.adb unexpected end of file"；
-#   本地包又因未签名报 "UNTRUSTED signature"；个别 apk 环境没挂 .post-install
-#   导致装完不收敛。以前这些要用户手敲四步，现在一条命令全包。
+# 适用：任何已开机的普通 OpenWrt（21.02~24.10 用 .ipk / opkg，
+#       25.12+ 用 .apk / apk），不要求是主题仓对接的两个固件仓的固件。
 #
-# 用法（TTL 串口 / SSH 进系统后）：
-#   1) 离线：把 Release 的 ztjm-suite 大包与本机脚本丢进 /tmp，执行
-#        sh /tmp/ztjm-install-offline.sh
-#      （自动在 /tmp、/root、当前目录找 ztjm-suite*.ipk / ztjm-suite-*.apk）
-#   2) 指定文件：sh ztjm-install-offline.sh /tmp/ztjm-suite-1.0.38-r1.apk
-#   3) 设备能联网时直接给 URL：
-#        sh ztjm-install-offline.sh https://github.com/.../ztjm-suite-1.0.38-r1.apk
+# 解决三件让"装不上 / 装完看不到"的老问题：
+#   ① apk 本地包未预置信任锚 → UNTRUSTED signature；无外网时还会拉 feed 索引报
+#      "wget Operation not permitted / packages.adb unexpected end of file"；
+#   ② 一次装多个模式包 → 同名界面文件互相覆盖（clash / 进错界面），一次只装一个；
+#   ③ 装完不知道从哪进、数值为什么是 "--" → 装后自检 + 真值回显如实打印。
 #
-# 铁律：不写 uci、不碰口令、不改固件配置、不启常驻、不装其它包；
+# 用法（TTL 串口 / SSH / LuCI 上传后执行，任选其一）：
+#   sh /tmp/ztjm-install-offline.sh /tmp/ztjm-theme-ap_1.0.1-1_all.ipk
+#   sh /tmp/ztjm-install-offline.sh /tmp/ztjm-theme-wds-master_1.0.1-1_all.ipk
+#   sh /tmp/ztjm-install-offline.sh /tmp/ztjm-theme-wds-client-1.0.1-r1.apk
+#   sh /tmp/ztjm-install-offline.sh <包 URL>          # 设备能联网时
+#   sh /tmp/ztjm-install-offline.sh                  # 自动在 /tmp /root ./ 找唯一一个模式包
+# 选哪个包：按自己固件/期望的模式，从 latest-release.json 的 mode_packages
+#   或下载页取对应 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client` 资产。
+#
+# 铁律（R405 分工，安装器属 Release 资产、不进装机包）：
+#   不写 uci、不碰 /etc/shadow、不改 uhttpd、不改固件配置、不装其它包、不启常驻；
 #   /etc/apk/repositories 只备份 + 安装期临时停用 + trap 恢复（绝不永久清空）；
-#   公钥若随包提供则预置一次，以后装别的包也不用 --allow-untrusted。
+#   包内 11 个文件全是新路径、不装 /www/index.html → 零 clash，opkg 无需 --force-overwrite。
 # ============================================================
 export PATH=${ZTJM_INSTALL_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}
 REPOS=${ZTJM_APK_REPOS:-/etc/apk/repositories}
@@ -25,9 +31,9 @@ REPOSD=${ZTJM_APK_REPOSD:-/etc/apk/repositories.d}
 KEYS=${ZTJM_APK_KEYS:-/etc/apk/keys}
 TRUST_PUBKEY=0
 TRUST_MODE=opkg
-POSTINST=${ZTJM_POSTINST:-/usr/lib/ztjm/ztjm-postinst.sh}
 BAK=${ZTJM_APK_REPOS_BAK:-/etc/apk/repositories.ztjm-bak}
 WORK=${ZTJM_INSTALL_WORK:-/tmp/ztjm-install}
+PUBNAME=ztjm-release.rsa.pub
 
 say(){ echo "[ztjm-install] $*"; }
 die(){ echo "[ztjm-install] 错误: $*" >&2; exit 1; }
@@ -39,38 +45,52 @@ fetch(){
   return 1
 }
 
-# ---- 1) 定位安装包 ----
+# ---- 1) 定位安装包（一次只装一个模式包）----
 mkdir -p "$WORK" 2>/dev/null || die "建不了工作目录 $WORK"
 PKG=""
 case "${1:-}" in
   http://*|https://*)
     PKG="$WORK/$(basename "${1%%\?*}")"
     say "下载 $1"
-    fetch "$1" "$PKG" || die "下载失败（设备需能访问该地址；否则把包放进 /tmp 后不带参数重跑）"
+    fetch "$1" "$PKG" || die "下载失败（设备需能访问该地址；否则把模式包放进 /tmp 后带路径重跑）"
     [ -s "$PKG" ] || die "下载为空"
-    # 同名 sha256 资产可校验则校验，没有就继续（不联网也能装）
     if fetch "$1.sha256" "$PKG.sha256" 2>/dev/null; then
       W="$(awk '{print $1}' "$PKG.sha256" 2>/dev/null | head -1)"
       R="$(sha256sum "$PKG" 2>/dev/null | awk '{print $1}')"
       [ -n "$W" ] && [ "$W" = "$R" ] || die "SHA256 不符，拒绝安装"
       say "SHA256 校验通过"
     fi
+    # 同 Release 的 apk 原生签名公钥一并取（可选，不联网也能继续）
+    UBASE="${1%/*}"
+    fetch "$UBASE/$PUBNAME" "$WORK/$PUBNAME" 2>/dev/null || rm -f "$WORK/$PUBNAME"
     ;;
-  '') for d in /tmp /root .; do
-        for f in "$d"/ztjm-suite_*.ipk "$d"/ztjm-suite-*.apk; do
-          [ -f "$f" ] && [ -s "$f" ] && { PKG="$f"; break 2; }
-        done
-      done ;;
-  *) PKG="$1" ;;
+  *) if [ -n "${1:-}" ]; then PKG="$1"; else
+       FOUND=""
+       for d in /tmp /root .; do
+         for f in "$d"/ztjm-theme-*_*.ipk "$d"/ztjm-theme-*-*.apk; do
+           [ -f "$f" ] && [ -s "$f" ] || continue
+           FOUND="$FOUND $f"
+         done
+       done
+       N=0; for f in $FOUND; do N=$((N+1)); PKG="$f"; done
+       [ "$N" -eq 0 ] && die "找不到模式包：把对应 ztjm-theme-*.ipk / .apk 放进 /tmp 后重跑，或直接带包路径/URL"
+       [ "$N" -gt 1 ] && die "发现 $N 个模式包，一次只装一个：$FOUND（同名界面文件会互相覆盖；请按固件模式选一个）"
+     fi ;;
 esac
-[ -n "$PKG" ] && [ -f "$PKG" ] && [ -s "$PKG" ] || die "找不到安装包：把 ztjm-suite 大包放进 /tmp 后重跑，或直接把包路径/URL 作为参数"
+[ -n "$PKG" ] && [ -f "$PKG" ] && [ -s "$PKG" ] || die "安装包不存在或为空：$PKG"
 say "安装包: $PKG ($(wc -c < "$PKG" | tr -d ' ') B)"
-
 case "$PKG" in
   *.apk) FMT=apk ;;
   *.ipk) FMT=ipk ;;
-  *) die "扩展名不是 .apk / .ipk（5.4/24.10 下 .ipk，6.18/25.12 下 .apk，不要交叉）" ;;
+  *) die "扩展名不是 .apk / .ipk（21.02~24.10 下 .ipk，25.12+ 下 .apk，不要交叉内核格式）" ;;
 esac
+case "$(basename "$PKG")" in
+  ztjm-theme-ap_*.ipk|ztjm-theme-ap-*.apk) MODE=ap; PAGE=ap.htm; LABEL="AP 接入点" ;;
+  ztjm-theme-wds-master_*.ipk|ztjm-theme-wds-master-*.apk) MODE=wds-master; PAGE=wds.htm; LABEL="WDS 主模式" ;;
+  ztjm-theme-wds-client_*.ipk|ztjm-theme-wds-client-*.apk) MODE=wds-client; PAGE=wds.htm; LABEL="WDS 客户端" ;;
+  *) die "不是现行三模式主题包（ztjm-theme-ap / ztjm-theme-wds-master / ztjm-theme-wds-client）；ztjm-suite 合包为 R405 前历史归档，不再产出" ;;
+esac
+say "模式: $LABEL（$MODE）"
 
 # ---- 2) 安装期停用 feed 索引（备份 + trap 恢复，不永久清空）----
 REPOS_OFF=0
@@ -79,7 +99,6 @@ restore_repos(){
   [ "$REPOS_OFF" -eq 1 ] || return 0
   [ -n "$REPOS_BAK_TMP" ] && [ -f "$REPOS_BAK_TMP" ] && cp -f "$REPOS_BAK_TMP" "$REPOS" 2>/dev/null
   [ -n "$REPOS_BAK_TMP" ] && rm -f "$REPOS_BAK_TMP" 2>/dev/null
-  # R361：repositories.d 整目录暂存后 restore（先删空占位目录再移回原名）
   if [ "$REPOSD_OFF" -eq 1 ]; then
     [ -d "$REPOSD" ] && rm -rf "$REPOSD" 2>/dev/null
     [ -n "$REPOSD_TMP" ] && [ -d "$REPOSD_TMP" ] && mv "$REPOSD_TMP" "$REPOSD" 2>/dev/null
@@ -88,40 +107,37 @@ restore_repos(){
   REPOS_OFF=0
 }
 trap restore_repos EXIT HUP INT TERM
-if [ "$FMT" = apk ] && [ -f "$REPOS" ]; then
-  command -v apk >/dev/null 2>&1 || die "缺 apk（.apk 只能装在 25.12+ / 6.18 口径）"
-  REPOS_BAK_TMP="$WORK/repositories.orig"
-  cp -f "$REPOS" "$REPOS_BAK_TMP" 2>/dev/null || die "备份 $REPOS 失败"
-  [ -f "$BAK" ] || cp -f "$REPOS" "$BAK" 2>/dev/null   # 长期备份只留一次
-  N_SRC="$(grep -c '^[^#[:space:]]' "$REPOS" 2>/dev/null || echo 0)"
-  : > "$REPOS"
-  REPOS_OFF=1
-  # 某些固件把源放进 /etc/apk/repositories.d/*.list，单文件清空仍会去拉索引 → 一并暂存
-  if [ -d "$REPOSD" ]; then
-    REPOSD_TMP="$WORK/repositories.d.orig"
-    rm -rf "$REPOSD_TMP" 2>/dev/null
-    mv "$REPOSD" "$REPOSD_TMP" 2>/dev/null && { mkdir -p "$REPOSD" 2>/dev/null; REPOSD_OFF=1; } || REPOSD_TMP=""
-  fi
-  say "安装期停用 feed 索引拉取（主文件 ${N_SRC} 条源 + repositories.d 一并备份，装完自动恢复）"
-fi
-
-# ---- 3) 公钥预置（该 Release 做过原生 apk 签名时）----
 if [ "$FMT" = apk ]; then
+  command -v apk >/dev/null 2>&1 || die "缺 apk（.apk 只能装在 25.12+ 口径；21.02~24.10 请下 .ipk）"
+  if [ -f "$REPOS" ]; then
+    REPOS_BAK_TMP="$WORK/repositories.orig"
+    cp -f "$REPOS" "$REPOS_BAK_TMP" 2>/dev/null || die "备份 $REPOS 失败"
+    [ -f "$BAK" ] || cp -f "$REPOS" "$BAK" 2>/dev/null
+    N_SRC="$(grep -c '^[^#[:space:]]' "$REPOS" 2>/dev/null || echo 0)"
+    : > "$REPOS"
+    REPOS_OFF=1
+    if [ -d "$REPOSD" ]; then
+      REPOSD_TMP="$WORK/repositories.d.orig"
+      rm -rf "$REPOSD_TMP" 2>/dev/null
+      mv "$REPOSD" "$REPOSD_TMP" 2>/dev/null && { mkdir -p "$REPOSD" 2>/dev/null; REPOSD_OFF=1; } || REPOSD_TMP=""
+    fi
+    say "安装期停用 feed 索引拉取（主文件 ${N_SRC} 条源 + repositories.d 一并备份，装完自动恢复）"
+  fi
+  # ---- 3) 公钥预置（该 Release 做过原生 apk 签名时）----
   D="$(dirname "$PKG")"
-  for c in "$D/ztjm-release.rsa.pub" "$WORK/ztjm-release.rsa.pub" /tmp/ztjm-release.rsa.pub; do
+  for c in "$D/$PUBNAME" "$WORK/$PUBNAME" /tmp/$PUBNAME; do
     if [ -s "$c" ]; then
       mkdir -p "$KEYS" 2>/dev/null && cp -f "$c" "$KEYS/" 2>/dev/null \
-        && { TRUST_PUBKEY=1; say "已预置公钥（信任锚）$KEYS/ztjm-release.rsa.pub（本次 apk add 零参数，不靠 --allow-untrusted）"; }
+        && { TRUST_PUBKEY=1; say "已预置公钥（信任锚）$KEYS/$PUBNAME（本次 apk add 零参数，不靠 --allow-untrusted）"; }
       break
     fi
   done
 fi
 
-# ---- 4) 离线安装 ----
+# ---- 4) 一次性安装 ----
 if [ "$FMT" = apk ]; then
-  # R382：信任锚已预置 → apk add 零参数（信任来自 /etc/apk/keys，不是"允许未信任"）。
-  # 仅当本 Release 未做原生签名（signing.mode=detached）且零参数被拒时，
-  # 才显式降级到 --allow-untrusted 并如实打印，绝不静默吞掉 UNTRUSTED。
+  # 信任锚已预置 → apk add 零参数；仅本 Release 未做原生签名（detached）且零参数被拒时，
+  # 才显式降级 --allow-untrusted 并如实打印，绝不静默吞掉 UNTRUSTED。
   if [ "$TRUST_PUBKEY" = 1 ] && apk add --no-cache "$PKG" >/dev/null 2>&1; then
     TRUST_MODE=native
   else
@@ -131,55 +147,47 @@ if [ "$FMT" = apk ]; then
     say "本次 Release 未做原生包内签名 → 降级 --allow-untrusted（按 SIGNING.md 保留 detached 验签）；预置公钥后下次零参数"
   fi
 else
-  command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径）"
-  # R366：任意 OpenWrt 装前只核最基础能力，不替用户装别的包、不改 feed 配置。
-  command -v uci >/dev/null 2>&1 || die "缺 uci（OpenWrt 基础配置工具，装包前请先具备）"
-  # R377：装到已带 luci-base 的运行时系统时，包内 /www/index.html 与 luci-base
-  # 同名 → opkg check_data_file_clashes 拒绝安装。--force-overwrite 是 opkg 对该
-  # 检查的官方解法（覆盖他包同名文件）；随后 postinst/33/34 会按"只补缺/覆盖
-  # 非本仓页"同口径自愈，不手动删 luci-base 文件、不卸载任何包。
-  opkg install --force-reinstall --force-overwrite "$PKG" >/dev/null 2>&1 \
-    || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够；若报 check_data_file_clashes 请确认 opkg 支持 --force-overwrite"
+  command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径；25.12+ 请下 .apk）"
+  command -v uci >/dev/null 2>&1 || die "缺 uci（三模式主题包唯一硬依赖；标准 OpenWrt 都有）"
+  # R393/R408：包内不装 /www/index.html → 与 luci-base 零 clash，opkg install 零参数直接过，
+  # 不需要 --force-overwrite（R377 历史口径作废），也不卸载/覆盖任何别的包。
+  opkg install "$PKG" >/dev/null 2>&1 \
+    || die "opkg 安装失败：确认下的是 .ipk（不是 .apk）、Architecture: all 被允许、空间够；若已装过另一个模式包请先 opkg remove 它再装本包"
 fi
 restore_repos
-say "安装完成（本次 apk add 未拉任何 feed 索引，无 UNTRUSTED 报错；信任形态=${TRUST_MODE}）"
+say "安装完成（一次成功、无需重启服务；信任形态=${TRUST_MODE}）"
 
-# ---- 5) 当场收敛补跑（幂等；个别 apk 环境未挂 .post-install 时全靠它）----
-if [ -f "$POSTINST" ]; then
-  sh "$POSTINST" >/dev/null 2>&1
-  say "收敛链已补跑一次（uci-defaults → enable → boot → refresh → 清缓存 → reload）"
-else
-  say "提示：未找到 $POSTINST，若界面未生效请确认包完整"
-fi
-
-# ---- 5b) R366 装后自检（只读，不写 uci）----
+# ---- 5) 装后自检（只读；对齐本包 11 文件清单，不查历史引擎/收敛链）----
 say "---- 装后自检 ----"
+MISS=0
+for f in /www/luci-static/ztjm/css/cascade.css /www/luci-static/ztjm/js/ztjm.js \
+         /www/luci-static/ztjm/login.htm /www/luci-static/ztjm/admin.htm \
+         /www/luci-static/ztjm/"$PAGE" /www/ztjm.html \
+         /usr/lib/ztjm/ztjm-entry-index.html /etc/ztjm/i18n/zh-cn.json \
+         /usr/share/luci/menu.d/ztjm-zh-cn.json; do
+  [ -s "$f" ] || { echo "  缺: $f"; MISS=1; }
+done
+for f in /www/cgi-bin/ztjm-data /www/cgi-bin/ztjm-entry; do
+  [ -x "$f" ] || { echo "  缺或不可执行: $f"; MISS=1; }
+done
+[ "$MISS" = 0 ] && echo "  11 文件齐、2 个 CGI 可执行" || echo "  装机清单不齐，请核包完整后重装本模式包"
 if [ -x /www/cgi-bin/ztjm-data ]; then
-  J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 120)"
-  case "$J" in \{*) echo "  取数 CGI: 正常（13 段 JSON 已出）" ;; *) echo "  取数 CGI: 在但本次未取到数据，请检查可执行位" ;; esac
+  J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 200)"
+  case "$J" in *'{'*) echo "  取数 CGI: 正常（13 段 JSON 已出，只报本机真值）" ;; *) echo "  取数 CGI: 本次未取到数据，请核可执行位与 /tmp 可写" ;; esac
 else
   echo "  取数 CGI: 缺（包不完整）"
 fi
-[ -s /www/cgi-bin/ztjm-entry ] && echo "  根入口 CGI: 在" || echo "  根入口 CGI: 缺（包不完整）"
-for pg in ap wds admin login; do
-  [ -s "/www/luci-static/ztjm/$pg.htm" ] || echo "  界面页 $pg.htm: 缺（33 自愈应已补齐，请重跑收敛）"
-done
-[ -x /usr/sbin/ztjm-role ] && echo "  模式引擎: 在（ap / master / client 可切）" || echo "  模式引擎: 缺（包不完整）"
-echo "  本包不要求改固件仓、不要求装其它包；缺的可选能力由装后能力体检说明"
+E="$(/www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
+[ -n "$E" ] && echo "  根入口 CGI: 302 → $E" || echo "  根入口 CGI: 未出 302（包不完整）"
 
 # ---- 6) 真值回显 + 装完必读（只显示，绝不编造）----
 say "---- 本机真值 ----"
 ip -4 addr show br-lan 2>/dev/null | sed -n 's/.*inet \([0-9./]*\).*/  br-lan: \1/p'
-uci -q get network.lan.proto 2>/dev/null | sed 's/^/  network.lan.proto: /'
-[ -f /etc/ztjm/role ] && sed 's/^/  role: /' /etc/ztjm/role
+uci -q get uhttpd.main.index_page 2>/dev/null | sed 's/^/  uhttpd.main.index_page: /'
 say "---- 装完必读 ----"
-echo "  管理电脑请设 172.10.10.100 / 255.255.252.0（/22，别用 255.255.255.0），再 Ctrl+F5 强刷"
-echo "  本机 DHCP 服务端出厂已关：AP + 上游有 DHCP 自动获得；无 DHCP 回退 172.10.10.241；WDS 主 .241 / 客 .242"
-echo "  上游有 DHCP 时按主机名去租约表找设备：AP+MAC / WDS_Z+MAC / WDS_C+MAC"
-echo "  首刷输 IP 先显示登录界面；登录正确才进系统后台；在后台选 AP/WDS 模式并保存重启后，再输 IP 才默认进对应模式界面"
-echo "  各模式界面与系统后台可互访；AP 与 WDS 两界面之间零按钮，互换经系统后台"
-echo "  NTP 服务端 172.10.10.254；附加管理 IP .254；NTP 客户端 24h"
-echo "  进系统后持续提示修改 系统登录 / WiFi / 网桥·WDS 三项默认密码，后台「配置」页可真改"
-echo "  本界面任何修改保存，需先正确登录系统后台后才能修改和保存。"
-echo "  TTL 线串口登录属固件仓/系统层，主题仓不修改"
+echo "  进界面：浏览器开 http://<设备IP>/ztjm.html （→ /cgi-bin/ztjm-entry → $LABEL 界面）"
+echo "  普通 OpenWrt 不改 uhttpd 配置：本安装器不写 uci；若想输裸 IP 直达，请自行设 uhttpd.main.index_page=ztjm.html（固件仓出厂固化的做法）"
+echo "  模式界面 ↔ 系统后台互相进入；后台登录走 LuCI 标准 sysauth，未装 LuCI 时后台不可用（界面本身照常显示）"
+echo "  界面数值 = ztjm-data 读本机 uci/iw/iwinfo//proc//sys/ip 的 13 段真值；缺哪项显示 --，绝不补演示值"
+echo "  本包不改网络、不碰口令、不装插件、不启常驻、不做模式切换；配置归固件仓/设备本身"
 exit 0

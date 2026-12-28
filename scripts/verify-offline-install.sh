@@ -20,12 +20,12 @@ BIN=os.path.join(T,'bin'); os.makedirs(BIN)
 PKGS=os.path.join(T,'pkgs'); os.makedirs(PKGS)
 KEYS=os.path.join(T,'keys'); os.makedirs(KEYS)
 WORK=os.path.join(T,'work'); os.makedirs(WORK)
-APK=os.path.join(PKGS,'ztjm-suite-1.0.38-r1.apk')
-IPK=os.path.join(PKGS,'ztjm-suite_1.0.38-r1_all.ipk')
+APK=os.path.join(PKGS,'ztjm-theme-ap-1.0.1-r1.apk')
+IPK=os.path.join(PKGS,'ztjm-theme-ap_1.0.1-1_all.ipk')
 BODY=b'ZTJM-OFFLINE-STUB-PACKAGE\n'
 open(APK,'wb').write(BODY); open(IPK,'wb').write(BODY)
 H=hashlib.sha256(BODY).hexdigest()
-open(APK+'.sha256','w').write(H+'  ztjm-suite-1.0.38-r1.apk\n')
+open(APK+'.sha256','w').write(H+'  ztjm-theme-ap-1.0.1-r1.apk\n')
 REPOS=os.path.join(T,'repositories'); REPOS_ORIG='https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb\n'
 open(REPOS,'w').write(REPOS_ORIG)
 BAK=os.path.join(T,'repositories.bak'); POSTINST=os.path.join(T,'postinst.sh')
@@ -43,7 +43,7 @@ case "$(basename "$0")" in
     [ -n "$o" ] || exit 1
     case "$u" in
       *.sha256) printf '%s  pkg\\n' "%s" > "$o" ;;
-      *) cp "$T/pkgs/ztjm-suite-1.0.38-r1.apk" "$o" ;;
+      *) cp "$T/pkgs/ztjm-theme-ap-1.0.1-r1.apk" "$o" ;;
     esac
     exit 0 ;;
 esac
@@ -75,17 +75,17 @@ chk(r.returncode==0,'桩 1：apk 形态安装器退出 0')
 chk('--no-cache --allow-untrusted' in c and APK in c,'桩 1：apk 参数含 --no-cache --allow-untrusted + 本地包路径')
 chk(rd(REPOS)==REPOS_ORIG,'桩 1：/etc/apk/repositories 装完完整恢复（不永久清空）')
 chk(os.path.isfile(BAK) and rd(BAK)==REPOS_ORIG,'桩 1：长期备份 repositories.bak 只留一份且内容正确')
-chk(os.path.isfile(os.path.join(T,'postinst.ran')),'桩 1：收敛链 ztjm-postinst.sh 自动补跑')
+chk(not os.path.isfile(os.path.join(T,'postinst.ran')) and '装后自检' in r.stdout,'桩 1：R408 不再补跑历史收敛链，改跑 11 文件装后自检')
 chk(not os.path.exists(os.path.join(T,'uci.set')),'桩 1：零 uci -q set 调用（不写用户配置）')
-chk(all(k in r.stdout for k in ['172.10.10.100','255.255.252.0','Ctrl+F5','172.10.10.254','TTL']),'桩 1：装完必读真值提示齐')
-chk('本界面任何修改保存，需先正确登录系统后台后才能修改和保存。' in r.stdout,'桩 1：统一短句回显一致')
+chk(all(k in r.stdout for k in ['/ztjm.html','13 段真值','不写 uci','sysauth']),'桩 1：装完必读为 R408 现行口径（入口/真值/不写 uci/后台登录）')
+chk('不碰口令' in r.stdout and '不做模式切换' in r.stdout,'桩 1：装完必读明确不碰口令、不做模式切换')
 
 # ---- 形态 2：ipk 常规 ----
 reset(); r=run([IPK]); c=calls()
-chk(r.returncode==0 and '--force-reinstall' in c and '--force-overwrite' in c and IPK in c,
-    '桩 2：ipk 形态 opkg --force-reinstall --force-overwrite（解 luci-base /www/index.html 冲突）')
+chk(r.returncode==0 and 'opkg install '+IPK in c and '--force-overwrite' not in c,
+    '桩 2：ipk 形态 opkg install 零参数一次成功（R393 起包内不含 /www/index.html，零 clash，不再 --force-overwrite）')
 chk(rd(REPOS)==REPOS_ORIG and not os.path.exists(BAK),'桩 2：ipk 形态不动 repositories')
-chk(os.path.isfile(os.path.join(T,'postinst.ran')),'桩 2：ipk 形态同样补跑收敛链')
+chk('装后自检' in r.stdout and not os.path.isfile(os.path.join(T,'postinst.ran')),'桩 2：ipk 形态同样只跑装后自检')
 
 # ---- 形态 3：公钥预置 ----
 reset(); PUB=os.path.join(PKGS,'ztjm-release.rsa.pub'); open(PUB,'w').write('STUB-PUBKEY\n')
@@ -96,15 +96,15 @@ chk(rd(REPOS)==REPOS_ORIG,'桩 3：公钥形态仍恢复源')
 
 # ---- 形态 4：URL 下载 + sha 校验 ----
 reset(); os.remove(PUB)
-r=run(['https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/ztjm-suite-1.0.38-r1.apk'])
+r=run(['https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/ztjm-theme-ap-1.0.1-r1.apk'])
 chk(r.returncode==0 and 'SHA256 校验通过' in r.stdout,'桩 4：URL 形态拉包 + 同名 sha256 资产校验通过')
-chk(os.path.isfile(os.path.join(WORK,'ztjm-suite-1.0.38-r1.apk')),'桩 4：URL 包落到工作目录')
+chk(os.path.isfile(os.path.join(WORK,'ztjm-theme-ap-1.0.1-r1.apk')),'桩 4：URL 包落到工作目录')
 chk(rd(REPOS)==REPOS_ORIG,'桩 4：URL 形态仍恢复源')
 
 # ---- 形态 5：无包明确报错 ----
 reset(); d=os.path.join(T,'empty'); os.makedirs(d)
 r=subprocess.run(['sh',INS],capture_output=True,text=True,env=dict(ENV,HOME=T),cwd=d)
-chk(r.returncode!=0 and '找不到安装包' in (r.stdout+r.stderr),'桩 5：无包时明确报错、非零退出')
+chk(r.returncode!=0 and '找不到模式包' in (r.stdout+r.stderr),'桩 5：无包时明确报错、非零退出')
 chk(rd(REPOS)==REPOS_ORIG,'桩 5：失败路径不遗留停用源')
 
 # ---- 形态 6：自动扫描 /tmp 之外的显式目录 ----
@@ -119,7 +119,7 @@ chk(r.returncode==0 and 'repositories.d 一并备份' in r.stdout,'桩 7：repos
 chk(os.path.isfile(os.path.join(T,'repositories.d','extra.list')) and os.path.isdir(RD),
     '桩 7：repositories.d 装完完整恢复（不丢额外源）')
 chk(rd(REPOS)==REPOS_ORIG,'桩 7：主 repositories 同样恢复')
-chk('本次 apk add 未拉任何 feed 索引' in r.stdout,'桩 7：明确回显本次未拉索引')
+chk('安装期停用 feed 索引拉取' in r.stdout,'桩 7：明确回显安装期停用索引')
 
 # ---- 静态口径 ----
 YML=rd('.github/workflows/release.yml'); GN=rd('scripts/gen-release-notes.sh'); RM=rd('README.md'); LG=rd('修改日志.md')
@@ -136,5 +136,5 @@ print()
 shutil.rmtree(T,ignore_errors=True)
 if FAIL:
     print('复核未通过 %d 项：%s'%(len(FAIL),FAIL)); sys.exit(1)
-print('R361 复核通过：一键离线安装器 7 形态实桩（含 repositories.d 额外源）+ 发布/下载页/更新器/日志口径全部可复验')
+print('R408 现行实桩通过：一键安装器 7 形态（三模式包名 / 零 clash / 信任锚 / repositories.d）+ 发布/下载页/更新器/日志口径全部可复验')
 PY

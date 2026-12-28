@@ -15,7 +15,7 @@ for a in "$@"; do [ "$a" = --allow-untrusted ] && exit 0; done
 echo "ERROR: UNTRUSTED signature" >&2; exit 1
 STUB
 chmod +x "$W/bin/apk"
-: > "$W/apk.log"; printf 'PKG-STUB\n' > "$W/upload.apk"; : > "$W/repos"
+: > "$W/apk.log"; printf 'PKG-STUB\n' > "$W/ztjm-theme-ap-1.0.1-r1.apk"; : > "$W/repos"
 printf 'PUBKEY-STUB\n' > "$W/ztjm-release.rsa.pub"
 run_installer(){
   ZTJM_INSTALL_PATH="$W/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
@@ -23,7 +23,7 @@ run_installer(){
   ZTJM_APK_KEYS="$W/keys" ZTJM_APK_REPOS="$W/repos" ZTJM_APK_REPOSD="$W/reposd" \
   ZTJM_APK_REPOS_BAK="$W/repos.bak" ZTJM_INSTALL_WORK="$W/work" \
   ZTJM_POSTINST="$W/no-postinst" \
-  sh "$ROOT/scripts/ztjm-install-offline.sh" "$W/upload.apk" > "$W/out" 2>&1
+  sh "$ROOT/scripts/ztjm-install-offline.sh" "$W/ztjm-theme-ap-1.0.1-r1.apk" > "$W/out" 2>&1
 }
 # 形态 1：原生签名，公钥随包 → 安装器首步预置，apk add 零参数
 : > "$W/apk.log"; run_installer; R1=$?

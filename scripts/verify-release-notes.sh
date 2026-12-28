@@ -72,8 +72,9 @@ with tempfile.TemporaryDirectory() as t:
         and ' - ' not in arch.group(1),
         '桩：对应归档章节取 修改日志.md 最新段且标题不被要点截断')
     chk(all(n in N for n in names), '桩：2 个真实安装包文件名全部列出（ipk 1 + apk 1）')
-    chk('opkg install' in N and 'apk add --allow-untrusted' in N and 'ztjm-update' in N,
-        '桩：装法 / 覆盖更新命令齐全')
+    chk('sh /tmp/ztjm-install-offline.sh' in N and 'opkg install' in N and 'apk add --allow-untrusted' in N
+        and 'ztjm-update check && ztjm-update apply' not in N,
+        '桩：R408 一次性安装命令齐 / 历史装法说明保留归档 / 现行段不再推已废弃的 ztjm-update')
     chk('/releases/latest/download/latest-release.json' in N and 'ztjm-latest-fetch.sh' in N,
         '桩：固定清单与编译期拉最新入口写清')
     chk('%064d  %s'%(1,names[0]) in N and '## 校验' in N, '桩：校验章节含真实 sha256 行')

@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as t:
         chk(ARCH405 or (k in N), '桩：下载页含  [R405 归档]'+k)
     chk(N.index('## 重要的事（先看这里）')<N.index('## 本次重要更新')<N.index('## 这次更新了什么'),
         '桩：重要的事 / 重要更新 置于最前，别人一眼看懂')
-    chk('ztjm-suite_*.ipk' in N and 'ztjm-suite-*.apk' in N and 'opkg install luci-theme-ap-wds-ztjm' not in N.split('## 说明与边界')[0], '桩：只留大包装法命令')
+    chk('ztjm-theme-ap_*.ipk' in N and 'sh /tmp/ztjm-install-offline.sh' in N and 'opkg install luci-theme-ap-wds-ztjm' not in N.split('## 说明与边界')[0], '桩：R408 现行只列三模式包 + 一次性安装器命令')
     chk(not re.search(r'undefined|None|NaN|\{\{',N), '桩：无占位/空值')
 
 # ---- 7. 首页门面 ----
