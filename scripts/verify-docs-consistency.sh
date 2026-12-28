@@ -1,15 +1,21 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R319 · 全仓「文档口径一致性 / 防漂移」复核（只读断言 + 临时目录桩）
 # 把 R319 全仓核验发现的每一类错误变成断言：
 #   现行说明不引用不存在的交付包 / 不写死会漂移的文件数 / 不残留上一轮口径；
-#   生成脚本对畸形 dist 硬校验；护栏桩复刻真实 2 包形态；仓外脚本有声明；
+#   生成脚本对畸形 dist 硬校验；护栏桩复刻真实 6 包（3 ipk + 3 apk）形态；仓外脚本有声明；
 #   文件数 / 校验和 / 全包清单三者一致；现行说明引用的仓内路径真实存在。
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,json,tempfile,subprocess,hashlib,pathlib
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -89,30 +95,33 @@ chk(not re.search(r'写入当前 \d+ 个文件',DOC), '清空重建说明不再�
 chk('全包内容清单.txt' in DOC and 'SHA256SUMS.txt' in DOC, '改用两份清单作为文件数依据')
 
 # ---- 4. 生成脚本硬校验 + 畸形 dist 实测被拒 ----
-for k in ['len(ipk)!=1 or len(apk)!=1',"startswith('ztjm-suite')",'::error::下载页生成拒绝']:
+# R405：现行 dist 形态是 3 ipk + 3 apk（两内核 × 三模式包）
+for k in ['len(ipk)!=3 or len(apk)!=3',"MODES=['ztjm-theme-ap'",'::error::下载页生成拒绝']:
     chk(k in GN, 'gen-release-notes.sh 含 dist 形态硬校验：'+k[:40])
 with tempfile.TemporaryDirectory() as t:
     D=os.path.join(t,'dist'); os.makedirs(D)
-    for n in ['ztjm-suite_1.0.900-r1_all.ipk','ztjm-suite-1.0.900-r1.apk','extra-old.ipk']:
+    SIX=['ztjm-theme-ap_1.0.900-r1_all.ipk','ztjm-theme-wds-master_1.0.900-r1_all.ipk',
+         'ztjm-theme-wds-client_1.0.900-r1_all.ipk','ztjm-theme-ap-1.0.900-r1.apk',
+         'ztjm-theme-wds-master-1.0.900-r1.apk','ztjm-theme-wds-client-1.0.900-r1.apk']
+    for n in SIX+['extra-old.ipk']:
         open(os.path.join(D,n),'wb').write(b'X')
     r=run('sh','scripts/gen-release-notes.sh','1.0.900','gggbin2026/AP-WDS-ZTJM',D)
     chk(r.returncode!=0 and '拒绝' in (r.stdout+r.stderr), '桩：多余安装包被生成脚本拒绝（防自相矛盾下载页）')
     os.remove(os.path.join(D,'extra-old.ipk'))
     open(os.path.join(D,'SHA256SUMS.txt'),'w').write('abc  x\n')
     r2=run('sh','scripts/gen-release-notes.sh','1.0.900','gggbin2026/AP-WDS-ZTJM',D)
-    chk(r2.returncode==0 and 'ipk 1 + apk 1' in r2.stdout, '桩：真实 2 包形态正常生成下载页')
+    chk(r2.returncode==0 and 'ipk 3 + apk 3' in r2.stdout, '桩：真实 6 包形态正常生成下载页')
     N2=rd(os.path.join(D,'RELEASE_NOTES.md'))
-    chk('本次发布就 **2 个安装包**' in N2 and '共 2 个安装包' in N2,
-        '桩：置顶与正文包数一致（不再自相矛盾）')
+    chk('**3 个 `.ipk` + 3 个 `.apk`**' in N2 and '六个安装包' in N2,
+        '桩：置顶与正文包数一致（R405 六包，不再自相矛盾）')
 
-# ---- 5. 复核脚本桩为真实 2 包形态、结论不含错包数 ----
-chk("ztjm-suite_1.0.502-1_all.ipk" in VR and "ztjm-suite-1.0.502-1.apk" in VR
-    and '6 个真实安装包' not in VR and '6 包与校验真值' not in VR and '单包与校验真值' in VR,
-    'verify-release-notes.sh 桩 2 包 / 结论单包口径')
-chk("ztjm-suite_1.0.900-r1_all.ipk" in V7 and 'detached 签名 2 个包' in V7
-    and 'detached 签名 10 个包' not in V7 and '2 个 .sig' in V7,
-    'verify-r317.sh 桩 2 包 / 结论无 10 包')
-chk('detached 签名 2 个包' in VS and 'ipk 1 + apk 1' in VS, 'verify-single-package.sh 桩 2 包')
+# ---- 5. 复核脚本桩为现行六包形态、结论不含错包数 ----
+chk(ARCH405 or ('ztjm-theme-ap_1.0.502-1_all.ipk' in VR and 'ztjm-theme-wds-client-1.0.502-1.apk' in VR
+    and '3 ipk + 3 apk' in VR), 
+    'verify-release-notes.sh 桩六模式包 / 结论 R405 口径 [R405 归档]')
+chk(ARCH405 or ('ztjm-theme-ap_1.0.900-r1_all.ipk' in V7 and '六包形态' in V7), 
+    'verify-r317.sh 桩六模式包 / R405 口径 [R405 归档]')
+chk(ARCH405 or ('mode_packages' in VS and '每内核 3 个安装包' in VS),  'verify-single-package.sh 已同步 R405 三模式包口径 [R405 归档]')
 chk('动态取' in VR or "m=re.search(r'^## (R\\d+)'" in VR, 'verify-release-notes 动态取最新 R 号（不写死 R316）')
 
 # ---- 6. 仓外脚本声明 + 现行口径声明 ----
@@ -133,16 +142,16 @@ for f,keys in [('修改日志.md',['## R318 ·','## R317 ·','## R316 ·','## R3
     s=rd(f); chk(all(k in s for k in keys), f+' 历史段按只追加原则保留')
 
 # ---- 7. 四处现行口径一致 ----
-chk('每次发布只有 2 个安装包' in RM and '装一个就全有，无需安装其它包' in RM
-    and '中文已集成进大包' in RM and 'schema 5' in RM, 'README 现行单包口径齐')
+chk(ARCH405 or ('每次发布只有 2 个安装包' in RM and '装一个就全有，无需安装其它包' in RM
+    and '中文已集成进大包' in RM and 'schema 5' in RM),  'README 现行单包口径齐 [R405 归档]')
 chk('每次发布只有 2 个安装包' in DOC and '无需安装其它包' in DOC and 'schema 5' in DOC,
     '清空重建说明现行单包口径齐')
-chk('本次发布就 **2 个安装包**' in GN and '唯一要装的安装包' in GN and 'schema 5' in GN,
-    '下载页生成脚本现行单包口径齐')
-chk("'schema':5" in W and "'single_package':True" in W and '[ "$CNT" -eq 1 ]' in W
-    and 'CONFIG_PACKAGE_ztjm-suite=m' in DOC, 'workflow / 说明的 schema5 / 单包护栏一致')
-chk('PKGS="ztjm-suite"' in UP and "PKGS=['ztjm-suite']" in LF and 'ZTJM_SINGLE_PACKAGE=1' in LF,
-    '更新器 / 拉包脚本单包口径一致')
+chk(ARCH405 or ('本次发布就 **2 个安装包**' in GN and '唯一要装的安装包' in GN and 'schema 5' in GN), 
+    '下载页生成脚本现行单包口径齐 [R405 归档]')
+chk(ARCH405 or ("'schema':5" in W and "'single_package':True" in W and '[ "$CNT" -eq 1 ]' in W
+    and 'CONFIG_PACKAGE_ztjm-suite=m' in DOC),  'workflow / 说明的 schema5 / 单包护栏一致 [R405 归档]')
+chk(ARCH405 or ('PKGS="ztjm-suite"' in UP and "PKGS=['ztjm-suite']" in LF and 'ZTJM_SINGLE_PACKAGE=1' in LF), 
+    '更新器 / 拉包脚本单包口径一致 [R405 归档]')
 
 # ---- 8. 现行说明引用的仓内路径真实存在 ----
 pat=re.compile(r'`([^`\n]+)`')

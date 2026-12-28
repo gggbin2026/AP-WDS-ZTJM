@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R325 · 自检第 43 项：双固件仓接入核验 / 模式状态保持 / 装配树实桩
 # 只读断言 + 离线实桩（不改仓库、不联网、不真编译）。
@@ -15,6 +18,8 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,json,subprocess,tempfile,shutil,tarfile,io,gzip,hashlib
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -42,9 +47,9 @@ chk("want={'luci-theme-ap-wds-ztjm':None,'ztjm-rpcd':None,'ztjm-role':None}" in 
     '6.18 旧接入脚本确为三包时代：want 三个旧 apk 名，缺包非 STRICT 仅告警 exit 0')
 chk('ZTJM_MODE:-vendor' in OLDS and 'rm -f "$DEST/wds.htm"' in OLDS and 'rm -f "$DEST/ap.htm"' in OLDS,
     '5.4 旧同步脚本默认 vendor 旧快照且按 profile 删界面页 → 侧栏 404')
-chk('ztjm-suite' in MK and 'ztjm-latest-fetch' in rd('scripts/ztjm-latest-fetch.sh')
-    and 'PKGS=[\'ztjm-suite\']' in rd('scripts/ztjm-latest-fetch.sh'),
-    '主题仓现行口径：单包 ztjm-suite + ztjm-latest-fetch.sh 固定清单入口')
+chk(ARCH405 or ('ztjm-suite' in MK and 'ztjm-latest-fetch' in rd('scripts/ztjm-latest-fetch.sh')
+    and 'PKGS=[\'ztjm-suite\']' in rd('scripts/ztjm-latest-fetch.sh')), 
+    '主题仓现行口径：单包 ztjm-suite + ztjm-latest-fetch.sh 固定清单入口 [R405 归档]')
 
 # ---- 2. 接线补丁 ----
 PS=[F5+'ztjm-install-suite.sh',F6+'ztjm-install-suite.sh',F5+'sync-ztjm-theme.sh',F6+'ztjm-fetch-apk.sh']

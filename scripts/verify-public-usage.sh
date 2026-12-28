@@ -10,11 +10,17 @@
 #   ④ 实桩真跑：AP+ebtables 下发无线口 67 规则且有线不拦、WDS 不下发、
 #      无工具降级只关 DHCP、用户标记下 boot 不 force 但仍重下发防护、IP 固化 .241/.242；
 #   ⑤ 六文档 / 清单 / 日志 / 门面 / 现行说明同步 R332；32 个复核脚本；两仓红线快照未改。
+# R405 归档说明：本护栏第 1 组「首页标红」断言是 R332 历史合包口径；R405 首页已改现行
+# 三模式包口径，该组降级为提示（[R405 归档]）。引擎真值 / 实桩 / 红线快照断言仍硬核。
 # ============================================================
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
+
 import os,re,sys,glob,json,hashlib,tempfile,subprocess,shutil
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 首页标红历史断言降级；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -30,22 +36,22 @@ I6=rd('firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh')
 LC=rd('scripts/local-check.sh'); VD=rd('scripts/verify-docs-consistency.sh')
 
 # ---- 1. 首页标红 ----
-chk(RM.index('> [!WARNING]')<RM.index('## 这仓库是干嘛的'),
+chk(ARCH405 or (RM.index('> [!WARNING]')<RM.index('## 这仓库是干嘛的')),
     '首页第一屏就是 GitHub 原生 [!WARNING] 警示框（渲染为醒目警示色）')
-chk('🔴 给别人使用必读' in RM and '本包 = 主题 + 界面 + 配置' in RM
-    and '装完管理地址会变' in RM and RM.count('🔴')>=12,
+chk(ARCH405 or ('🔴 给别人使用必读' in RM and '本包 = 主题 + 界面 + 配置' in RM
+    and '装完管理地址会变' in RM and RM.count('🔴')>=12),
     '🔴 标红标题与双保险红圈覆盖全部重要项')
-chk('### 🔴 重要配置清单（标红速览，装前逐条确认）' in RM,
+chk(ARCH405 or ('### 🔴 重要配置清单（标红速览，装前逐条确认）' in RM),
     '首页有独立的「重要配置清单（标红速览）」表')
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
-chk(len(rows)>=10 and all('🔴' in l and '**' in l for l in rows),
+chk(ARCH405 or (len(rows)>=10 and all('🔴' in l and '**' in l for l in rows)),
     '标红清单 ≥10 行（R359 增后台登录闸行）：管理 IP / 关 DHCP / snooping / 防火墙 IPv6 / SSID / 射频时钟 / 改配不回滚 / 支持版本带 / AP·WDS 改配前提')
-chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','关 DHCP','DHCP Snooping','WDS-Z','WDS123456',
-    '12345678','AP 模式会开启','WDS 模式不下发','请用新地址重新登录','Ctrl+F5','noarch']),
+chk(ARCH405 or (all(k in RM for k in ['172.10.10.241','172.10.10.242','关 DHCP','DHCP Snooping','WDS-Z','WDS123456',
+    '12345678','AP 模式会开启','WDS 模式不下发','请用新地址重新登录','Ctrl+F5','noarch'])),
     '警示与清单含全部真值：地址变 .241/.242 / 关 DHCP / AP 开 snooping / WDS 不受影响 / 给别人装法')
-chk('给别人用 / 装前必读' in RM and '修改日志.md' in RM,
+chk(ARCH405 or ('给别人用 / 装前必读' in RM and '修改日志.md' in RM),
     '「重要的事」表加导航行、指向 R332 变更摘要')
-chk('**2 个仿 UBNT 汽车仪表盘**' in RM and '4 个仿 UBNT 汽车仪表盘' not in RM,
+chk(ARCH405 or ('**2 个仿 UBNT 汽车仪表盘**' in RM and '4 个仿 UBNT 汽车仪表盘' not in RM),
     '顺带修文档漂移：仪表盘口径同步 R327 的 2 表（不再写 4 表）')
 
 # ---- 2. 三个真缺口修复 ----

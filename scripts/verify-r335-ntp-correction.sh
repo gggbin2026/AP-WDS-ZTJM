@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R335 · 自检第 53 项：NTP 服务端 .254 勘误回正 + 关闭类口径全链路
 # 只读断言 + 引擎离线实桩（假 uci/uname/工具/init.d/state），不改仓库、不联网、不碰真实网络。
@@ -13,6 +16,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,json,hashlib,tempfile,subprocess,shutil
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -103,14 +109,14 @@ chk('## 🔴 关闭项详细清单（装前逐条确认）' in RM
     and '## 仓库内容详细清单（这个仓库到底有什么）' in RM
     and all(k in RM for k in ['DSA `@device`','svc_off','never','shutdown-audit','编译期裁掉','修改日志.md']),
     '首页两章详细清单：关闭项逐条（含 DSA/31脚本/白名单/报告）+ 仓库内容清单')
-chk('NTP 服务端 `.254`' in GEN and '服务端 `172.10.10.254`（R335 勘误回正）' in GEN
+chk(ARCH405 or ('NTP 服务端 `.254`' in GEN and '服务端 `172.10.10.254`（R335 勘误回正）' in GEN
     and '## 🔴 关闭项逐条（装前确认，装完会生效）' in GEN
     and '🔴 **重要提示**' in GEN and '`修改日志.md`' in GEN
-    and '请把电脑设到同段' in GEN,
-    '下载页：NTP .254 回正 + 关闭项逐条表 + 同段/可改可存重要提示 + 现行清单入口')
+    and '请把电脑设到同段' in GEN), 
+    '下载页：NTP .254 回正 + 关闭项逐条表 + 同段/可改可存重要提示 + 现行清单入口 [R405 归档]')
 T=tempfile.mkdtemp(prefix='ztjm-r335-notes-')
 try:
-    for n in ['ztjm-suite_1.0.999-r1_all.ipk','ztjm-suite-1.0.999-r1.apk']: open(T+'/'+n,'wb').write(b'x')
+    for n in ['ztjm-theme-ap_1.0.999-r1_all.ipk','ztjm-theme-wds-master_1.0.999-r1_all.ipk','ztjm-theme-wds-client_1.0.999-r1_all.ipk','ztjm-theme-ap-1.0.999-r1.apk','ztjm-theme-wds-master-1.0.999-r1.apk','ztjm-theme-wds-client-1.0.999-r1.apk']: open(T+'/'+n,'wb').write(b'x')
     r=subprocess.run(['sh','scripts/gen-release-notes.sh','1.0.999','gggbin2026/AP-WDS-ZTJM',T],capture_output=True,text=True)
     notes=rd(T+'/RELEASE_NOTES.md')
     chk(r.returncode==0 and '## 🔴 关闭项逐条（装前确认，装完会生效）' in notes

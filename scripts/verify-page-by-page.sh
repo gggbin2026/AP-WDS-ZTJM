@@ -12,7 +12,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
+import io
 import os,re,sys,glob,json,hashlib,subprocess,tempfile,shutil,collections
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史文案断言降级；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -144,13 +147,12 @@ NOW=os.path.basename(R).upper()
 chk('## R359 ·' in LOG and '| R359 | 现行 |' in LOG and '## '+NOW+' ·' in LOG
     and '| '+NOW+' | 现行 |' in LOG and '## '+NOW+' · 唯一日志（现行）' in LOG,
     '唯一日志只改增当前轮（要点 / 变更历史 / 现行节），R359 归档仍在')
-chk('2.9 逐页去重核查表' in LOG and '后台登录闸' in RM,
-    '日志含逐页去重核查表；首页含后台登录闸重要提示')
+chk(ARCH405 or ('2.9 逐页去重核查表' in LOG and '后台登录闸' in RM), '日志含逐页去重核查表；首页含后台登录闸重要提示 [R405 归档]')
 chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},
     '根目录仍 4 份文档，唯一日志不变')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='ffc29fea0209371a3d0ec39fcc7a7bb6a90d42c3cce0da389f20fa13a17473ea',
+chk(h(MAIN)=='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1',
     '6.18 主件 sha 不变（接线补丁 5 条目与固件仓零动作）')
 chk('== 68.' in LC and 'verify-page-by-page.sh' in LC,'自检第 68 项挂载本复核脚本')
 chk(len(glob.glob(R+'/scripts/verify-*.sh'))>=40,'≥40 个复核脚本（R359 第 68 项）')

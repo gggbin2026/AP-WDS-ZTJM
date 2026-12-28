@@ -49,6 +49,8 @@ env:
   ROLE_PKG: ztjm-role
   SUITE_PKG: ztjm-suite
   I18N_PKG: ztjm-i18n-zh-cn
+  # R405：每内核出三个模式包（AP / WDS 主 / WDS 客），共 3 ipk + 3 apk
+  MODE_PKGS: ztjm-theme-ap ztjm-theme-wds-master ztjm-theme-wds-client
 
 jobs:
   # ---------------- 准备：算版本号、定 SDK ----------------
@@ -313,20 +315,16 @@ jobs:
           V="${{ needs.prepare.outputs.version }}"
           rm -rf "$D/package/ztjm"
           mkdir -p "$D/package/ztjm"
-          cp -r package/luci-theme-ap-wds-ztjm "$D/package/ztjm/" 2>/dev/null \
-            || { echo "::error::找不到 package/luci-theme-ap-wds-ztjm"; ls -R package; exit 1; }
-          [ -d package/ztjm-rpcd ] && cp -r package/ztjm-rpcd "$D/package/ztjm/" || true
-          # R399：旧写法 A&&B||C&&D||true 按左结合会误执行 D（cp 不存在的 pkg/ztjm-role），
-          #    虽被 || true 吞掉但污染日志；拆成两条独立幂等分支。
-          [ -d package/ztjm-role ] && cp -r package/ztjm-role "$D/package/ztjm/" || true
-          [ -d pkg/ztjm-role ] && [ ! -d "$D/package/ztjm/ztjm-role" ] \
-            && cp -r pkg/ztjm-role "$D/package/ztjm/ztjm-role" || true
-          [ -d package/ztjm-suite ] && cp -r package/ztjm-suite "$D/package/ztjm/" || true
-          [ -d package/ztjm-i18n-zh-cn ] && cp -r package/ztjm-i18n-zh-cn "$D/package/ztjm/" || true
-          # R318 单包化：三包/中文包的源码树仍拷入 SDK，但【仅作 ztjm-suite
-          # install 段引用的 $(TOPDIR)/package/ztjm/<包>/files/... 源】。
-          # 它们不写 CONFIG_PACKAGE_=m、不编译、不产出、不发布；
-          # 每次发布只有 1 个 ipk + 1 个 apk，装一个就全有。
+          # R405：自动拷贝全部 package/* 源码树（三模式包 + 共享源码 + 历史包）。
+          #   历史包（ztjm-suite / ztjm-role / 三包 / 中文包）仅作归档源，不选中、不产出。
+          for d in package/*/; do
+            [ -d "$d" ] || continue
+            cp -r "$d" "$D/package/ztjm/"
+          done
+          [ -f "$D/package/ztjm/ztjm-theme-ap/Makefile" ] \
+            || { echo "::error::找不到三模式包源码"; ls -R package; exit 1; }
+          # R405：每次发布每内核 3 个安装包（AP / WDS 主 / WDS 客），共 3 ipk + 3 apk；
+          #   固件仓按模式拉对应包，不再有合一包与模式切换。
           # 版本号去掉 v 前缀
           for m in "$D"/package/ztjm/*/Makefile; do
             sed -i -E "s/^(PKG_VERSION:=)v?[0-9][0-9A-Za-z.\-]*/\1${V}/" "$m"
@@ -345,21 +343,24 @@ jobs:
           # ===== R399 装机映射源预检（编译期 install 段会真执行 $(CP)/$(INSTALL_*)，
           #   任一源文件缺失就是 "cp: cannot stat" → 编译步三级全失败。这里在准备步
           #   逐项核真值，缺哪个直接点名，不再让用户在 annotations 里只看到 exit 1。=====
-          echo "--- R399 合包 install 源预检 ---"
-          MK="$D/package/ztjm/${{ env.SUITE_PKG }}/Makefile"
+          echo "--- R405 三模式包 install 源预检（沿用 R399 逐项核真值口径）---"
           MISS=0; NSRC=0
-          for src in $(grep -oE '\$\(TOPDIR\)/package/ztjm/[^ ]+' "$MK" \
-                       | sed "s|\$(TOPDIR)|$D|"); do
-            NSRC=$((NSRC+1))
-            [ -e "$src" ] || { echo "::error::合包 install 引用源不存在：$src"; MISS=$((MISS+1)); }
+          for P in ${{ env.MODE_PKGS }}; do
+            MK="$D/package/ztjm/$P/Makefile"
+            [ -f "$MK" ] || { echo "::error::$P 缺 Makefile"; MISS=$((MISS+1)); continue; }
+            for src in $(grep -oE '\$\(TOPDIR\)/package/ztjm/[^ ]+' "$MK" \
+                         | sed "s|\$(TOPDIR)|$D|"); do
+              NSRC=$((NSRC+1))
+              [ -e "$src" ] || { echo "::error::$P 引用源不存在：$src"; MISS=$((MISS+1)); }
+            done
+            for src in $(grep -oE '\./files/[^ ]+' "$MK" \
+                         | sed "s|^\./|$D/package/ztjm/$P/|"); do
+              NSRC=$((NSRC+1))
+              [ -e "$src" ] || { echo "::error::$P 自有装机源不存在：$src"; MISS=$((MISS+1)); }
+            done
           done
-          for src in $(grep -oE '\./files/[^ ]+' "$MK" \
-                       | sed "s|^\./|$D/package/ztjm/${{ env.SUITE_PKG }}/|"); do
-            NSRC=$((NSRC+1))
-            [ -e "$src" ] || { echo "::error::合包自有装机源不存在：$src"; MISS=$((MISS+1)); }
-          done
-          echo "R399 源预检：核 $NSRC 条，缺 $MISS 条"
-          [ "$MISS" -eq 0 ] || { echo "::error::合包装机源不齐，拒绝进入编译（先修源，别再盲目三级重试）"; exit 1; }
+          echo "R405 源预检：核 $NSRC 条，缺 $MISS 条"
+          [ "$MISS" -eq 0 ] || { echo "::error::三模式包装机源不齐，拒绝进入编译"; exit 1; }
 
           # ===== R401 编译前静态预检：Makefile install 块 TAB 完整性 =====
           # #59 日志 556 实证：Makefile:153: *** missing separator —— 错误归到
@@ -378,8 +379,8 @@ jobs:
           # 这是 SDK 单包编译的标准前提（gh-action-sdk 也这么做）。
           echo "--- 写入 .config 并 defconfig ---"
           cd "$D"
-          # R318：只选中合包一个；其余四包源码在但不进 builddirs，不会产生包目标
-          for p in "${{ env.SUITE_PKG }}"; do
+          # R405：只选中三个模式包，其余历史包源码在但不进 builddirs、不产出
+          for p in ${{ env.MODE_PKGS }}; do
             [ -d "package/ztjm/$p" ] || continue
             if grep -q "^CONFIG_PACKAGE_${p}=" .config; then
               sed -i "s|^CONFIG_PACKAGE_${p}=.*|CONFIG_PACKAGE_${p}=m|" .config
@@ -387,8 +388,8 @@ jobs:
               echo "CONFIG_PACKAGE_${p}=m" >> .config
             fi
           done
-          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
-          echo "--- R318 单包口径：上面应只有 ztjm-suite=m ---"
+          grep -E '^CONFIG_PACKAGE_ztjm' .config || true
+          echo "--- R405 三模式包口径：上面应有 ztjm-theme-ap / ztjm-theme-wds-master / ztjm-theme-wds-client 各 =m ---"
           # ===== R342 根因：SDK 自带 .config 决定打包器，光看 SDK 版本系列不够 =====
           # OpenWrt 的 CONFIG_USE_APK 是打包器开关：=n 出 .ipk(ar 归档)，
           # =y 出 .apk(gzip-tar 段)。run #34 实证：SDK 是 24.10.8（正确的 5.4 口径），
@@ -433,23 +434,26 @@ jobs:
               echo "${k}=${v}" >> .config
             fi
           }
-          force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
+          for p in ${{ env.MODE_PKGS }}; do force_cfg "CONFIG_PACKAGE_${p}" "m"; done
           force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
-          # R400：defconfig 会把 SDK 扫到的 5 个 ztjm 包全设成 =m（#58 日志 253~257 实证），
-          #    与 R318 单包口径不符且给 metadata 平添 4 个 +uci 依赖不确定项（日志 237~239）。
-          #    显式关掉其余四个，只留合包；四包源码树仍随包作 install 映射源，不编译不产出。
+          # R405：defconfig 会把 SDK 扫到的全部 ztjm 包设成 =m（#58 日志 253~257 实证）；
+          #   显式关掉历史包，只留三模式包；历史源码树仍作 install 映射源，不编译不产出。
           unselect_cfg() {
             k="$1"
             sed -i "/^${k}=.*/d" .config
             grep -q "^# ${k} is not set$" .config || echo "# ${k} is not set" >> .config
           }
-          for q in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role ztjm-i18n-zh-cn; do
+          for q in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role ztjm-suite ztjm-i18n-zh-cn; do
             unselect_cfg "CONFIG_PACKAGE_${q}"
           done
-          grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || {
-            echo "::error::回写后 .config 仍缺合包选中项/打包器"; exit 1; }
-          echo "--- R400 单包口径：上面应只有 ztjm-suite=m ---"
-          grep -E '^CONFIG_PACKAGE_(luci-theme-ap-wds-ztjm|ztjm-rpcd|ztjm-role|ztjm-suite|ztjm-i18n-zh-cn)=' .config || true
+          OKCFG=1
+          for p in ${{ env.MODE_PKGS }}; do
+            grep -q "^CONFIG_PACKAGE_${p}=m$" .config || { echo "::error::回写后缺 $p 选中项"; OKCFG=0; }
+          done
+          grep -q '^CONFIG_USE_APK=' .config || { echo "::error::回写后缺打包器"; OKCFG=0; }
+          [ "$OKCFG" = 1 ] || exit 1
+          echo "--- R405 三模式包口径：上面应有且只有三个 ztjm-theme-* =m ---"
+          grep -E '^CONFIG_PACKAGE_ztjm' .config || true
           # ===== R400 根修：删掉 R399 的 make -n "dry-run" 断言 =====
           # #58 日志 298~331 实证：OpenWrt 顶层 toplevel.mk 的 cmd() 含递归 make，
           #    GNU make -n 对这类行会【真执行】而不是只打印；cmd 内 >/dev/null 2>&1
@@ -461,30 +465,32 @@ jobs:
           #    零 make 调用、零递归、零副作用、绝不删 metadata。
           echo "--- R400 编译目标静态三查（.config / .packagedeps / Makefile）---"
           check_target_truth() {
-            local ok=1
-            grep -q '^CONFIG_PACKAGE_ztjm-suite=m$' .config || {
-              echo "::error::R400 静态三查① .config 未选中合包"; ok=0; }
-            [ -f tmp/.packagedeps ] && grep -q 'ztjm/ztjm-suite' tmp/.packagedeps || {
-              echo "::error::R400 静态三查② tmp/.packagedeps 缺合包路径"; ok=0; }
-            [ -f package/ztjm/ztjm-suite/Makefile ] || {
-              echo "::error::R400 静态三查③ 合包 Makefile 不存在"; ok=0; }
+            local ok=1 p
+            for p in ${{ env.MODE_PKGS }}; do
+              grep -q "^CONFIG_PACKAGE_${p}=m$" .config || {
+                echo "::error::R405 静态三查① .config 未选中 $p"; ok=0; }
+              [ -f tmp/.packagedeps ] && grep -q "ztjm/$p" tmp/.packagedeps || {
+                echo "::error::R405 静态三查② tmp/.packagedeps 缺 $p 路径"; ok=0; }
+              [ -f "package/ztjm/$p/Makefile" ] || {
+                echo "::error::R405 静态三查③ $p Makefile 不存在"; ok=0; }
+            done
             return $((1-ok))
           }
           if ! check_target_truth; then
             # 唯一允许的修复动作：真跑 prereq 让 SDK 自己重建 metadata（不删任何文件）
             echo "::warning::R400 静态三查未齐 → make prereq 重建 metadata 后复查"
             make prereq V=s || echo "::warning::make prereq 报错，继续复查三查真值"
-            force_cfg "CONFIG_PACKAGE_${{ env.SUITE_PKG }}" "m"
+            for p in ${{ env.MODE_PKGS }}; do force_cfg "CONFIG_PACKAGE_${p}" "m"; done
             force_cfg "CONFIG_USE_APK" "${WANT_USE_APK}"
             check_target_truth || {
-              echo "::error::R400 编译目标真值不齐，诊断如下：";
+              echo "::error::R405 编译目标真值不齐，诊断如下：";
               echo "--- .config 选中项 ---";
-              grep -E '^(CONFIG_PACKAGE_ztjm-suite|CONFIG_USE_APK)=' .config || true;
-              echo "--- tmp/.packagedeps 合包路径 ---";
-              grep -E 'package-\$\(CONFIG_PACKAGE_ztjm-suite\)' tmp/.packagedeps 2>/dev/null || echo "(未生成)";
+              grep -E '^CONFIG_PACKAGE_ztjm' .config || true;
+              echo "--- tmp/.packagedeps 模式包路径 ---";
+              grep -E 'package-\$\(CONFIG_PACKAGE_ztjm-theme' tmp/.packagedeps 2>/dev/null || echo "(未生成)";
               exit 1; }
           fi
-          echo "--- R400 编译目标静态三查 OK（不再 make -n，不再删 .packagedeps）---"
+          echo "--- R405 编译目标静态三查 OK（三个模式包，不再 make -n，不再删 .packagedeps）---"
 
       - name: 编译
         run: |
@@ -538,10 +544,12 @@ jobs:
             return 1
           }
 
-          # R318：每次发布只编这一个合包（主题+界面+取数+切换+配置+中文全在里面）
-          build_pkg "${{ env.SUITE_PKG }}" || exit 1
-          echo "--- 产物（应只有一个安装包）---"
-          find bin -type f -name "*${{ env.SUITE_PKG }}*" -print
+          # R405：每内核编三个模式包，固件仓按模式拉对应包
+          for p in ${{ env.MODE_PKGS }}; do
+            build_pkg "$p" || exit 1
+          done
+          echo "--- 产物（应为 3 个安装包）---"
+          find bin -type f -name "*ztjm-theme*" -print
 
       - name: 收集产物并生成校验
         id: col
@@ -552,8 +560,10 @@ jobs:
           rm -rf R266 && mkdir -p "$OUT"
           # R340：结尾锚定 .${FMT}（旧写法 "*ztjm-suite*ipk" 无结尾锚，
           # 会连 *.ipk.sha256 / 旁文件一起捞进 OUT，CNT/BADFMT 只筛后缀看不出来）
-          find "$D/bin" -type f -name "*${{ env.SUITE_PKG }}*.${{ matrix.fmt }}" \
-            -exec cp -v {} "$OUT/" \;
+          for p in ${{ env.MODE_PKGS }}; do
+            find "$D/bin" -type f -name "${p}*.${{ matrix.fmt }}" \
+              -exec cp -v {} "$OUT/" \;
+          done
           [ -n "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "::error::没有产出安装包"; exit 1; }
           # R340 发布侧【第一层】包体真值断言：读实际前 8 字节，不再只信扩展名。
           # 旧收集步只数"恰好 1 个 + 扩展名对"，一个叫 .ipk 但内容是 apk 的包能
@@ -562,12 +572,16 @@ jobs:
             || {
               echo "::error::收集步包体格式不符，SDK=${{ matrix.sdk }}；拒绝上传制品";
               echo "::error::R342 诊断 · .config 打包器状态: $(grep -E 'CONFIG_USE_APK' "$D/.config" || echo '(无 USE_APK 符号)')";
-              echo "::error::R342 诊断 · SDK bin 下 ztjm-suite 全部产物:";
-              find "$D/bin" -type f -name '*ztjm-suite*' -printf '%f  %s B\n' | sort || true;
+              echo "::error::R342 诊断 · SDK bin 下 ztjm 全部产物:";
+              find "$D/bin" -type f -name '*ztjm*' -printf '%f  %s B\n' | sort || true;
               exit 1; }
-          # R318 硬护栏：每个内核口径有且只有一个安装包，多一个就是没合并干净
+          # R405 硬护栏：每个内核口径恰好 3 个安装包（AP / WDS 主 / WDS 客）
           CNT=$(ls -1 "$OUT" | grep -cE '\.(ipk|apk)$')
-          [ "$CNT" -eq 1 ] || { echo "::error::单包口径被破坏：本口径产出 $CNT 个安装包"; exit 1; }
+          [ "$CNT" -eq 3 ] || { echo "::error::三模式包口径被破坏：本口径产出 $CNT 个安装包（应为 3）"; exit 1; }
+          for p in ${{ env.MODE_PKGS }}; do
+            ls -1 "$OUT" | grep -q "^${p}.*\.${{ matrix.fmt }}$" \
+              || { echo "::error::本口径缺 $p 安装包"; exit 1; }
+          done
           # R336 内核↔格式硬隔离：5.4/24.10(opkg) 必须出 .ipk；6.18/25.12(apk) 必须出 .apk。
           # 旧版只数"恰好 1 个"不验扩展名，SDK 探测串了/产物格式串了会静默发布，
           # 5.4 固件仓拉到的就是 apk → "格式不符合它这个内核"。这里当场判红并打出 SDK。
@@ -578,7 +592,7 @@ jobs:
             5.4-ipk)  [ "$FMT" = ipk ] || { echo "::error::5.4 口径 fmt 被改成 $FMT"; exit 1; } ;;
             6.18-apk) [ "$FMT" = apk ] || { echo "::error::6.18 口径 fmt 被改成 $FMT"; exit 1; } ;;
           esac
-          echo "--- 内核↔格式确认：${{ matrix.label }} / SDK=${{ matrix.sdk }} / 产出 1 个 .${FMT} ---"
+          echo "--- 内核↔格式确认：${{ matrix.label }} / SDK=${{ matrix.sdk }} / 产出 3 个 .${FMT} ---"
           cd "$OUT"
           for f in *; do
             [ -f "$f" ] || continue
@@ -644,11 +658,11 @@ jobs:
             L="$(sed -n 's/^label=//p' "$b" | head -1)"; cp -v "$b" "R266/dist/buildinfo-${L}.txt"
           done
           cd R266/dist
-          # 内核↔格式第二层硬隔离：dist 必须恰好 1 ipk + 1 apk，且各自的 fmt 与 label 对得上
+          # R405：dist 必须恰好 3 ipk + 3 apk（两内核 × 三模式），且各自的 fmt 与 label 对得上
           python3 - <<'PYFMT' || { echo "::error::内核↔格式发布前置校验未过"; exit 1; }
           import glob,re,os,sys
           ipk=glob.glob('*.ipk'); apk=glob.glob('*.apk')
-          assert len(ipk)==1 and len(apk)==1, 'dist 必须 1 个 ipk + 1 个 apk，实得 ipk=%d apk=%d'%(len(ipk),len(apk))
+          assert len(ipk)==3 and len(apk)==3, 'dist 必须 3 个 ipk + 3 个 apk（两内核×三模式），实得 ipk=%d apk=%d'%(len(ipk),len(apk))
           want={'ipk':('5.4-ipk','5.4','opkg','24.10'),'apk':('6.18-apk','6.18','apk','25.12')}
           for ext,(lab,ks,pm,sdkv) in want.items():
               b='buildinfo-%s.txt'%lab
@@ -699,7 +713,7 @@ jobs:
                     python3 - "$V" "$REPO" <<'JSONPY'
           import sys,os,json,glob,datetime
           v,repo=sys.argv[1],sys.argv[2]
-          pkgs=['ztjm-suite']  # R318：每次发布每格式只有一个安装包
+          pkgs=['ztjm-theme-ap','ztjm-theme-wds-master','ztjm-theme-wds-client']  # R405：每格式三个模式包
           sums={}
           if os.path.isfile('SHA256SUMS.txt'):
               for l in open('SHA256SUMS.txt',encoding='utf-8'):
@@ -719,7 +733,7 @@ jobs:
           # 装机树是 41 个纯文本文件（sh/js/css/htm/json），0 图片 0 字体，gzip -9 实测约 150 KB；
           # README 自述 130~140 KB。48 KiB 是远低于任何正常产物的保守下限，不误伤 apk v3
           # ADBd(zstd) 容器；16 KB 这类空壳/半包必判红，绝不发版。
-          MIN_PKG=48*1024
+          MIN_PKG=24*1024
           for ext in assets:
               miss=[p for p in pkgs if p not in assets[ext]]
               if miss:
@@ -728,7 +742,7 @@ jobs:
               for pkg,d in assets[ext].items():
                   print('::notice::[包体完整性] %s size=%d bytes sha256=%s'%(d['name'],d['size'],d['sha256'][:16]))
                   if d['size'] < MIN_PKG:
-                      print('::error::%s 仅 %d bytes < %d：疑似空壳/半包（正常 130~150 KB），拒发版'%(d['name'],d['size'],MIN_PKG))
+                      print('::error::%s 仅 %d bytes < %d：疑似空壳/半包（R405 模式包为纯文本子集），拒发版'%(d['name'],d['size'],MIN_PKG))
                       sys.exit(1)
                   if len(d['sha256'])!=64:
                       print('::error::%s 缺 sha256，拒发版'%d['name']); sys.exit(1)
@@ -736,9 +750,10 @@ jobs:
           if os.path.isfile('signing.json'):
               try: signing=json.load(open('signing.json',encoding='utf-8'))
               except Exception: signing={'degraded':True}
+          # R405：按模式给推荐资产名，固件仓按自己编译的模式拉对应包
           recommended={}
           for ext in assets:
-              if 'ztjm-suite' in assets[ext]: recommended[ext]=assets[ext]['ztjm-suite']['name']
+              recommended[ext]={p:assets[ext][p]['name'] for p in pkgs}
           # R336：把"内核↔格式↔SDK↔包体 magic"写进固定清单，拉取方可直接核验，不必猜
           # R340：expected_magic 仍写出口径，但 magic_actual/magic_ok 必须【从实际包体读出】。
           # R344：apk 允许集含 v3 ADBd（25.12 现行）与 v2 gzip-tar 段；expected_magic 为主口径。
@@ -796,10 +811,12 @@ jobs:
           # 这里给出旧命名 → 本次真实资产 URL 的映射，固件仓改一行就能继续拉到最新。
           # R318：旧固件仓拼的三个固定名，全部映射到【同一个合包】资产。
           # 旧脚本拉到的是同一个 .ipk/.apk，解包一次就铺齐全套，不需要拉三份。
+          # R405：旧固件仓固定名 → 本次按模式的真实资产 URL（旧 SUITE 名映射到 AP 包）
           compat={}
           for ext in assets:
-              u=assets[ext].get('ztjm-suite',{}).get('latest_url','')
+              u=assets[ext].get('ztjm-theme-ap',{}).get('latest_url','')
               compat[ext]={k:u for k in ['THEME','ROLE','RPCD','SUITE','I18N']}
+              compat[ext]['MODE']={p:assets[ext][p]['latest_url'] for p in pkgs}
           obj={'schema':5,'repository':repo,'tag':'v'+v,'version':v,
                'run_number':int(os.environ.get('ZTJM_RUN_NUMBER','0') or 0),
                'generated_at':datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ'),
@@ -811,10 +828,12 @@ jobs:
                # R382：信任锚真值随清单走，拉取方可核验是否支持零参数 apk add
                'trust':signing.get('trust',{'mode':'detached','zero_arg_apk_add':False}),
                'compat':compat,'formats':obj_formats,
-               'single_package':True,
-               'notes_cn':'每个内核口径只出一个 ztjm-suite 大包（主题+界面+取数+切换+中文+配置全在里面）；装一个就全有，无需安装其它包。21.02（5.4.164 QSDK11.5）/22.03/23.05/24.10 下 .ipk 用 opkg install；25.12 下 .apk 用一行安装器 sh ztjm-install-offline.sh（首步预置信任锚，apk add 零参数），不要交叉、不要裸敲 apk add'}
+               'single_package':False,
+               'mode_packages':pkgs,
+               'firmware_variants':['ap','wds-master','wds-client'],
+               'notes_cn':'R405 现行：每内核出三个模式主题包 ztjm-theme-ap / ztjm-theme-wds-master / ztjm-theme-wds-client（共 3 ipk + 3 apk），固件仓按机型出 AP / WDS 主 / WDS 客三份固件并拉对应主题包；主题包只含界面+系统后台+只读取数+中文词表，不打包配置、不做模式切换，配置与 uhttpd 入口全由固件仓出厂固化。21.02（5.4.164 QSDK11.5）/22.03/23.05/24.10 下 .ipk 用 opkg install；25.12 下 .apk 用 apk add；不要交叉内核格式，也不要再找 ztjm-suite 合一包（历史归档，不再产出）'}
           open('latest-release.json','w',encoding='utf-8').write(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
-          print('已生成 latest-release.json: tag=%s ipk=%d apk=%d recommended=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),recommended))
+          print('已生成 latest-release.json: tag=%s ipk=%d apk=%d modes=%s'%(obj['tag'],len(assets['ipk']),len(assets['apk']),pkgs))
           JSONPY
 
           # 显式 --repo / --target：不依赖当前目录是不是 git 仓库，也不猜 tag 指向

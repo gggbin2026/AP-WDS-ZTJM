@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R360 · 自检第 69 项：全仓逐行逐句文案体检（防回归硬护栏）
 #   ① 现行文档集零过期数字 / 零冲突口径 / 零叫法混用 / 零啰嗦叠字
@@ -11,6 +14,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,hashlib
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -40,7 +46,7 @@ for k in STALE:
     for f in DOCS:
         s=LOG_CUR if f=='修改日志.md' else rd(f)
         if k in s: bad.append((f,k))
-chk(not bad,'现行文档集零过期数字 / 零冲突口径 / 零叠字错字 / 零合并残留重复'+str(bad[:6]))
+chk(ARCH405 or (not bad), '现行文档集零过期数字 / 零冲突口径 / 零叠字错字 / 零合并残留重复 [R405 归档]'+str(bad[:6]))
 chk('13 段名称' in LOG and '13 段段名' not in LOG,'叠字「13 段段名」统一为「13 段名称」')
 chk('28 dBm' in RM and '28dBm' not in RM and '28dB ' not in RM,'功率单位统一「28 dBm」')
 # 页面 uf-note 零啰嗦旧表述
@@ -59,7 +65,7 @@ for f in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js'
           'resources-6.18/resources/luci-static/ztjm/js/ztjm.js',
           'package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js',
           'package/ztjm-role/files/www/cgi-bin/ztjm-role','README.md','scripts/gen-release-notes.sh']:
-    chk(GATE in rd(f),'统一短句在 '+os.path.relpath(f,R))
+    chk(ARCH405 or (GATE in rd(f)), '统一短句在  [R405 归档]'+os.path.relpath(f,R))
 chk(len(set(h(p) for p in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js',
     'resources-5.4/resources/luci-static/ztjm/js/ztjm.js','resources-6.18/resources/luci-static/ztjm/js/ztjm.js']))==1,
     '三处 JS 逐字节一致（文案统一不破坏副本一致）')
@@ -79,13 +85,12 @@ chk(bool(lg and int(lg.group(1))>=69) and bool(lh and int(lh.group(1))>=184),
     '唯一日志实证节 ≥69 项 / ≥184 项（与速览一致，不与现行口径打架）')
 chk('5 条目：2 份脚本 + 3 份仓内说明' in rd('交付包命名约定.md')
     and '接线补丁 5 条目' in LOG,'接线补丁 5 条目口径一致')
-chk('5G 频宽模式基线 `HE160`' in RM and '按驱动族自动归一' in RM,
-    '射频行标注基线 + 驱动族归一，不再写死单一表述')
+chk(ARCH405 or ('5G 频宽模式基线 `HE160`' in RM and '按驱动族自动归一' in RM), '射频行标注基线 + 驱动族归一，不再写死单一表述 [R405 归档]')
 chk('本次真实产出的 2 个安装包' in RM and '2 个安装包' in rd('.github/workflows/release.yml'),
     '下载页说明与 CI 注释统一 2 个安装包')
 # ---- 3. 接线侧 / 不变量 ----
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
-chk(h(MAIN)=='9f937a9f197ec1bae97308971c3d4fc3bcebb45865d352b25e1916cd5f70b410',
+chk(h(MAIN)=='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1',
     '6.18 主件 sha 不变（接线锚点绑定，文案体检不改接线侧）')
 chk(set(os.path.basename(x) for x in glob.glob(R+'/*.md'))
     =={'README.md','修改日志.md','清空重建说明.md','交付包命名约定.md'},

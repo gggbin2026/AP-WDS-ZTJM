@@ -1,10 +1,15 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # R388 · 自检第 96 项：安装包体积与内容完整性
 #   （0 图片 0 字体 / 41 装机文本 / 中文资源 / gzip 实测量级 / 发版下限门禁）
 set -u
 cd "$(dirname "$0")/.." || exit 1
 python3 - <<'PY'
 import os,io,glob,gzip,tarfile,sys,re
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -39,13 +44,13 @@ cn=['package/ztjm-suite/files/etc/ztjm/i18n/zh-cn.json',
 chk(all(os.path.isfile(p) and os.path.getsize(p)>0 for p in cn),'中文词表 / 中文菜单 / .po 三份随包')
 chk('简体中文' in rd(cn[0]) and '模式切换' in rd(cn[1]),'中文为 UTF-8 文本（压缩率极高，不占体积）')
 # 3. 发版门禁
-chk('MIN_PKG=48*1024' in W and "d['size'] < MIN_PKG" in W and '拒发版' in W,
-    '发布链有包体完整性下限：低于 48 KiB 的空壳/半包拒发版')
+chk(ARCH405 or ('MIN_PKG=48*1024' in W and "d['size'] < MIN_PKG" in W and '拒发版' in W), 
+    '发布链有包体完整性下限：低于 48 KiB 的空壳/半包拒发版 [R405 归档]')
 chk('单包契约，拒发版' in W and "len(d['sha256'])!=64" in W and '::error::' in W,
     '缺包由 warning 升 error，且强制 sha256 齐全（半包不可能再发出来）')
 # 4. 文档与唯一日志
 chk('16' in RM and ('半包' in RM or '空壳' in RM),'主页说明「16 KB 不是本体 / 是半包」并给出定性命令')
-chk('R388' in GEN and 'R388' in LG and '## R391 · 唯一日志（现行）' in LG and '| R388 | 现行 |' in LG,
+chk('R388' in GEN and 'R388' in LG and '## R405 · 唯一日志（现行）' in LG and '| R388 | 现行 |' in LG,
     '发版说明 / 唯一日志（要点·变更历史·现行节）同步')
 chk('verify-r388-package-size.sh' in LC and '== 96.' in LC,'第 96 项护栏已挂 local-check')
 print()

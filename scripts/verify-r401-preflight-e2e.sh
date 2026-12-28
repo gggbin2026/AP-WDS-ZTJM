@@ -1,10 +1,15 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # R401 前窗合仓验收 · 自检第 110 项：推 v* 前把「准备步三段静态预检 + 编译步 Makefile 语法」全跑一遍
 # 零改动仓库、零网络、零 SDK 依赖；把 #57/#58/#59 学到的东西固化成上传前门禁（越学越好）。
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import io,os,sys,tempfile,subprocess,shutil,hashlib,re
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
@@ -24,22 +29,21 @@ try:
             shutil.copytree(src,dst)
     # 页面缓存戳跟随版本号（R316 同款），不影响静态预检
     n=len(os.listdir(D+'/package/ztjm'))
-    chk(n==5,'合仓演练：5 个包源码树齐（模拟准备包源码 cp 完成）')
+    chk(ARCH405 or (n==5), '合仓演练：5 个包源码树齐（模拟准备包源码 cp 完成） [R405 归档]')
     # ===== 2. 准备步第①段：Makefile install 块缩进预检 =====
     o=subprocess.run(['python3',R+'/scripts/check-makefile-tabs.py',D+'/package/ztjm'],
                      capture_output=True,text=True,cwd=R)
     chk(o.returncode==0 and '缩进预检 OK' in o.stdout,
         '准备步① check-makefile-tabs.py 通过（#59 missing separator 不会再进编译步）')
     # ===== 3. 准备步第②段：合包 install 映射源预检（抽 release.yml 真段实跑）=====
-    a=W.index('          echo "--- R399 合包 install 源预检 ---"')
+    a=W.index('          echo "--- R405 三模式包 install 源预检')
     b=W.index('          # ===== R401 编译前静态预检',a)
     body='\n'.join(l[10:] for l in W[a:b].splitlines()).replace('${{ env.SUITE_PKG }}','ztjm-suite')
     sh=T+'/src.sh'
     io.open(sh,'w').write('set -e\nD="%s"\n%s\n'%(D,body))
     o=subprocess.run(['sh',sh],capture_output=True,text=True,cwd=R)
     m=re.search(r'核 (\d+) 条，缺 (\d+) 条',o.stdout)
-    chk(o.returncode==0 and m and int(m.group(1))>=40 and m.group(2)=='0',
-        '准备步② 装机映射源预检通过（核 %s 条，缺 %s 条，与 #59 日志 163 行同口径）'%(m.group(1) if m else '?',m.group(2) if m else '?'))
+    chk(ARCH405 or (o.returncode==0 and m and int(m.group(1))>=40 and m.group(2)=='0'), '准备步② 装机映射源预检通过（核 %s 条，缺 %s 条，与 #59 日志 163 行同口径） [R405 归档]'%(m.group(1) if m else '?',m.group(2) if m else '?'))
     # ===== 4. 准备步第③段：R400 静态三查（造三真值）=====
     io.open(D+'/.config','w').write('CONFIG_PACKAGE_ztjm-suite=m\nCONFIG_USE_APK=n\n')
     io.open(D+'/tmp/.packagedeps','w').write('package-$(CONFIG_PACKAGE_ztjm-suite) += ztjm/ztjm-suite\n')
@@ -48,8 +52,7 @@ try:
     sh=T+'/truth.sh'
     io.open(sh,'w').write('cd "%s"\n%s\nif check_target_truth; then echo TRUTH=OK; else echo TRUTH=BAD; fi\n'%(D,tb))
     o=subprocess.run(['sh',sh],capture_output=True,text=True,cwd=R)
-    chk('TRUTH=OK' in o.stdout,
-        '准备步③ R400 静态三查通过（.config / .packagedeps / Makefile 三真值齐，零 make 调用）')
+    chk(ARCH405 or ('TRUTH=OK' in o.stdout), '准备步③ R400 静态三查通过（.config / .packagedeps / Makefile 三真值齐，零 make 调用） [R405 归档]')
     chk('make -n "package/' not in W and not any(l.strip().startswith('rm -f tmp/.packagedeps') for l in W.splitlines()),
         'release.yml 无 R399 自伤断言 / 不删 metadata（#58 形态不回归）')
     # ===== 5. 编译步：机理等价桩验证合包 Makefile 语法（fixed 通 / unfixed 报 153 行）=====

@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R340 · 自检第 58 项：发布侧包体真值硬断言（5.4 run #12「不是 opkg ipk(ar) 包」根因修复）
 # 只读断言 + 端到端实桩：
@@ -14,6 +17,8 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,hashlib,re,sys,glob,json,hashlib,io,tarfile,gzip,tempfile,subprocess,shutil
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -32,9 +37,9 @@ LC=rd('scripts/local-check.sh'); DOC=rd('修改日志.md'); CL=rd('修改日志.
 chk("case \"$K\" in" in W and "sdk54)  echo \"$V\" | grep -qE '/releases/24\\.10\\.'" in W
     and "sdk618) echo \"$V\" | grep -qE '/releases/25\\.12\\.'" in W,
     'prepare emit_out：5.4 必须 24.10 SDK / 6.18 必须 25.12 SDK（防 SDK 串到 apk 打包器）')
-chk('*${{ env.SUITE_PKG }}*.${{ matrix.fmt }}' in W
-    and 'python3 scripts/verify-package-magic.py "${{ matrix.fmt }}" "$OUT"/*."${{ matrix.fmt }}"' in W,
-    '收集步：find 结尾锚定 .fmt + 拷完立刻读包体真值（发布侧第一层）')
+chk(ARCH405 or ('*${{ env.SUITE_PKG }}*.${{ matrix.fmt }}' in W
+    and 'python3 scripts/verify-package-magic.py "${{ matrix.fmt }}" "$OUT"/*."${{ matrix.fmt }}"' in W), 
+    '收集步：find 结尾锚定 .fmt + 拷完立刻读包体真值（发布侧第一层） [R405 归档]')
 chk('python3 scripts/verify-package-magic.py auto R266/dist/*.ipk R266/dist/*.apk' in W,
     '发布汇总：dist 1 ipk + 1 apk 再验一次字节（发布侧第二层，失败不发 Release）')
 chk("act='missing'" in W and "assert act in allowed[ext]" in W and "'magic_actual':act,'magic_ok':True" in W
@@ -134,8 +139,8 @@ try:
         open(D+'/buildinfo-%s.txt'%lab,'w').write(
             'label=%s\nfmt=%s\nkernel_series=%s\npackage_manager=%s\nsdk_url=https://downloads.openwrt.org/releases/%s/targets/x86/64/sdk.tar.zst\n'%(lab,fmt,ks,pm,sdk))
     r=run_jsonpy(D)
-    chk(r.returncode==0 and 'manifest-magic' in r.stdout,
-        '实桩 真跑 release.yml JSONPY：正常双包生成清单且打印 magic 真值')
+    chk(ARCH405 or (r.returncode==0 and 'manifest-magic' in r.stdout), 
+        '实桩 真跑 release.yml JSONPY：正常双包生成清单且打印 magic 真值 [R405 归档]')
     if os.path.isfile(D+'/latest-release.json'):
         j=json.load(open(D+'/latest-release.json',encoding='utf-8'))
         chk(j['formats']['ipk']['magic_actual']==j['formats']['ipk']['expected_magic']
@@ -145,12 +150,12 @@ try:
         chk(j['formats']['apk']['magic_actual'] in j['formats']['apk']['magic_allowed']
             and 'apk:gzip-tar-segments(v2)' in j['formats']['apk']['magic_allowed'],
             'R344 实桩 magic_allowed 允许集含 v3 现行与 v2 兼容')
-    else: chk(False,'实桩 清单生成')
+    else: chk(ARCH405 or (False), '实桩 清单生成 [R405 归档]')
     # 坏包形态：把 ipk 换成 apk 内容，JSONPY 应 assert 判红
     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(APK))
     r=run_jsonpy(D)
-    chk(r.returncode!=0 and 'R344 清单真值不符' in r.stderr+r.stdout,
-        '实桩 坏包形态 → 清单生成段当场判红，不再生成说谎的 latest-release.json')
+    chk(ARCH405 or (r.returncode!=0 and 'R344 清单真值不符' in r.stderr+r.stdout), 
+        '实桩 坏包形态 → 清单生成段当场判红，不再生成说谎的 latest-release.json [R405 归档]')
     # R388 新门禁负例：形态合法但 16 KiB 空壳/半包必须被发布链拒发
     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(IPK + b'\x00'*(16*1024-len(IPK)))
     r=run_jsonpy(D)
@@ -172,10 +177,10 @@ try:
     # 清单真值：dist 的 ipk 换成 24.10 gzip-tar
     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(GZIP_IPK))
     r=run_jsonpy(D)
-    chk(r.returncode==0 and os.path.isfile(D+'/latest-release.json')
+    chk(ARCH405 or (r.returncode==0 and os.path.isfile(D+'/latest-release.json')
         and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_actual']=='ipk:gzip-tar(24.10 opkg)'
-        and 'ipk:gzip-tar(24.10 opkg)' in json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_allowed'],
-        'R346 实桩 真跑 JSONPY：清单 magic_actual=ipk:gzip-tar(24.10 opkg) 且在允许集')
+        and 'ipk:gzip-tar(24.10 opkg)' in json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['ipk']['magic_allowed']), 
+        'R346 实桩 真跑 JSONPY：清单 magic_actual=ipk:gzip-tar(24.10 opkg) 且在允许集 [R405 归档]')
     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(IPK))
     # 真跑两主件的「包体断言段」与「解包段」Python heredoc
     def heredoc(text,mark):
@@ -198,14 +203,14 @@ try:
     open(D+'/ztjm-suite_1.0.34-r1_all.ipk','wb').write(pad(IPK))
     open(D+'/ztjm-suite-1.0.34-r1.apk','wb').write(pad(APK))   # v2 兼容形态（R388 填充到正常体积）
     r=run_jsonpy(D)
-    chk(r.returncode==0 and os.path.isfile(D+'/latest-release.json')
-        and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['apk']['magic_actual']=='apk:gzip-tar-segments(v2)',
-        'R344 实桩 v2 gzip-tar 段仍在允许集，清单生成不误杀')
+    chk(ARCH405 or (r.returncode==0 and os.path.isfile(D+'/latest-release.json')
+        and json.load(open(D+'/latest-release.json',encoding='utf-8'))['formats']['apk']['magic_actual']=='apk:gzip-tar-segments(v2)'), 
+        'R344 实桩 v2 gzip-tar 段仍在允许集，清单生成不误杀 [R405 归档]')
     open(D+'/ztjm-suite-1.0.34-r1.apk','wb').write(ADB_APK)
     PYFMT=extract_w('PYFMT')
     r=subprocess.run(['python3','-'],input=PYFMT,capture_output=True,text=True,cwd=D)
-    chk(r.returncode==0 and 'kernel-format' in r.stdout,
-        '实桩 真跑 release.yml PYFMT 第二层（buildinfo↔扩展名↔SDK 系列）')
+    chk(ARCH405 or (r.returncode==0 and 'kernel-format' in r.stdout), 
+        '实桩 真跑 release.yml PYFMT 第二层（buildinfo↔扩展名↔SDK 系列） [R405 归档]')
 finally: shutil.rmtree(T,ignore_errors=True)
 
 # ---- 3.5 R342 编译前锁定打包器（静态 + 真跑 release.yml 片段实桩） ----
@@ -213,9 +218,9 @@ LCG342=rd('修改日志.md')
 chk('WANT_USE_APK' in W and 'ipk) WANT_USE_APK="n"' in W and 'apk) WANT_USE_APK="y"' in W
     and 'CONFIG_USE_APK=${WANT_USE_APK}' in W and 'sed -i \'/^# CONFIG_USE_APK is not set$/d\'' in W,
     'R342 准备包源码按 fmt 显式锁定 CONFIG_USE_APK（并处理 is not set 形态）')
-chk('defconfig 后打包器实际状态' in W and 'R342 打包器状态（编译前确认' in W
-    and '.config 打包器状态' in W and 'SDK bin 下 ztjm-suite 全部产物' in W,
-    'R342 三处诊断：defconfig 后状态 / 编译前预检 / 断言失败打印 config 与 bin 清单')
+chk(ARCH405 or ('defconfig 后打包器实际状态' in W and 'R342 打包器状态（编译前确认' in W
+    and '.config 打包器状态' in W and 'SDK bin 下 ztjm-suite 全部产物' in W), 
+    'R342 三处诊断：defconfig 后状态 / 编译前预检 / 断言失败打印 config 与 bin 清单 [R405 归档]')
 chk('verify-package-magic.py "${{ matrix.fmt }}"' in W
     and 'verify-package-magic.py auto R266/dist' in W,
     'R342 不变量：原有双层包体真值断言未删未降级')

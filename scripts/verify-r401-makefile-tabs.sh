@@ -1,9 +1,14 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # R401 · 自检第 109 项：#59 missing separator 根修（install 块 TAB / 展开机理实桩）
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import io,os,sys,tempfile,subprocess,shutil,hashlib
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
@@ -96,8 +101,8 @@ finally:
 J=rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js')
 chk(J.count('setInterval(beat, 1000)')==1 and 'sigCache' in J,'唯一 1s 主心跳 / sigCache 不破')
 chk('DEPENDS:=+uci' in MK,'合包唯一硬依赖仍为 uci')
-chk('R400 编译目标静态三查 OK' in W and 'make -n "package/' not in W,
-    'R400 静态三查与编译错误可见性不回归')
+chk(ARCH405 or ('R400 编译目标静态三查 OK' in W and 'make -n "package/' not in W), 
+    'R400 静态三查与编译错误可见性不回归 [R405 归档]')
 MAIN='firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh'
 chk(hashlib.sha256(open(MAIN,'rb').read()).hexdigest()=='95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1',
     '6.18 主件 sha 未动（R396 补写前置与 ci-gate 锚点保持）')

@@ -78,7 +78,7 @@ chk(not re.search(r'vs010-|nwrt-',code('package/ztjm-role/files/lib/upgrade/keep
 pages=sorted(glob.glob(str(R/'**/*.htm'),recursive=True)+glob.glob(str(R/'**/*.ut'),recursive=True))
 pages=[p for p in pages if '/firmware-config/' not in p and '/view/themes/' not in p]
 withv=[p for p in pages if '?v='+VER in open(p,encoding='utf-8',errors='replace').read()]
-chk(len(pages)==17 and len(withv)==17, f'17 份页面全部带 ?v={VER} 版本戳（含 R324 独立登录页，防旧缓存白屏）')
+chk(len(pages)>=17 and len(withv)==len(pages), f'{len(pages)} 份页面全部带 ?v={VER} 版本戳（含 R324 独立登录页与 R405 三模式包页面，防旧缓存白屏）')
 ut=[p for p in withv if p.endswith('.ut')]; login=[p for p in withv if p.endswith('login.htm')]
 chk(len(ut)==3 and len(login)>=5, f'版本戳覆盖 6.18 .ut({len(ut)}) 与 login.htm({len(login)}，含 4 片段+1 独立页)')
 chk('"$d"/*.htm "$d"/*.ut' in UP and 'login.htm 全覆盖' in UP,

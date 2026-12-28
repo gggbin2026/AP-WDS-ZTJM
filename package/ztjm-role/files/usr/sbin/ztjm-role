@@ -111,6 +111,12 @@ mac_id() {
 	m=$(uci -q get network.globals.ila_mac 2>/dev/null)
 	[ -z "$m" ] && m=$(cat /sys/class/net/br-lan/address 2>/dev/null)
 	[ -z "$m" ] && m=$(cat /sys/class/net/eth0/address 2>/dev/null)
+	# R404：6.18 DSA 形态 uci-defaults 早期 br-lan / eth0 都还没建，
+	#   主机名会落成 AP-000000000000；补 eth1(CPU conduit)/gmac0/lan* 三个就绪后的真值来源。
+	local _n
+	for _n in eth1 gmac0 lan1 lan2 lan3 lan4; do
+		[ -z "$m" ] && m=$(cat "/sys/class/net/$_n/address" 2>/dev/null)
+	done
 	[ -z "$m" ] && m="000000000000"
 	echo "$m" | tr -d ':' | tr '[:lower:]' '[:upper:]'
 }
@@ -242,6 +248,52 @@ wifi_ensure_config() {
 			log "R394 无线配置兜底：$_s 缺 device，按 radio 真值补 $_first"
 		}
 	done
+}
+
+# ---------- R404：刷新链的无线落地自检（6.18 实机无 wlan 真因之一）----------
+# boot 在 uci-defaults / S96 早期跑，那时 ath11k phy 尚未 probe（实机 32~36s 才起来），
+#   wifi_ensure_config() 的 wifi config 读不到 /sys/class/ieee80211 → 生成不了 radio 段；
+#   netifd 之后也不会自补，于是 /etc/config/wireless 无 radio、VAP 永不创建（ip a 无 wlan*）。
+# init.d 的「sleep 20; refresh」与 hotplug 接口事件都在驱动就绪之后，这里复用既有触发点
+#   再幂等补一次配置，并只在「配置齐但没 VAP」时 wifi up 一次。
+# 只挂 refresh 不挂 boot：boot 已走 apply() 的 network reload，叠加 wifi up 违反
+#   R370「一轮 apply 最多一次重载」。零新增定时器 / 常驻 / 进程 / 请求。
+wireless_landing_check() {
+	wifi_ensure_config
+	_r=$(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-device$/\1/p' | head -1)
+	_i=$(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^=]*\)=wifi-iface$/\1/p' | head -1)
+	# 驱动 / wifi config 尚未就绪：只留可验收日志，不越界编驱动、不供 BDF/caldata
+	[ -z "$_r" ] && { log "R404 无线落地：仍无 radio 段（驱动/固件仓 wifi config 层，主题仓不补）"; return 0; }
+	[ -z "$_i" ] && { log "R404 无线落地：有 radio 无 wifi-iface，等引擎 apply 下发"; return 0; }
+	# 引擎口径 wifi-iface disabled=1 是用户/角色显式关的，绝不擅自打开
+	[ "$(uci -q get wireless.$_i.disabled 2>/dev/null)" = "1" ] && return 0
+	# 6.18 mac80211/ath11k 无线口是 phyN-apM，5.4 QSDK 是 wlanN，两种都认
+	_vap=$(ls /sys/class/net 2>/dev/null | grep -E '^(wlan|phy[0-9]+-ap)' | head -1)
+	[ -n "$_vap" ] && { log "R404 无线落地：已有 $_vap，零动作"; return 0; }
+	if command -v wifi >/dev/null 2>&1; then
+		wifi up >/dev/null 2>&1 || wifi reload >/dev/null 2>&1
+		log "R404 无线落地：radio=$_r iface=$_i 齐但无 VAP → wifi up 一次（不叠加 network reload）"
+	else
+		log "R404 无线落地：radio/iface 齐但系统无 wifi 命令（固件仓 netifd/wifi 脚本层）"
+	fi
+	return 0
+}
+
+# R404：6.18 首刷主机名 AP-000000000000 的就绪后重算（只修占位形态，用户自定义名不动）
+hostname_landing_fix() {
+	[ "$(cat "$ROLE" 2>/dev/null)" = "ap" ] || return 0
+	_h=$(uci -q get system.@system[0].hostname 2>/dev/null)
+	case "$_h" in
+		AP-000000000000|AP-0000) ;;
+		*) return 0 ;;
+	esac
+	_m=$(mac_id)
+	[ "$_m" = "000000000000" ] && return 0
+	_hn="AP-$_m"
+	uci -q set system.@system[0].hostname="$_hn" 2>/dev/null
+	uci -q commit system 2>/dev/null
+	echo "$_hn" > /proc/sys/kernel/hostname 2>/dev/null
+	log "R404 主机名落地：$_h → $_hn（6.18 DSA 就绪后重算，用户自定义名不动）"
 }
 
 # ---------- 无线：主(AP+WDS 4addr) / 客(STA+WDS) / AP(纯AP双频) ----------
@@ -1704,6 +1756,9 @@ case "${1:-}" in
 		#   这里复用已有 entry_ready_check（幂等、只补缺/覆盖非本仓页、真改才 reload），
 		#   不新增进程/定时器/常驻，34 仍是 uci-defaults 层唯一写者。
 		entry_ready_check
+		# R404：驱动就绪后再幂等补无线配置与主机名（复用 sleep20/hotplug 既有触发点）
+		wireless_landing_check
+		hostname_landing_fix
 		;;
 	*) echo "用法: ztjm-role master|client|ap|confirm|scan|join|ping|speed|kick|cfgget|cfgsave|show|boot|refresh" ;;
 esac

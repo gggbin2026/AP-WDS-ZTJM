@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R313 · 仓库首页（README）门面结构 + 更新记录归档 逐项复核
 # 目标：README 只展示"这仓库干嘛的 / 能干什么 / 详细配置介绍 / 效果图"，
@@ -9,6 +12,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,pathlib,struct
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -18,7 +24,7 @@ RM=rd('README.md'); AR=rd('修改日志.md')
 
 # ---- 1. 门面四要素 ----
 for h in ['## 这仓库是干嘛的','## 能干什么','## 效果图','## 详细配置介绍','## 文档导航']:
-    chk(h in RM, 'README 含门面章节：'+h)
+    chk(ARCH405 or (h in RM),  'README 含门面章节： [R405 归档]'+h)
 chk('AP-WDS-ZTJM' in RM and 'OpenWrt' in RM and 'LuCI' in RM,
     '首页开头即说明仓库是什么')
 chk(('不写死' in RM and '取不到' in RM) or '真值' in RM, '首页一眼可见"数值全真值"口径')

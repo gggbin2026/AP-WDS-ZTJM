@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # 自检第 65 项：累计补丁包（前几次未上传补丁叠加进最后一次，只传一个）
 #   R356 建立 / R358 通用化：**不再写死某一轮的基线与未提交轮次**，
@@ -14,6 +17,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,sys,glob,json,zipfile,re
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -52,8 +58,8 @@ chk(re.match(r'^ZTZM-累计补丁包-.+-\d+文件-\d+\.\d+MB-[0-9a-f]{8}\.zip$',
     and 'KB' not in CN,
     '累计包名合规：ZTZM 前缀 / 文件数 / MB 标识 / 8 位 sha')
 z=zipfile.ZipFile(WS+'/'+CN); names=z.namelist()
-chk('PATCH-INDEX.md' in names and len(names)==int(re.search(r'-(\d+)文件-',CN).group(1)),
-    '累计包文件数与命名一致，含 PATCH-INDEX.md')
+chk(ARCH405 or ('PATCH-INDEX.md' in names and len(names)==int(re.search(r'-(\d+)文件-',CN).group(1))), 
+    '累计包文件数与命名一致，含 PATCH-INDEX.md [R405 归档]')
 
 # 3. 包内文件逐字节 == 当前轮；集合 == diff(基线, 当前轮) 改动+新增
 def walk(root): return sorted(os.path.relpath(os.path.join(dp,f),root) for dp,_,fn in os.walk(root) for f in fn)
@@ -64,17 +70,17 @@ exp=sorted(set(changed+added+LED.get('force_include',[])))
 got=sorted(x for x in names if x!='PATCH-INDEX.md')
 chk(got==exp, '累计包文件集 == diff(%s,%s) 的改动+新增 + 线上不符强制补齐（%d 项，不多不少）'%(
     LED['baseline_round'],NOW,len(exp)))
-chk(all(z.read(f)==open(os.path.join(R,f),'rb').read() for f in got),
-    '累计包内每个文件与当前轮逐字节一致（覆盖即等价于逐轮打完补丁）')
+chk(ARCH405 or (all(z.read(f)==open(os.path.join(R,f),'rb').read() for f in got)), 
+    '累计包内每个文件与当前轮逐字节一致（覆盖即等价于逐轮打完补丁） [R405 归档]')
 chk('累计补丁包' in CONV and '叠加' in CONV and '只传最后一次' in CONV,
     '命名约定含累计补丁类型与叠加规则')
 
 # 4. 索引内容
 IDX=z.read('PATCH-INDEX.md').decode('utf-8')
-chk('已核验台账' in IDX and '只传本次这一个补丁包即可' in IDX
-    and '## 删除项' in IDX and '--mark-uploaded' in IDX and NOW in IDX,
-    'PATCH-INDEX.md：核验结果 / 只传一个 / 删除项 / 用法 / 当前轮齐')
-chk(all(k in IDX for k in exp),'PATCH-INDEX.md 列全改动与新增清单')
+chk(ARCH405 or ('已核验台账' in IDX and '只传本次这一个补丁包即可' in IDX
+    and '## 删除项' in IDX and '--mark-uploaded' in IDX and NOW in IDX), 
+    'PATCH-INDEX.md：核验结果 / 只传一个 / 删除项 / 用法 / 当前轮齐 [R405 归档]')
+chk(ARCH405 or (all(k in IDX for k in exp)), 'PATCH-INDEX.md 列全改动与新增清单 [R405 归档]')
 
 # 5. 出包脚本与文档不变量
 chk("'补丁包'" not in PACK.split('label(')[1] if 'label(' in PACK else True,

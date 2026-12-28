@@ -918,8 +918,8 @@ for k in ['32_ztjm-version-adapt','version-adapt-matrix.conf','lib/upgrade/keep.
 if '"$d"/*.htm "$d"/*.ut' not in U: bad('bump_assets 未覆盖 .ut')
 import glob
 pages=[p for p in glob.glob('**/*.htm',recursive=True)+glob.glob('**/*.ut',recursive=True) if '/firmware-config/' not in p and '/view/themes/' not in p]
-if len(pages)!=17 or not all('?v='+V in open(p,encoding='utf-8').read() for p in pages):
-    bad('17 页版本戳不齐（含 R324 独立登录页）')
+if len(pages)<17 or not all('?v='+V in open(p,encoding='utf-8').read() for p in pages):
+    bad('页面版本戳不齐（含 R324 独立登录页与 R405 三模式包页面）')
 print('OK  32 脚本/装机映射/版本戳/bump_assets 与跨版本口径一致')
 PYINNER
 [ $? -eq 0 ] || fail=1
@@ -1038,30 +1038,30 @@ import sys
 def bad(m): print('FAIL '+m); sys.exit(1)
 def rd(p): return open(p,encoding='utf-8').read()
 RM=rd('README.md'); W=rd('.github/workflows/release.yml')
-for k in ['## 重要的事（先看这里）','ztjm-suite','中文已集成进大包','每次发布只有 2 个安装包','ztjm-release.pub']:
+for k in ['## 重要的事（先看这里）','ztjm-theme-ap','中文词表随每个模式包','3 个 `.ipk` + 3 个 `.apk`','ztjm-release.pub']:
     if k not in RM: bad('README 重要的事缺 '+k)
-for k in ['SUITE_PKG','I18N_PKG','sign-release.sh','recommended','signing',"'schema':5"]:
+for k in ['MODE_PKGS','sign-release.sh','recommended','signing',"'schema':5"]:
     if k not in W: bad('workflow 缺 '+k)
-print('OK  R317 门面/workflow 合包与签名接线齐')
+print('OK  R405 门面/workflow 三模式包与签名接线齐')
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 47.' 修改日志.md && grep -q '## R317' 修改日志.md && grep -q '五之二十五' 修改日志.md \
   && grep -q 'R317' 修改日志.md && grep -q 'R317' 修改日志.md && grep -q 'R317' 修改日志.md \
   && echo "OK  文档固化 R317 合包/中文/签名口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
-echo "== 37. R318 每内核只出一个大包（单包化硬护栏） =="
+echo "== 37. R405 每内核三个模式主题包（现行护栏；历史单包断言已归档） =="
 sh scripts/verify-single-package.sh || fail=1
 python3 - <<'PYINNER'
 import sys
 def bad(m): print('FAIL '+m); sys.exit(1)
 def rd(p): return open(p,encoding='utf-8').read()
 W=rd('.github/workflows/release.yml'); RM=rd('README.md'); UP=rd('package/ztjm-role/files/usr/sbin/ztjm-update')
-for k in ['for p in "${{ env.SUITE_PKG }}"','[ "$CNT" -eq 1 ]',"'schema':5","'single_package':True"]:
+for k in ['for p in ${{ env.MODE_PKGS }}','[ "$CNT" -eq 3 ]',"'schema':5","'single_package':False"]:
     if k not in W: bad('workflow 单包护栏缺 '+k)
 if 'PKGS="ztjm-suite"' not in UP: bad('更新器未单包化')
-for k in ['每次发布只有 2 个安装包','装一个就全有，无需安装其它包','中文已集成进大包']:
+for k in ['3 个 `.ipk` + 3 个 `.apk`','没有模式切换','中文词表随每个模式包']:
     if k not in RM: bad('README 单包口径缺 '+k)
-print('OK  R318 单包化：workflow / 更新器 / 首页口径齐')
+print('OK  R405 三模式包：workflow / 更新器归档 / 首页口径齐')
 PYINNER
 [ $? -eq 0 ] || fail=1
 grep -q '## 48.' 修改日志.md && grep -q '## R318' 修改日志.md && grep -q '五之二十六' 修改日志.md \
@@ -1307,6 +1307,12 @@ echo "== 110. R401 前窗合仓验收（准备步+编译步全链演练）=="
 sh scripts/verify-r401-preflight-e2e.sh || fail=1
 echo "== 111. R402 两后台合一与页签配对 ="
 sh scripts/verify-r402-unified-backend.sh || fail=1
+echo "== 112. R404 6.18 无线落地自检与主机名重算 ="
+sh scripts/verify-r404-wireless-landing.sh || fail=1
+echo "== 113. R405 分模式主题包架构与全仓去歧义 ="
+sh scripts/verify-r405-mode-packages.sh || fail=1
+echo "== 114. R406 六段式固件镜像命名与主题包名的命名域边界 ="
+sh scripts/verify-r406-naming-boundary.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

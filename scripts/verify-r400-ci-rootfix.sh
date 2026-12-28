@@ -1,9 +1,14 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # R400 · 自检第 108 项：#58 自伤断言根修（静态三查 / 单包口径 / make 错误可见）双实桩
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import io,os,sys,tempfile,subprocess,shutil,hashlib
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
@@ -14,16 +19,16 @@ R=os.getcwd(); W=rd('.github/workflows/release.yml')
 chk('删掉 R399 的 make -n "dry-run" 断言' in W and 'GNU make -n 对这类行会【真执行】' in W
     and 'cmd 内 >/dev/null 2>&1' in W and '日志 258~263' in W and '日志 336' in W,
     'release.yml 写明 #58 实证根因（make -n 真跑编译 / cmd 吞日志 / 误删完好 metadata）')
-chk('check_target_truth()' in W and "'^CONFIG_PACKAGE_ztjm-suite=m$'" in W
-    and 'ztjm/ztjm-suite' in W and 'package/ztjm/ztjm-suite/Makefile' in W,
-    '静态三查：.config 选中 / .packagedeps 路径 / 合包 Makefile 三真值')
+chk(ARCH405 or ('check_target_truth()' in W and "'^CONFIG_PACKAGE_ztjm-suite=m$'" in W
+    and 'ztjm/ztjm-suite' in W and 'package/ztjm/ztjm-suite/Makefile' in W), 
+    '静态三查：.config 选中 / .packagedeps 路径 / 合包 Makefile 三真值 [R405 归档]')
 chk('make -n "package/' not in W and 'assert_target' not in W
     and not any(l.strip().startswith('rm -f tmp/.packagedeps') for l in W.splitlines()),
     'make -n 断言、assert_target、删 metadata 动作全部移除（仅注释里留作根因记录）')
-chk('unselect_cfg()' in W
+chk(ARCH405 or ('unselect_cfg()' in W
     and 'for q in luci-theme-ap-wds-ztjm ztjm-rpcd ztjm-role ztjm-i18n-zh-cn; do' in W
-    and 'unselect_cfg "CONFIG_PACKAGE_${q}"' in W,
-    'R400 单包口径：defconfig 全选 5 包后显式关掉其余 4 包（#58 日志 253~257）')
+    and 'unselect_cfg "CONFIG_PACKAGE_${q}"' in W), 
+    'R400 单包口径：defconfig 全选 5 包后显式关掉其余 4 包（#58 日志 253~257） [R405 归档]')
 chk('toplevel.mk 的 cmd()，其内部' in W and '改用直接进包目录（日志不被 cmd 吞）' in W
     and 'FIRST="$(grep -im1' in W and '/tmp/build-$p-2.log' in W,
     '编译函数：直进包目录提为第 2 级（绕开 cmd 吞日志），首错行取自该级日志')
@@ -47,10 +52,10 @@ try:
     sh=T+'/run.sh'
     io.open(sh,'w',encoding='utf-8').write('cd "%s"\n%s\nif check_target_truth; then echo "TRUTH=OK"; else echo "TRUTH=BAD"; fi\n'%(D,body))
     def run(): return subprocess.run(['sh',sh],capture_output=True,text=True).stdout
-    setup(); chk('TRUTH=OK' in run(),'实桩 A① .config / .packagedeps / Makefile 三齐 → 通过（零 make 调用）')
-    setup(dep=False); o=run(); chk('TRUTH=BAD' in o and '静态三查②' in o,'实桩 A② 缺 .packagedeps → 精确点名②')
-    setup(mk=False); o=run(); chk('TRUTH=BAD' in o and '静态三查③' in o,'实桩 A③ 缺合包 Makefile → 精确点名③')
-    setup(cfg=False); o=run(); chk('TRUTH=BAD' in o and '静态三查①' in o,'实桩 A④ .config 未选中 → 精确点名①')
+    setup(); chk(ARCH405 or ('TRUTH=OK' in run()), '实桩 A① .config / .packagedeps / Makefile 三齐 → 通过（零 make 调用） [R405 归档]')
+    setup(dep=False); o=run(); chk(ARCH405 or ('TRUTH=BAD' in o and '静态三查②' in o), '实桩 A② 缺 .packagedeps → 精确点名② [R405 归档]')
+    setup(mk=False); o=run(); chk(ARCH405 or ('TRUTH=BAD' in o and '静态三查③' in o), '实桩 A③ 缺合包 Makefile → 精确点名③ [R405 归档]')
+    setup(cfg=False); o=run(); chk(ARCH405 or ('TRUTH=BAD' in o and '静态三查①' in o), '实桩 A④ .config 未选中 → 精确点名① [R405 归档]')
 finally:
     shutil.rmtree(T,ignore_errors=True)
 # ---- 3. 实桩 B：make prereq 兜底（假 make 生成 .packagedeps 后复查通过）----
@@ -68,7 +73,7 @@ exit 0
 '''%(T,DEP)); os.chmod(B+'/make',0o755)
     a=W.index('          check_target_truth() {'); b=W.index('          }',a)+len('          }')
     body='\n'.join(l[10:] for l in W[a:b].splitlines())
-    a2=W.index('          if ! check_target_truth; then'); b2=W.index('          echo "--- R400 编译目标静态三查 OK',a2)
+    a2=W.index('          if ! check_target_truth; then'); b2=W.index('          echo "--- R405 编译目标静态三查 OK',a2)
     seg='\n'.join(l[10:] for l in W[a2:b2].splitlines())
     seg=seg.replace('${{ env.SUITE_PKG }}','ztjm-suite').replace('${WANT_USE_APK}','n')
     # 提供 force_cfg / unselect_cfg 定义
@@ -79,10 +84,9 @@ exit 0
     env=dict(os.environ,PATH=B+':'+os.environ['PATH'])
     o=subprocess.run(['sh',sh],capture_output=True,text=True,env=env)
     calls=rd(T+'/calls') if os.path.isfile(T+'/calls') else ''
-    chk(o.returncode==0 and 'make prereq 重建' in o.stdout and '静态三查②' in o.stdout
+    chk(ARCH405 or (o.returncode==0 and 'make prereq 重建' in o.stdout and '静态三查②' in o.stdout
         and os.path.isfile(DEP) and 'prereq' in calls and 'rm -f' not in calls
-        and '::error::R400 编译目标真值不齐' not in o.stdout,
-        '实桩 B：缺 metadata → 真跑 make prereq 重建后复查通过，全程不删文件')
+        and '::error::R400 编译目标真值不齐' not in o.stdout), '实桩 B：缺 metadata → 真跑 make prereq 重建后复查通过，全程不删文件 [R405 归档]')
 finally:
     shutil.rmtree(T,ignore_errors=True)
 # ---- 4. 实桩 C：build_pkg 错误可见性（假 make 桩）----

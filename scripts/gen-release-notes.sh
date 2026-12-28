@@ -74,20 +74,25 @@ ARCH=(am[-1].strip() if am else '见仓库 修改日志.md')
 # ---- 2. dist 里真实存在的安装包 ----
 ipk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.ipk')))
 apk=sorted(os.path.basename(x) for x in glob.glob(os.path.join(DIST,'*.apk')))
-# R319 防漂移硬校验：现行发布形态是「每内核口径恰好 1 个安装包」，即 1 ipk + 1 apk。
-# 若 dist 里混进多余安装包（旧包没清干净），早退报错，绝不生成"置顶写 2 个、正文写 N 个"的自相矛盾下载页。
-if len(ipk)!=1 or len(apk)!=1:
-    print('::error::下载页生成拒绝：dist 必须是 1 个 .ipk + 1 个 .apk，实得 ipk=%d apk=%d (%s)'%(
+# R405 防漂移硬校验：现行发布形态是「每内核口径恰好 3 个模式包」，即 3 ipk + 3 apk。
+# 若 dist 里混进历史合包或缺模式包，早退报错，绝不生成自相矛盾的下载页。
+MODES=['ztjm-theme-ap','ztjm-theme-wds-master','ztjm-theme-wds-client']
+if len(ipk)!=3 or len(apk)!=3:
+    print('::error::下载页生成拒绝：dist 必须是 3 个 .ipk + 3 个 .apk，实得 ipk=%d apk=%d (%s)'%(
         len(ipk),len(apk),','.join(ipk+apk) or '空'),file=sys.stderr)
     sys.exit(1)
-if not ipk[0].startswith('ztjm-suite') or not apk[0].startswith('ztjm-suite'):
-    print('::error::下载页生成拒绝：安装包必须是 ztjm-suite 大包，实得 %s'%','.join(ipk+apk),file=sys.stderr)
-    sys.exit(1)
+for ext,arr in (('ipk',ipk),('apk',apk)):
+    for m in MODES:
+        if not any(n.startswith(m) for n in arr):
+            print('::error::下载页生成拒绝：.%s 缺模式包 %s，实得 %s'%(ext,m,','.join(arr)),file=sys.stderr)
+            sys.exit(1)
+    if any(n.startswith('ztjm-suite') for n in arr):
+        print('::error::下载页生成拒绝：混入历史 ztjm-suite 合包（R405 起不再产出）',file=sys.stderr)
+        sys.exit(1)
 PKG_DESC={
- 'ztjm-suite':'⭐ 唯一大包：主题 + 后台/AP/WDS 三套界面 + 只读取数后端 + 切换引擎 + 配置 + 中文 + 插件策略 + 跨版本适配，装一个就全有',
- 'luci-theme-ap-wds-ztjm':'主题与三套界面（后台 / AP / WDS），纯 CSS+原生 JS，含 8 张效果图对应的真实页面',
- 'ztjm-rpcd':'只读取数后端：速率 / 信号 / 客户端 / 实时流量等真值，输出 JSON，取不到显示 --',
- 'ztjm-role':'切换引擎：IP 固化、AP/WDS 主客切换、回滚、覆盖更新、跨版本适配与插件策略',
+ 'ztjm-theme-ap':'AP 接入点模式包：AP 界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 AP，无切换无配置',
+ 'ztjm-theme-wds-master':'WDS 主模式包：WDS 主界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 WDS 主',
+ 'ztjm-theme-wds-client':'WDS 客户端模式包：WDS 客界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 WDS 客',
 }
 def row(names,fmt):
     if not names: return '- （本次未产出该格式包）\n'
@@ -110,25 +115,25 @@ out.append('## 重要的事（先看这里）')
 out.append('')
 out.append('| 你要什么 | 怎么办 |')
 out.append('|---|---|')
-out.append('| **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全在里面。本次发布就 **2 个安装包**（5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`），**装一个就全有，无需安装其它包** |')
-out.append('| 固件仓编译期接入、怕漏配置 | 一行接入：`curl -fsSL https://raw.githubusercontent.com/%s/main/scripts/ztjm-latest-fetch.sh -o /tmp/z.sh && ZTJM_FMT=ipk sh /tmp/z.sh`（6.18 用 `ZTJM_FMT=apk`）；**默认就只拉这一个包** |'%REPO)
-out.append('| 中文界面 / 中文菜单 / 中文登录页 | **中文已集成进大包**（词表 21 条 + 中文菜单），不需要另装中文包；界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn` |')
+out.append('| **现行架构：一个模式一个包** | **R405 起每内核出 3 个模式主题包**：`ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`，共 **3 个 `.ipk` + 3 个 `.apk`**。固件仓按机型出 AP / WDS 主 / WDS 客三份固件，各自只拉对应模式包；**没有模式切换，也没有合一包** |')
+out.append('| 固件仓编译期接入 | 按本次编译的固件模式，从 `latest-release.json` 的 `assets` / `mode_packages` 取对应模式包名并拉 `latest_url`；`ZTJM_FMT=ipk`（5.4）/ `apk`（6.18）。配置与 `uhttpd.main.index_page=ztjm.html` 由固件仓出厂固化，主题包不写配置 |')
+out.append('| 中文界面 / 中文菜单 / 中文登录页 | **中文词表随每个模式包**（界面文案本就中文硬编码），不需要另装中文包，不依赖 `luci-i18n-base-zh-cn` |')
 out.append('| 安装包签名、验签 | 本次发布**每个包都有签名**，公钥 `ztjm-release.pub`、清单 `SIGNATURES.txt`、说明 `SIGNING.md` 都在本页资产里；详见下方「签名与公钥」 |')
-out.append('| **装完 IP 变了 / 找不到设备** | 见下面「🔴 装完必读」：AP 有 DHCP 自动获得、无 DHCP 回退 `172.10.10.241`；本机 DHCP 服务端被关；NTP 服务端 `.254`；电脑设同段再访问 |')
-out.append('| **默认密码** | 进系统后持续提示修改**系统登录 / WiFi / 网桥·WDS** 三项默认密码（不可关闭），后台「配置」页可真改；口令不进 URL/日志 |')
-out.append('| **AP / WDS 界面改配** | **本界面任何修改保存，需先正确登录系统后台后才能修改和保存。** 含模式切换、加入 WDS、密码修改、配置保存重启；未登录不发请求、不静默失败 |')
-out.append('| **补丁包交付** | 补丁包为**累计模式**：出包前核验未上传轮次，叠加进最后一次唯一累计补丁包，**只传这一个即可**，不再每轮单独出小补丁 |')
-out.append('| **装到已开机的系统（最省事）** | 下载本页 `ztjm-install-offline.sh` 与对应大包放进 `/tmp`，TTL/SSH 里执行 **`sh /tmp/ztjm-install-offline.sh` 一行搞定**：自动停用 feed 索引、免 UNTRUSTED、补跑收敛链、打印本机真值与电脑设置 |')
+out.append('| **装完 IP 变了 / 找不到设备** | **R405 起主题包不改网络配置**，IP / DHCP / NTP / 主机名全部由固件仓出厂固化；管理地址与电脑同段设置请查对应固件仓的模式配置说明 |')
+out.append('| **默认密码** | 口令与 `shadow` hash 由固件仓编译期固化，主题包不碰 `/etc/shadow`、不提示改密、不写口令 |')
+out.append('| **AP / WDS 界面改配** | **界面为只读展示，不写配置、无模式切换、无配置保存表单**；模式界面只与「系统后台」互相进入，高级设置在后台页签进 LuCI（固件仓原生皮）。一切配置由固件仓出厂固化 |')
+out.append('| **补丁包交付** | 主题仓补丁包为**累计模式**：出包前核验未上传轮次，叠加进最后一次唯一累计补丁包，**只传这一个即可** |')
+out.append('| **装到已开机的系统** | 下载对应模式包放进 `/tmp`，`opkg install`（5.4）或 `apk add`（6.18）即可；包内只有静态界面与只读取数 CGI，**不改任何配置** |')
 out.append('| **显示值 / 防白屏 / TTL** | 界面只显示 13 段真值，缺值显示 `--`，绝不补演示值；取数双路径、33 自愈补三张业务页、根入口分流目标可达兜底（全缺时出可读页），**装完正常显示主题界面不白屏**。**TTL 线串口登录属固件仓/系统层，主题仓不修改** |')
-out.append('| **不同主芯片** | `PKGARCH=all` 纯文本包，**IPQ5000（高通）/ MT7981 / MT7986（MTK Filogic）等都能装**，不绑芯片、零内核模块；按驱动栈归一：QSDK `qca-wifi`→`HT160`/`11axa`，mainline `ath11k`/`mt76`→`HE160`/`11a`；radio 真值作能力上限（MT7981 只 80M 沿用 `HE80`，不硬灌 160M），无需手改 uci |')
-out.append('| **配置与 160MHz 表述** | `/etc/config/ztjm` 同一份在 21.02~25.12 全生效；**160MHz 不按版本一刀切，按驱动族自动归一**：QSDK `qca-wifi`→`HT160`/`11axa`，mainline `mac80211`→`HE160`/`11a`，11ac 老驱动→`VHT160`/`11a`；本机 radio 真值优先，判不准沿用基线并记日志，无需手改 uci |')
-out.append('| **21.02 用户下哪个包** | **下 `.ipk` 用 `opkg install`，不要下 `.apk`**：21.02（5.4.164 / QSDK 11.5）与 22.03/23.05/24.10 同属 opkg 线，`Architecture: all` 的 noarch 纯文本大包由 24.10 SDK 编出但 21.02 opkg 同源可装；21.02 没有 `apk` 命令 |')
+out.append('| **不同主芯片** | `PKGARCH=all` 纯文本包，不绑芯片、零内核模块；无线模式与驱动由固件仓决定，主题包只做界面展示 |')
+out.append('| **配置与 160MHz 表述** | **R405 起主题包不打包 `/etc/config/ztjm`、不写 uci、不做驱动适配**；无线国家码、频宽、信道、时区、IP、主机名全部由固件仓出厂固化 |')
+out.append('| **21.02 用户下哪个包** | **下 `.ipk` 用 `opkg install`，不要下 `.apk`**：21.02（5.4.164 / QSDK 11.5）与 24.10 同属 opkg 线；按自己固件的模式选对应 `ztjm-theme-*` 包 |')
 out.append('| 看这次更新了啥 | 下面「这次更新了什么」；完整历轮见仓库 `修改日志.md` |')
-out.append('| 比新旧、拉最新 | 比版本号数字；固定清单 `latest-release.json`（schema 5）永远指向本次发布，`recommended` 就是大包名，`single_package=true` |')
+out.append('| 比新旧、拉最新 | 比版本号数字；固定清单 `latest-release.json` 永远指向本次发布，`mode_packages` 列三个模式包名，`recommended` 按模式给资产名，`single_package=false` |')
 out.append('')
 out.append('## 🔴 安装前须知：需要什么依赖 / 插件（R367）')
 out.append('')
-out.append('**装包只要 `uci` 一项硬依赖**，其余全是"缺了也能装、只是某项功能降级"。固件仓**不用为了装包改任何文件**；想全功能、尤其想用「⇅ 测速」，按下面提前在固件仓编好对应插件即可。')
+out.append('**R405 现行**：每个模式包只有 `uci` 一项硬依赖；固件仓需自行固化配置（含 `uhttpd.main.index_page=ztjm.html`）、并按模式选择要拉的资产。下文「R405 前的历史口径」仅供归档查阅，不再代表本版行为。')
 out.append('')
 out.append('| 类别 | 项 | 不满足会怎样 / 怎么补 |')
 out.append('|---|---|---|')
@@ -157,9 +162,9 @@ out.append('缺 `iperf3`、对端没起 `-s`、两端不通、测完取不到数
 out.append('')
 out.append('**装得上 ≠ 无线模式能跑**：切 AP/WDS 还需固件自身有无线驱动（`qca-wifi` / `mac80211` / `ath11k` / `mt76`）且支持 4addr WDS。主题包只写对 uci 表述、尊重 radio 真值上限，不替平台编驱动、不改 DTS/BDF、不保证 160M 真协商。')
 out.append('')
-out.append('## 🔴 装完必读：IP / DHCP / NTP 都会变')
+out.append('## 🗄 历史归档：R405 前合包的 IP / DHCP / NTP 行为（现行由固件仓固化）')
 out.append('')
-out.append('**装这个包不是只换皮肤**：包内含主题、三套界面、出厂配置和角色引擎，装完会直接改网络配置。')
+out.append('**R405 起主题包只装界面**：不含出厂配置、不含角色引擎、不写 uci、不改网络配置。下表为 **R405 前历史合包的出厂行为归档**，现行一律由固件仓编译期固化。')
 out.append('')
 out.append('| 🔴 重要项 | 装完是什么样 |')
 out.append('|---|---|')
@@ -189,14 +194,24 @@ out.append('')
 out.append('> 🔴 **重要提示**：装完本机不再发 DHCP，管理地址会变；请把电脑设到同段（如 `172.10.10.100` / `255.255.252.0`）再访问。出厂值第一次写死，之后后台「配置」页可改可存，改过的值开机不回滚。逐条与边界见 `修改日志.md`。')
 out.append('> 完整配置清单见仓库首页 `修改日志.md` 与 `README.md` 首屏标红块；装完请 `Ctrl+F5` 强刷浏览器。')
 out.append('')
-out.append('## 🔴 两个安装包的内核与格式（装前确认）')
+out.append('## 🔴 六个安装包的内核与格式（装前确认）')
 out.append('')
 out.append('| 口径 | SDK | 格式 | 包名 |')
 out.append('|---|---|---|---|')
-out.append('| **5.4 / 24.10 / QSDK / Lua LuCI** | 24.10.x（`sdk54`） | **`.ipk`**（opkg，`Architecture: all`） | `ztjm-suite_<版本>-r1_all.ipk` |')
-out.append('| **6.18 / 25.12 / NSS / ucode LuCI** | 25.12.x（`sdk618`） | **`.apk`**（apk） | `ztjm-suite-<版本>-r1.apk` |')
+out.append('| **5.4 / 24.10 / QSDK / Lua LuCI** | 24.10.x（`sdk54`） | **3 个 `.ipk`**（opkg，`Architecture: all`） | `ztjm-theme-ap_*.ipk` / `ztjm-theme-wds-master_*.ipk` / `ztjm-theme-wds-client_*.ipk` |')
+out.append('| **6.18 / 25.12 / NSS / ucode LuCI** | 25.12.x（`sdk618`） | **3 个 `.apk`**（apk） | 同上三个包名，扩展名 `.apk` |')
 out.append('')
-out.append('> 🔴 **重要提示**：两个包由**不同内核 SDK** 编出，同一份 noarch 大包由 SDK 决定格式。5.4/24.10 只装 `.ipk`、6.18/25.12 只装 `.apk`，**不要交叉**；固定清单 `latest-release.json` 的 `formats` 段写明各格式的内核、SDK、包管理器与包体 magic，拉取脚本按内核校验，拉错格式会明确判红。5.4 固件仓若报"格式不符合内核"，请停用旧 `install-ztjm-pkgs.sh` 步骤，改走单包接入。')
+out.append('> 🔴 **重要提示**：六个包由**不同内核 SDK** 编出，格式由 SDK 决定。5.4/24.10 只装 `.ipk`、6.18/25.12 只装 `.apk`，**不要交叉内核格式，也不要交叉模式包**；固定清单 `latest-release.json` 的 `formats` 段写明各格式的内核、SDK、包管理器与包体 magic，`mode_packages` 与 `compat.MODE` 给出按模式的精确资产 URL。')
+out.append('')
+out.append('## 🟢 R405 · 现行架构：每内核三个模式主题包，配置全归固件仓')
+out.append('')
+out.append('主题仓只出「界面 + 系统后台界面」：AP / WDS 主 / WDS 客各一套主题，每内核各编一次，共 3 个 `.ipk` + 3 个 `.apk`。每个模式界面只与系统后台互相进入，没有模式切换、没有角色转换、没有配置保存表单；主题包不打包 `/etc/config`、不装 uci-defaults / init.d / 切换引擎 / 插件策略 / postinst 收敛，不写 uci。IP、无线、国家码、时区、主机名、口令、插件与 `uhttpd.main.index_page=ztjm.html` 全部由固件仓出厂固化；固件仓每机型出三份固件，按模式拉对应主题包。历史合包 `ztjm-suite` 与切换引擎保留为归档源码，不再选中、不编译、不产出。')
+out.append('')
+out.append('> 🗄 **以下 R1~R404 章节为历史归档口径**（当时是单包 + 切换引擎架构），仅用于追溯修复过程；**现行行为一律以本节与「重要的事」表格为准**，不要照历史章节去等模式切换、配置保存或合一包。')
+out.append('')
+out.append('## 🟢 R404 · 6.18 有 AP 界面但无无线：主题仓根修，密码归固件仓')
+out.append('')
+out.append('实机日志实证：ath11k 双 radio 与 NSS 均就绪、br-lan .241/22 正常，但 ip a 无 wlan*、主机名 AP-000000000000。根因是 wifi_ensure_config() 只在 boot（uci-defaults/S96 早期）跑，那时 phy 尚未 probe；init.d 的 sleep 20; refresh 与 hotplug 在驱动就绪后却没有无线落地自检。现新增 wireless_landing_check() 挂 refresh 链：幂等补 radio/device，仅当配置齐且无 VAP 时 wifi up 一次；只挂 refresh 不与 apply 的 network reload 叠加，零新增定时器。hostname_landing_fix() 按 6.18 DSA 的 eth1 真值重算占位主机名，mac_id() 补 eth1/gmac0/lan* 来源。admin 密码错误归 6.18 仓编译期 shadow，修复意见见 firmware-integration/R404-6.18固件仓修复意见.md。第 112 项护栏 18 项全过，两仓文件零改动。')
 out.append('')
 out.append('## 🟢 R403 · 采纳 5.4 建议：文件传输入口补 package-manager 候选')
 out.append('')
@@ -509,7 +524,7 @@ out.append('')
 out.append('- 界面所有数值都取设备实测值（速率、信号、实时流量、客户端、Ping 等），取不到显示 `--`，不写死、不编造；两端距离只按配置坐标算，不由信号反推。')
 out.append('- 主题包 noarch、不带内核模块；x86_64 SDK 产物可装到 IPQ5000/IPQ5018，无线/有线吞吐与长期稳定性由两个固件仓的驱动 / NSS / QSDK / 内核决定。')
 out.append('- 覆盖更新不动 `/etc/config/ztjm` 等用户配置；装完建议 Ctrl+F5 强刷浏览器。')
-out.append('- **大包与旧三包不再并存发布**：固件仓编译期请用本页「重要的事」里那一行 `ztjm-latest-fetch.sh`（默认只拉大包），旧脚本按 `v<VERSION>` 拼三个固定名的做法已失效（R316 起版本号自动递增）；清单 `compat` 把三个旧名都映射到**同一个大包 URL**，旧脚本最小改动即可继续用。')
+out.append('- **R405 起不再发布 `ztjm-suite` 合包，也不再有模式切换**：固件仓按 AP / WDS 主 / WDS 客三份固件分别拉对应 `ztjm-theme-*` 包；清单 `mode_packages` 与 `compat.MODE` 给出精确资产名，旧 `v<VERSION>` 拼固定名的做法作废。')
 out.append('- 签名是**可验证、不阻断**的一层：签名失败只告警，发布照常；不要把"已签名"理解成"所有设备零参数可装"，按 `SIGNING.md` 预置公钥。')
 out.append('- 仅做 UBNT 界面风格参考，不使用其商标/图标/配色；仅供研究与个人学习、自己编译固件使用，不得用于商业活动。')
 out.append('')

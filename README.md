@@ -1,4 +1,27 @@
-# AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt LuCI 主题 + 主客切换引擎
+# AP-WDS-ZTJM · 仿 UBNT 风格 OpenWrt 主题界面（R405 分模式主题包）
+
+> [!IMPORTANT]
+> ## 🟢 现行架构（R405 起）：每内核三个模式主题包，配置全归固件仓
+>
+> - **主题仓只出「界面 + 系统后台界面」**：AP / WDS 主 / WDS 客各一套主题，每个内核各编一次 → **`ztjm-theme-ap`、`ztjm-theme-wds-master`、`ztjm-theme-wds-client` 共 3 个 `.ipk` + 3 个 `.apk`**。
+> - **没有模式切换、没有角色转换、没有三合一合包**：每个模式界面只与「系统后台」互相进入，界面为只读展示；不做配置保存、不写 uci、不装切换引擎。
+> - **中文词表随每个模式包**：界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn`，不需要另装中文包。
+> - **命名域互不套用（R406）**：固件镜像按 6.18 仓六段式 `<机型>-<内核>-<AP|W-Z|W-K>-<版本>-<时间>-<UBOOT|SYS>.<ubi|bin>` 命名；主题包**仍是 `ztjm-theme-*` 的 `.ipk`/`.apk` 包名**，不随机型、不随用途分叉。`AP`/`W-Z`/`W-K` 只作跨仓模式标签，拉包一律走 `latest-release.json` 的 `compat.MODE`。逐条处置见 `firmware-integration/R406-六段式命名建议-主题仓逐条处置.md`。
+> - **主题包不打包配置**：不含 `/etc/config`、不含 uci-defaults / init.d / hotplug / 插件策略 / postinst 收敛，只保留静态页面、只读取数 CGI、包固化根入口与中文词表。唯一硬依赖 `uci`。
+> - **一切配置由固件仓出厂固化**：IP、无线（国家码/频宽/信道）、时区、主机名、口令 `/etc/shadow`、插件、`uhttpd.main.index_page=ztjm.html` 全部归固件仓。固件仓**每机型出三份固件**（WDS 主 / 客 / AP），各自只拉对应模式主题包。
+> - **历史归档**：`ztjm-suite` 合包、`ztjm-role` 切换引擎、旧三包与中文包仍留在仓库作追溯源码，**不再选中、不编译、不产出**。本文件下方 R1~R404 轮次说明与旧章节均为历史归档口径，不要照其等模式切换、配置保存或合一包。
+> - 现行口径总纲见 `docs/三包分模式架构-现行口径.md`；两固件仓对接意见见 `firmware-integration/R405-分模式三包对接意见.md`。
+
+> [!NOTE]
+> 🗄 **以下 R1~R404 轮次说明为历史归档口径**（单包 + 切换引擎架构），现行一律以上方 R405 现行架构为准。
+>
+> ## 🟢 R404（历史归档）：6.18 刷机后无无线 / 主机名全 0 的根修（主题仓），密码归 6.18 仓
+> - **日志实证**：双 ath11k radio 与 NSS 都 probe 成功、`br-lan 172.10.10.241/22` 正常，但 `ip a` 无 `wlan*`、主机名 `AP-000000000000`；AP 界面已在，输 `admin` 提示密码错误。
+> - **主题仓真因**：`wifi_ensure_config()` 只在 `boot`（uci-defaults/S96 早期）跑，那时 ath11k phy 尚未就绪（实机 32~36s 才 probe）→ `wifi config` 生成不了 radio 段；netifd 之后不自补，VAP 永不创建。而 `init.d` 的 `sleep 20; refresh` 与 hotplug 恰在驱动就绪之后，**却没有无线落地自检**。
+> - **修法**：新增 `wireless_landing_check()` 挂在 `refresh` 链（复用既有触发点）：幂等 `wifi_ensure_config` 补 radio/device → 仅当「配置齐、iface 未禁用、无 `wlan*`/`phyN-apM`」时 `wifi up` 一次并落可验收日志；只挂 refresh 不挂 boot，不与 apply 的 network reload 叠加。`hostname_landing_fix()` 在就绪后把 `AP-000000000000` 按 `eth1`(6.18 DSA CPU conduit) 真值重算，用户自定义名与 WDS 角色不动；`mac_id()` 补 eth1/gmac0/lan* 来源。
+> - **密码 admin 错误归 6.18 仓**：主题包不碰 `/etc/shadow`（`30_ztjm-role` 只 touch 提示标记），hash 是编译期决定的；修复意见见 `firmware-integration/R404-6.18固件仓修复意见.md`。
+> - 第 112 项护栏：五形态无线落地 + 四形态主机名 + 归属边界 + 零新增定时器，18 项全过。
+> - **动作**：只传 R404 唯一累计包 → 推 `v*` → 两仓拉新包重编；两仓文件零改动。
 
 > [!NOTE]
 > ## 🟢 R403 本轮：5.4 文件传输入口补候选（采纳 5.4 仓建议）
@@ -157,40 +180,40 @@
 
 
 > [!WARNING]
-> ## 🔴 给别人使用必读：本包 = 主题 + 界面 + 配置，装完管理地址会变
-> **本主题不是单纯的皮肤包**：一个 `ztjm-suite` 安装包里同时带了**主题、三套界面、出厂配置和角色引擎**，装完会**直接改动你的网络配置**，不是只换外观。
+> ## 🔴 给别人使用必读（R405 现行）：主题包只装界面，配置全在固件仓
+> **本主题包不是皮肤包，也不是配置包**：每个 `ztjm-theme-*` 包只装**模式界面 + 系统后台界面 + 只读取数 CGI + 中文词表**，
+> 装完**不改网络配置、不写 uci、不重启服务、不装常驻进程**。IP、无线、口令、插件与 `uhttpd.main.index_page=ztjm.html` 全部由**固件仓出厂固化**。
 >
-> - 🔴 **管理地址**：`172.10.10.241`（AP / WDS 主）或 `172.10.10.242`（WDS 客户端），掩码 `255.255.252.0`、网关 `172.10.10.241`。**（R387 勘误：`.254` 只作 NTP 服务端地址，`extra_ip` 留空，本机不再挂 `.254` 别名）** **R384 起三态全 `static`**：AP / WDS 主 `172.10.10.241`、WDS 客 `172.10.10.242`（对端互 ping 依赖），掩码 `255.255.252.0`；装完/刷完输 IP 就能进界面。用户可自行 `uci set ztjm.global.lan_proto=dhcp_fallback` 改回自动获得。**当前 SSH/网页连接会断，请用新地址重新登录，并把电脑设到同段**（例如 `172.10.10.100`）。
-> - 🔴 **会关闭本机 DHCP 服务端**（含 DHCPv6 / RA / NDP）、**关闭防火墙**、**关闭 IPv6**、`br-lan` 开 STP 防环——这是纯二层网桥/AP 的出厂口径，装前请确认你的上游有 DHCP 服务端。
-> - 🔴 **AP 模式会开启无线 DHCP Snooping 防护**：拦本地无线口进来的 DHCP Server 报文（`udp sport 67`），防无线用户私开 DHCP 污染同桥下的有线无线用户；**有线口不拦、WDS 模式不下发任何规则**，WDS 客户端下的用户仍从上游正常拿 IP。依赖现有 `ebtables` 或 `nft` 能力检测，两者都缺时降级为"仅本机不开 DHCP"并在日志标注，不误伤桥接。
-> - 🔴 **出厂无线（R384 备份真值）**：AP 双频 `AP_WIFI` / `12345678`；WDS 主发 `WDS-Z` / `WDS123456`、客连同名（2.4G 关、5G 开、只 AX、28 dBm、自动信道、160M）；加密 `psk2+ccmp`（WPA2-PSK 强制 AES）。**NTP 客户端，服务端 `172.10.10.254`**、24 小时制、开机绿灯。
-> - 🔴 **主机名（R384 备份真值）**：`AP` / `WDS-Z` / `WDS-K`；界面设备信息卡用本机 MAC 真值区分多台，主机名不写备份文件里的 MAC。
-> - 🔴 **两固件仓只出精简固件**：关 IPv6、无线有线满速、无线满格、开机绿灯由各自仓的 DTS/BDF 改好；**其余全部配置由本主题仓的安装包解决**，刷机后就是主题包内的 IP / 掩码 / NTP / 防护口径，不用再改三个仓库。
-> - **能改能存**：以上出厂值只是**第一次写死**，之后后台「配置」页可改可保存，改过的值永远优先、开机不回滚；改 IP 到不同段会给同段示例提示，未保存右上角红徽提示条数，保存后重启生效。
-> - **给别人用 / 支持版本带**：`noarch` 纯文本资源，**21.02 / 22.03 / 23.05 / 24.10 用同一个 `.ipk`**（`opkg install`），**25.12+ / snapshot 用同一个 `.apk`**（一行 `sh ztjm-install-offline.sh`，首步预置信任锚，`apk add` 零参数）——不是每个版本一个包，装完 `Ctrl+F5` 强刷；独立安装会 `enable` 开机收敛链并当次 `boot` 收敛，**关 DHCP / snooping / IP 固化立即生效**，开机还会重下发运行态防护规则。
-> - 🔴 **自行安装一行搞定**：下载页 `ztjm-install-offline.sh` 与对应大包放进设备 `/tmp`，TTL/SSH 里执行 `sh /tmp/ztjm-install-offline.sh`；自动停用 feed 索引拉取、免 `UNTRUSTED signature`、补跑收敛链、打印本机真值与电脑设置，**不必手敲备份/清源/加参数/补跑四步**。
+> - 🔴 **一个模式一个包**：`ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`；每内核各三个，共 **3 个 `.ipk` + 3 个 `.apk`**。固件仓每机型出 **AP / WDS 主 / WDS 客三份固件**，按模式拉对应包。
+> - 🔴 **没有模式切换**：模式界面只与「系统后台」互相进入，没有 AP↔WDS、主↔客切换按钮，也没有配置保存表单；系统后台六个只读页签（总览/网络/无线/系统/日志/高级设置）。
+> - 🔴 **配置改哪里**：`172.10.10.241`（AP / WDS 主）/ `172.10.10.242`（WDS 客）、`/22`、无线国家码 `CN`、时区、主机名、默认口令、`/etc/shadow`、插件与 BDF/caldata 全部在**固件仓编译期**改，主题仓不碰。
+> - 🔴 **固件仓必做三件事**：固化 `uhttpd.main.index_page=ztjm.html` 与 `cgi_prefix=/cgi-bin`；编译期产出 `/etc/config/wireless` 的 radio 段；按模式从 `latest-release.json` 的 `mode_packages` 拉对应包。意见单见 `firmware-integration/R405-分模式三包对接意见.md`。
+> - 🔴 **不要交叉**：5.4 / 24.10 只装 `.ipk`（`opkg install`），6.18 / 25.12 只装 `.apk`（`apk add`）；不要交叉内核格式，也不要交叉模式包；装完 `Ctrl+F5` 强刷浏览器。
+> - 🔴 **历史 `ztjm-suite` 合包与切换引擎已不再产出**：仓库里保留源码只作归档，CI 不选中、不编译、不发布。不要再找合包、也不要再等模式切换。
+> - 🔴 **界面数值**：走 `/www/cgi-bin/ztjm-data` 只读取数，取不到显示 `--`，不写死、不编造；`noarch` 纯文本包、零内核模块、零常驻进程。
 
 ### 🔴 重要配置清单（标红速览，装前逐条确认）
 
-| 🔴 重要项 | 装完的默认值 / 行为 |
+| 🔴 重要项 | 现行归属与行为 |
 |---|---|
-| 🔴 **管理 IP / 找不到设备怎么办** | **R384 起三态 `static`**：AP / WDS 主 `.241`、WDS 客 `.242`；掩码 `255.255.252.0`，网关 `.241`。**（R387 勘误：`.254` 只作 NTP 服务端地址，`extra_ip` 留空，本机不再挂 `.254` 别名）** 装完当前连接会断，电脑请设同段 |
-| 🔴 **本机 DHCP 服务端** | **关闭**：`dhcp.lan.ignore=1`、DHCPv6/RA/NDP 禁用，停 `dnsmasq`/`odhcpd`；这是纯二层 AP/桥的出厂口径，**上游须有 DHCP 服务器**才自动获得 |
-| 🔴 **无线 DHCP Snooping** | **AP 模式开启**（拦无线口 `udp sport 67`，防私开 DHCP 污染）；WDS 主/客不下发；无 `ebtables`/`nft` 时降级并记日志 |
-| 🔴 **NTP 客户端** | **服务端 `172.10.10.254`**（R335 勘误回正；R387 起 `.254` 只作 NTP 服务端，`extra_ip` 留空、本机不再挂别名），不查公网；24 小时制、开机绿灯（绿灯由固件仓 DTS/BDF 保证） |
-| 🔴 **防火墙 / IPv6** | 防火墙停+disable、IPv6 全关（UCI 层，固件仓也已关）；`br-lan`/DSA 桥开 STP |
-| 🔴 **出厂 SSID / 密码** | AP：`AP_WIFI` / `12345678`（2.4G+5G）；WDS：`WDS-Z` / `WDS123456`（2.4G 关、5G 桥接，主发客连）；`psk2+ccmp` 强制 AES |
-| 🔴 **射频 / 主机名** | 只 AX、28 dBm、自动信道、**5G 频宽模式基线 `HE160`**（按驱动族自动归一为 `HT160`/`HE160`）、2.4G `HE40`/`HT40`（按驱动族归一）；**主机名 `AP`/`WDS-Z`/`WDS-K`**（界面用本机 MAC 区分多台） |
-| 🔴 **改配不回滚** | 首次写死，之后后台「配置」页可改可存；`/etc/ztjm/user-config` 标记后开机不 force；未保存红徽 + 同段提示 + 重启生效 |
-| 🔴 **AP / WDS 界面后台登录闸（R359）** | **本界面任何修改保存，需先正确登录系统后台后才能修改和保存。** 含模式切换、填入密码加入 WDS、密码修改、配置保存重启；未登录不发请求、不静默失败 |
-| 🔴 **自行安装（R361）** | 下载页 `ztjm-install-offline.sh` + 大包放进 `/tmp`，执行 `sh /tmp/ztjm-install-offline.sh` 一行；自动处理 feed 索引 warning、未签名报错与收敛链补跑；**`ztjm-update` 覆盖更新同样离线安全** |
+| 🔴 **管理 IP / 模式** | 由**固件仓**按模式固化：AP / WDS 主 `172.10.10.241`、WDS 客 `172.10.10.242`，`/22`；主题包不改网络配置 |
+| 🔴 **根入口** | 固件仓设 `uhttpd.main.index_page=ztjm.html`、`cgi_prefix=/cgi-bin`；主题包不装 `/www/index.html`（归 `luci-base`） |
+| 🔴 **登录口令** | 固件仓编译期 `/etc/shadow` 固化 `admin`；主题包不碰口令、不提示改密 |
+| 🔴 **无线与射频** | 固件仓编译期产出 radio 段（国家码 `CN`、AP 双频 / WDS 主客 5G 桥接、SSID、密钥、频宽、功率）；主题包不编驱动、不写 wireless |
+| 🔴 **DHCP / 防火墙 / IPv6 / NTP** | 全部由固件仓出厂固化；主题包不下发关闭项、不改服务状态 |
+| 🔴 **主机名 / 时区** | 固件仓固化 `AP-<MAC>` / `WDS-Z` / `WDS-K`、`Asia/Shanghai` + `CST-8` |
+| 🔴 **插件与维护入口** | 固件仓 `.config` 选 `luci-app-opkg` / `luci-app-filetransfer` / `iperf3`；高级设置页签进 LuCI 原生皮，文件传输入口做能力探测 |
+| 🔴 **界面与互进** | 模式界面 ↔ 系统后台互相进入；系统后台六个只读页签；**无模式切换、无配置表单** |
+| 🔴 **取数与显示** | `ztjm-data` 只读取数、缺值 `--`；唯一 1s 心跳、隐藏页停表、签名不变不重建 DOM |
+| 🔴 **交付物** | 每内核 3 个模式主题包（共 6 个）；`latest-release.json` 的 `mode_packages` / `compat.MODE` 给精确资产名 |
 
-完整配置逐项、历轮修复与独立安装生效链路，全部见 **唯一日志 `修改日志.md`**（现行口径唯一真源）。
+现行口径总纲见 `docs/三包分模式架构-现行口径.md`，唯一日志 `修改日志.md` 的 R405 段，历轮修复过程为**历史归档**。
+
 
 ---
 
-> 一套仿 UBNT 风格的 OpenWrt LuCI 界面，含 **系统后台 / AP 接入点 / WDS 网桥** 三套页面与
-> 三个角色切换按钮。装包即用：IP 固化、主客切换、实时取数、深浅主题、覆盖更新全带。
+> 一套仿 UBNT 风格的 OpenWrt 界面，按 **AP / WDS 主 / WDS 客** 三模式各出一套主题包，
+> 每套含模式界面与系统后台界面，二者互相进入、**无切换无配置写入**。实时取数、深浅主题全带。
 > 界面上**所有数值取设备实测值，取不到显示 `--`** —— 不写死、不拿信号强度估距离。
 
 | 关键信息 | 口径 |
@@ -412,26 +435,29 @@
 | 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（QSDK `HT160` / mainline `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
 | 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 接线补丁（34 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 8 张效果图、`scripts/verify-*.sh` 45 个复核脚本、`local-check.sh` 73 项自检 |
+| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 13 张图（R405 现行 4 图 + 1 总览表 + 历史归档 8）、`scripts/verify-*.sh` 45 个复核脚本、`local-check.sh` 73 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
-**一次发布只有 2 个安装包**：5.4/24.10 一个 `.ipk`、6.18/25.12 一个 `.apk`，都是 `ztjm-suite` noarch 大包；装一个就全有（主题+界面+配置+中文+引擎+接线），无需安装其它包。
+**R405 现行：一次发布 6 个安装包**（5.4/24.10 三个 `.ipk`、6.18/25.12 三个 `.apk`），分别是 AP / WDS 主 / WDS 客模式主题包；固件仓按模式拉对应包，主题包不含配置与切换引擎。（下方为 R405 前历史口径归档）
 
 ---
 
 ## 这仓库是干嘛的
 
-给 **H3C RAX3000Q / VS010 系列（IPQ50xx）** 的两个固件仓做统一的 Web 界面与角色引擎：
+给 **H3C RAX3000Q / VS010 系列（IPQ50xx）** 的两个固件仓做统一的 Web 界面（R405 现行）：
 
 - [gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010](https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010)（5.4 QSDK）
 - [gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010](https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010)（6.18 主线）
 
-主题仓只出 **noarch 包** 与 **Release 安装包**；驱动、NSS offload、无线速率与长期稳定性由两个固件仓决定。
-别人编译固件时**一行脚本**就能拉到本仓最新 Release 的合包装进固件（见下方「编译期接入：直接拉最新」）。
+主题仓只出 **noarch 模式主题包**（界面 + 系统后台界面 + 只读取数 + 中文词表）与 **Release 安装包**；
+配置、模式、驱动、NSS offload、无线速率与长期稳定性全部由两个固件仓决定。
+别人编译固件时按**本次固件的模式**从 `latest-release.json` 拉对应 `ztjm-theme-*` 包解包进 `openwrt/files/`；配置由固件仓自己固化（见 `firmware-integration/R405-分模式三包对接意见.md`）。
 
 ---
 
 ## 重要的事（先看这里）
+
+> 🗄 本表为 **R405 前历史归档口径**，现行一律看顶部 R405 现行架构与 `docs/三包分模式架构-现行口径.md`。
 
 | 你要什么 | 怎么办 |
 |---|---|
@@ -443,7 +469,7 @@
 | **角色 / 按钮 / 160MHz 适配**（R334） | WDS_Z/WDS_C 主机名、后台全切 / WDS 主客 / AP 零切换、`HE160↔HT160` 按内核自动归一；`修改日志.md` 与上方日志段 |
 | **本轮修复 / 装完找不到设备**（R333） | 🔴 首页顶部标红 + 「最新修复日志」+ `修改日志.md`：NTP `.241`、有 DHCP 自动获得无 DHCP 回退 `.241`、AP 名 = `AP`+MAC、两仓只出精简固件 |
 | **给别人用 / 装前必读** | 🔴 首页顶部「给别人使用必读」+「重要配置清单（标红速览）」：装完地址变 `.241`/`.242`、关 DHCP、AP 开 DHCP Snooping；见 `修改日志.md` |
-| **每个内核只装一个包就要全套界面 / 配置 / 中文** | 装 **`ztjm-suite` 大包**：主题 + 三套界面 + 取数后端 + 切换引擎 + 中文资源 + 插件策略全集成。**装一个就全有，无需安装其它包** |
+| **现行：一个模式一个包** | `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`，每内核各三个；**界面 + 系统后台 + 只读取数 + 中文词表**，无切换、无配置打包 |
 | 固件仓接入、怕漏界面或配置 | 一行接入：`ZTJM_FMT=ipk sh scripts/ztjm-latest-fetch.sh`（6.18 用 `apk`），**默认只拉这一个大包**且 sha256 校验 |
 | 覆盖后确定答案（R331） | 覆盖已完成，**两仓只补两件减法**（5.4 删旧接入/harden 步骤、6.18 停 Theme feed 写出），其余不许改、全由主题仓处理；`S96ztjm-role` 开机链已由接线主件接管。详见 `修改日志.md` |
 | 交付物落点（R330） | **包只放主题仓**：单包 ipk/apk 由主题仓 CI 发到主题仓 Release；`ZTZM-*` 全包/补丁包与接线补丁都在主题仓；两固件仓只在编译期临时拉包解包进 `openwrt/files/`，不存包、不发 Release |
@@ -476,7 +502,30 @@
 
 ---
 
-## 效果图
+## 效果图（R405 现行）
+
+三模式主题包 + 系统后台，共 4 张；均由**现行页面源码 + 共享 CSS/JS 真实渲染**（1440 宽全页截图），
+不是示意图也不是 AI 臆造。界面数值为渲染演示数据，实际走 `ztjm-data` 只读取数、取不到显示 `--`。
+
+| AP 接入点 | WDS 主模式 |
+| --- | --- |
+| ![R405 AP 界面](docs/screenshots/R405-AP界面-深色.png) | ![R405 WDS 主界面](docs/screenshots/R405-WDS主界面-深色.png) |
+
+| WDS 客户端 | 系统后台 |
+| --- | --- |
+| ![R405 WDS 客界面](docs/screenshots/R405-WDS客界面-深色.png) | ![R405 系统后台](docs/screenshots/R405-系统后台-深色.png) |
+
+> 四张图可见：模式界面侧栏只有「系统后台」，系统后台侧栏只有「返回本模式界面」+「系统后台」；
+> **没有模式切换按钮、没有配置表单、没有改密提示**；后台六个只读页签，高级设置进 LuCI 原生皮。
+
+### 总览表（三模式 / 后台 / 取数契约）
+
+![R405 总览表](docs/screenshots/R405-总览表.png)
+
+> 四界面与包名、13 段数据契约、三模式真值差异、端到端实桩验收一张表看完；
+> 文字版见 `docs/R405-三模式与取数总览表.md`（现行唯一口径）。
+
+### 🗄 历史归档：R405 前单包架构效果图（含切换按钮/配置表单，不代表现行）
 
 ### AP 接入点页（深色 / 浅色）
 
@@ -502,11 +551,11 @@
 | --- | --- |
 | ![信号三色条](docs/screenshots/信号三色条-局部高清.png) | ![上联拓扑卡](docs/screenshots/上联拓扑卡-局部高清.png) |
 
-> 效果图为本地真实模板 + 真实取数桩渲染，不是示意图；仓库内原图在 `docs/screenshots/`。
+> 上方历史图为当时真实模板 + 取数桩渲染，仅作视觉追溯；现行一律看本节顶部 R405 四图。清单见 `docs/screenshots/README.md`。
 
 ---
 
-## 三个包
+## 🗄 历史归档：R405 前的三个独立源码包（不再产出）
 
 | 包 | 职责 |
 |---|---|
@@ -514,7 +563,7 @@
 | `ztjm-rpcd` | 只读取数 CGI `/www/cgi-bin/ztjm-data`（速率/RSSI/终端，输出 JSON） |
 | `ztjm-role` | 切换引擎：IP 固化、主客/AP 切换、NTP、回滚、菜单/ACL/CGI、覆盖更新 |
 
-发布的大包 `PKGARCH:=all`，不带内核模块、不常驻进程；仓库里旧三包/中文包的 Makefile 仅作合包的源码来源，CI 不编译、不发布。5.4 侧资源只有 `.htm`，6.18 侧只有 `.ut`，互不串模板。
+发布的大包 `PKGARCH:=all`，不带内核模块、不常驻进程；R405 起：历史包（合包 / 三包 / 中文包 / 切换引擎）全部仅作归档源码，CI 只编译三个 `ztjm-theme-*` 模式包。5.4 侧资源只有 `.htm`，6.18 侧只有 `.ut`，互不串模板。
 
 ## 安装
 
@@ -698,7 +747,7 @@ zip 内路径穿越一律拒绝；`--check` 会跑 `sha256sum -c` 与 `scripts/l
 | 本仓库 | `VERSION`（版本号）、`.github/workflows/release.yml`（双矩阵流水线）、5 份 `package/<包>/Makefile`（含 `Package/install` 段）、5 份 `files/` 源码树、`scripts/build-packages.sh`（本地自检 + 出包引导） |
 | GitHub Actions | `ubuntu-24.04` runner、宿主编译依赖、`downloads.openwrt.org` 上的官方 SDK（`rules.mk`、`include/package.mk`、`.config`、工具链）、`make`、发布令牌 |
 
-**链路**：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把大包与作为源码的三包目录拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、**只**写 `CONFIG_PACKAGE_ztjm-suite=m` 并 `make defconfig` → `make package/ztjm/ztjm-suite/compile`（三级兜底）→ 收集产物时硬护栏校验「每格式恰好 1 个安装包」→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
+**R405 现行链路**：推 `v*` → 两个 SDK 各编三个模式包 → 每内核收集 3 个包 → Release 发 6 个包 + `latest-release.json`（`mode_packages` / `compat.MODE` 按模式给出精确资产名）。🗄 历史链路：推 `v*` 标签或在 Actions 手动「编译并发布」→ `prepare` 读 `VERSION` 并探测可用 SDK → `build` 双矩阵并行（`5.4-ipk` 用 24.10 SDK 出 `.ipk`，`6.18-apk` 用 25.12 SDK 出 `.apk`）→ 把大包与作为源码的三包目录拷进 `$D/package/ztjm/`、按 `VERSION` 改 `PKG_VERSION`、**只**写 `CONFIG_PACKAGE_ztjm-suite=m` 并 `make defconfig` → `make package/ztjm/ztjm-suite/compile`（三级兜底）→ 收集产物时硬护栏校验「每格式恰好 1 个安装包」→ 收集产物与逐包 sha256/md5 → `release` 汇总发 Release 并生成 `latest-release.json` 固定清单。
 
 ```sh
 # 本地没有 SDK 时：只做自检与口径核验（不出真包）

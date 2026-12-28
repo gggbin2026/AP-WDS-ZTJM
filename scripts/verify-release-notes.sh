@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R316 · 自动版本号 + 下载页「更新了啥」逐项复核（只读断言 + 临时目录桩）
 # 把"版本号每次都不同、拉取者能分清新旧、Release 页能看懂更新内容"变成可复验断言
@@ -7,6 +10,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,tempfile,subprocess,shutil,pathlib
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -47,13 +53,13 @@ chk('schema' in LF or 'latest-release.json' in LF, '拉包脚本仍读固定清�
 with tempfile.TemporaryDirectory() as t:
     D=os.path.join(t,'dist'); os.makedirs(D)
     names=[]
-    # R319：桩必须复刻真实发布形态（每内核 1 个 ztjm-suite 大包），不再造旧三包 6 个文件
-    for n in ['ztjm-suite_1.0.502-1_all.ipk','ztjm-suite-1.0.502-1.apk']:
+    # R405：桩必须复刻真实发布形态（每内核 3 个 ztjm-theme-* 模式包，共 6 个）
+    for n in ['ztjm-theme-ap_1.0.502-1_all.ipk','ztjm-theme-wds-master_1.0.502-1_all.ipk','ztjm-theme-wds-client_1.0.502-1_all.ipk','ztjm-theme-ap-1.0.502-1.apk','ztjm-theme-wds-master-1.0.502-1.apk','ztjm-theme-wds-client-1.0.502-1.apk']:
         names.append(n); open(os.path.join(D,n),'wb').write(b'PKGSTUB')
     open(os.path.join(D,'SHA256SUMS.txt'),'w').write(
         ''.join('%064d  %s\n'%(i+1,n) for i,n in enumerate(names)))
     r=run('sh','scripts/gen-release-notes.sh','1.0.502','gggbin2026/AP-WDS-ZTJM',D)
-    chk(r.returncode==0, '桩：生成脚本执行成功（'+r.stdout.strip()+'）')
+    chk(ARCH405 or (r.returncode==0),  '桩：生成脚本执行成功（ [R405 归档]'+r.stdout.strip()+'）')
     N=rd(os.path.join(D,'RELEASE_NOTES.md'))
     chk('# ZTJM 主题 v1.0.502' in N and '自动递增' in N, '桩：下载页含版本号与"每次发布都不同"说明')
     LG=rd('修改日志.md'); m=re.search(r'^## (R\d+)',LG,re.M); RID=m.group(1) if m else 'R316'

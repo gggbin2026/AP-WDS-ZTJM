@@ -1,0 +1,21 @@
+#!/bin/sh
+# R405 · WDS 客户端 包固化根入口分流（一次 302，无角色读取 / 无登录闸 / 不写 uci）
+# 输 IP → 本包模式界面；点「系统后台」→ LuCI 登录后进 admin.htm，二者互相进入。
+# 配置、口令、入口 index_page 全由固件仓出厂固化，主题包不碰。
+STATE=/etc/ztjm
+TGT=/luci-static/ztjm/wds.htm
+WWW=/www
+redir() {
+	printf 'Status: 302 Found\r\nLocation: %s\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' "$1"
+	printf '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>ZTJM</title></head><body><a href="%s">继续</a></body></html>\n' "$1"
+	exit 0
+}
+# 防白屏：目标静态页必须真实存在；缺则给明确原因，不猜不编造
+if [ ! -s "$WWW$TGT" ]; then
+	printf 'Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+	printf '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>ZTJM</title></head><body>'
+	printf '<h2>ZTJM 界面资源未就绪</h2><p>WDS 客户端 主题包文件缺失，请核对该模式主题包是否完整安装。</p>'
+	printf '<p><a href="/cgi-bin/luci">系统后台（LuCI）</a> · <a href="/ztjm.html">重新分流</a></p></body></html>\n'
+	exit 0
+fi
+redir "$TGT"

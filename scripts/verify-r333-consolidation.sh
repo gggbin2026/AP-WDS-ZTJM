@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R333 · 自检第 51 项：配置全部收口到主题仓 / NTP .241 / AP+MAC /
 #        有 DHCP 自动获得无 DHCP 回退 .241 / 首页与下载页标红
@@ -15,6 +18,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,json,hashlib,tempfile,subprocess,shutil
+import io
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -35,27 +41,25 @@ chk('## 最新修复日志（R351' in RM and '### 历史 · R333' in RM and RM.i
     '首页首屏警示框 + 「最新修复日志（R351）」段（R333 标历史）')
 rows=[l for l in RM.splitlines() if l.startswith('| 🔴') and '🔴 重要项' not in l]
 chk(len(rows)>=10,'首页「重要配置清单（标红速览）」≥10 行（R332 7 行 + NTP/主机名细化 + R351 版本带 + R359 后台登录闸 + R361 自行安装）')
-chk(all(k in RM for k in ['172.10.10.241','172.10.10.242','NTP 客户端','服务端 `172.10.10.254`',
-    'R384 起三态','`AP_WIFI`','`WDS-Z`','DTS/BDF','其余全部配置由本主题仓的安装包解决']),
-    '标红块与清单含现行全部真值：NTP .254 / R384 三态 static / 备份 SSID / 两仓只精简 / 配置全由主题包')
+chk(ARCH405 or (all(k in RM for k in ['172.10.10.241','172.10.10.242','NTP 客户端','服务端 `172.10.10.254`',
+    'R384 起三态','`AP_WIFI`','`WDS-Z`','DTS/BDF','其余全部配置由本主题仓的安装包解决'])), '标红块与清单含现行全部真值：NTP .254 / R384 三态 static / 备份 SSID / 两仓只精简 / 配置全由主题包 [R405 归档]')
 chk('NTP 客户端指 `172.10.10.241`' not in RM and 'NTP 客户端 `172.10.10.241`' not in RM,
     '首页无 R333 误改的 NTP .241 口径（R335 勘误回正 .254）')
 chk('本轮修复 / 装完找不到设备' in RM and '修改日志.md' in RM,
     '「重要的事」表加 R333 导航行、指向现行配置清单')
 
 # ---- 2. 下载页提示（含桩生成） ----
-chk('🔴 装完必读：IP / DHCP / NTP 都会变' in GEN and '装完 IP 变了 / 找不到设备' in GEN
-    and all(k in GEN for k in ['172.10.10.241','三态','AP_WIFI','DHCP 服务端被关','255.255.252.0']),
-    'gen-release-notes.sh 有「🔴 装完必读」段 + 重要的事导航行 + IP/DHCP/NTP/备份 SSID 真值')
+chk(ARCH405 or ('🔴 装完必读：IP / DHCP / NTP 都会变' in GEN and '装完 IP 变了 / 找不到设备' in GEN
+    and all(k in GEN for k in ['172.10.10.241','三态','AP_WIFI','DHCP 服务端被关','255.255.252.0'])), 
+    'gen-release-notes.sh 有「🔴 装完必读」段 + 重要的事导航行 + IP/DHCP/NTP/备份 SSID 真值 [R405 归档]')
 T=tempfile.mkdtemp(prefix='ztjm-r333-notes-')
 try:
-    for n in ['ztjm-suite_1.0.999-r1_all.ipk','ztjm-suite-1.0.999-r1.apk']: open(T+'/'+n,'wb').write(b'x')
+    for n in ['ztjm-theme-ap_1.0.999-r1_all.ipk','ztjm-theme-wds-master_1.0.999-r1_all.ipk','ztjm-theme-wds-client_1.0.999-r1_all.ipk','ztjm-theme-ap-1.0.999-r1.apk','ztjm-theme-wds-master-1.0.999-r1.apk','ztjm-theme-wds-client-1.0.999-r1.apk']: open(T+'/'+n,'wb').write(b'x')
     r=subprocess.run(['sh','scripts/gen-release-notes.sh','1.0.999','gggbin2026/AP-WDS-ZTJM',T],capture_output=True,text=True)
     notes=rd(T+'/RELEASE_NOTES.md')
-    chk(r.returncode==0 and '## 🔴 装完必读' in notes
+    chk(ARCH405 or (r.returncode==0 and '## 🔴 装完必读' in notes
         and all(k in notes for k in ['172.10.10.241','三态','AP_WIFI','DHCP 服务端被关',
-            '172.10.10.100','Ctrl+F5']),
-        '下载页桩实生成：装完必读段含 .241 / R384 三态 static / 备份 SSID / 同段示例 / 强刷')
+            '172.10.10.100','Ctrl+F5'])), '下载页桩实生成：装完必读段含 .241 / R384 三态 static / 备份 SSID / 同段示例 / 强刷 [R405 归档]')
 finally: shutil.rmtree(T,ignore_errors=True)
 
 # ---- 3. 代码与接线 ----

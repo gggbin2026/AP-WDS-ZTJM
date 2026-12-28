@@ -4,27 +4,29 @@
 # ------------------------------------------------------------
 # 给谁用：任何人在自己固件仓的 CI/编译脚本里跑这一条，就能拉到主题仓
 #   https://github.com/gggbin2026/AP-WDS-ZTJM 的【最新 Release 安装包】。
-#   R318 起【默认只拉 ztjm-suite 一个大包】：每内核口径只有这一个安装包，
-#   主题+三套界面+取数+切换+配置+中文全在里面，装一个就全有，无需安装其它包。
-#   ZTJM_BUNDLE=1 仍保留为兼容开关（结果一致）。
+#   R405 起【按模式拉一个包】：每内核三个模式包 ztjm-theme-ap / ztjm-theme-wds-master /
+#   ztjm-theme-wds-client，用 ZTJM_MODE=ap|wds-master|wds-client 指定本次固件模式（默认 ap）；
+#   只拉该模式对应资产。主题包只含界面+系统后台+只读取数+中文词表，不打包配置、不做模式切换；
+#   配置与 uhttpd.main.index_page=ztjm.html 由固件仓出厂固化。
 #   不再拼固定 tag、不再从 VERSION 猜版本、不怕 Release 里带哈希的资产名。
 #
 # 契约（主题仓 release.yml 每次发布都会生成并上传固定名资产）：
 #   https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/latest-release.json
-#   ↳ schema=5, tag, version, run_number, 单包按 ipk/apk 分组的精确资产名 + sha256 + size,
-#     single_package=true, recommended=大包名, signing=签名信息, compat=旧三命名→同一个大包 URL
+#   ↳ tag, version, run_number, mode_packages 三个包名, assets 按 ipk/apk 分组的精确资产名
+#     + sha256 + size, single_package=false, recommended 按模式给资产名, compat.MODE 按模式 URL
 #   下载固定入口：https://github.com/.../releases/latest/download/<asset-name>
 #
 # 用法（固件仓 CI，例）：
 #   curl -fsSL https://raw.githubusercontent.com/gggbin2026/AP-WDS-ZTJM/main/scripts/ztjm-latest-fetch.sh \
 #     -o /tmp/ztjm-latest-fetch.sh
-#   ZTJM_FMT=ipk ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
+#   ZTJM_FMT=ipk ZTJM_MODE=ap ZTJM_DEST=openwrt/ztjm-latest sh /tmp/ztjm-latest-fetch.sh
 #   # 之后按你们已有的解包逻辑铺进 openwrt/files/（本脚本只拉+校验，不安装不解压）
 #
 # 回退链（三路免疫，任何一路成即可）：
 #   ① latest-release.json 固定资产 → ② GitHub API /releases/latest 直接解析资产
 #   → ③ main/VERSION 拼 v<VER> + 旧命名规则（最后兜底）
-# 环境变量：ZTJM_FMT(ipk|apk) ZTJM_DEST(默认 ./ztjm-latest) ZTJM_BUNDLE(兼容项，恒等合包)
+# 环境变量：ZTJM_FMT(ipk|apk) ZTJM_MODE(ap|wds-master|wds-client) ZTJM_DEST(默认 ./ztjm-latest)
+#            ZTJM_REPO ZTJM_STRICT(1=失败停编) ZTJM_LIST(1=只列 URL) ZTJM_BUNDLE(历史兼容项，忽略)
 #            ZTJM_REPO ZTJM_STRICT(1=失败停编) ZTJM_LIST(1=只列 URL)
 # 铁律：只下载与校验，不 apk add / 不 opkg install / 不写 uci / 不改固件配置；
 #       逐包 sha256 校验不过即失败，绝不把坏包装进固件。
@@ -49,9 +51,14 @@ if KERNEL and KERNEL in KMAP and FMT!=KMAP[KERNEL]:
     print('::error::[ztjm-latest] 内核 %s 期望 %s，却被要求拉 %s（格式与内核不符）'%(KERNEL,KMAP[KERNEL],FMT)); sys.exit(1)
 print('[ztjm-latest] 内核/版本=%s 期望格式=%s（21.02~24.10→ipk / 25.12+→apk）'%(KERNEL or '未指定',FMT))
 STRICT=os.environ.get('ZTJM_STRICT','')=='1'
-BUNDLE=os.environ.get('ZTJM_BUNDLE','')=='1'   # R318 兼容项：默认已是单包
-PKGS=['ztjm-suite']
-print('[ztjm-latest] 模式: 单包大包 ztjm-suite（每内核只一个，装一个全有）, 格式='+FMT)
+BUNDLE=os.environ.get('ZTJM_BUNDLE','')=='1'   # 历史兼容项，R405 起忽略
+MODE=os.environ.get('ZTJM_MODE','ap')
+MODES=['ap','wds-master','wds-client']
+if MODE not in MODES:
+    print('::error::[ztjm-latest] ZTJM_MODE 必须是 ap / wds-master / wds-client，实得 '+MODE); sys.exit(1)
+PKG='ztjm-theme-'+MODE
+PKGS=[PKG]
+print('[ztjm-latest] 模式: %s → %s（R405 每内核三模式包，只拉本模式一个）, 格式=%s'%(MODE,PKG,FMT))
 H={'User-Agent':'ztjm-latest-fetch/2','Accept':'application/vnd.github+json'}
 TOKEN=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN','')
 if TOKEN: H['Authorization']='Bearer '+TOKEN
@@ -92,7 +99,7 @@ info=None; tag=''; src=''
 # ① 固定名清单（最稳：别人 CI 不需要 API、不需要 token）
 try:
     info=jget(LATEST_JSON); src='latest-release.json'
-    tag=info.get('tag',''); print('[ztjm-latest] ① 固定清单: tag=%s schema=%s recommended=%s'%(tag,info.get('schema'),info.get('recommended',{}).get(FMT,'')))
+    tag=info.get('tag',''); print('[ztjm-latest] ① 固定清单: tag=%s schema=%s modes=%s'%(tag,info.get('schema'),info.get('mode_packages',[])))
 except Exception as e: warn('固定清单不可达(%s)，回退 API' % str(e)[:80])
 # ② API /releases/latest
 if not info:
@@ -117,23 +124,19 @@ if not info:
         v=get(BASE+'/raw/refs/heads/main/VERSION').decode().strip()
         tag='v'+v; src='main/VERSION'
         # R319：VERSION 兜底只拼【大包】名（现行发布形态）；旧三包的 _all / x86_64 命名已不再发布
-        if FMT=='apk':
-            names={p:'%s-%s-r1.apk'%(p,v) for p in PKGS}
-        elif FMT=='ipk':
-            names={'ztjm-suite':'ztjm-suite_%s-r1_all.ipk'%v}
-        else:
-            names={'luci-theme-ap-wds-ztjm':'luci-theme-ap-wds-ztjm_%s-r1_all.ipk'%v,
-                   'ztjm-role':'ztjm-role_%s-r1_all.ipk'%v,
-                   'ztjm-rpcd':'ztjm-rpcd_%s-r1_x86_64.ipk'%v}
+        # R405：VERSION 兜底也按模式拼现行包名（历史合包名不再发布）
+        if FMT=='apk': names={PKG:'%s-%s-r1.apk'%(PKG,v)}
+        elif FMT=='ipk': names={PKG:'%s_%s-r1_all.ipk'%(PKG,v)}
+        else: names={}
         info={'tag':tag,'assets':{FMT:{p:{'name':n,'url':BASE+'/releases/download/%s/%s'%(tag,n),
               'latest_url':BASE+'/releases/latest/download/'+n} for p,n in names.items()}}}
         print('[ztjm-latest] ③ VERSION 兜底: tag=%s'%tag)
     except Exception as e: die('三路都取不到最新 Release 信息: %s'%str(e)[:100])
 if not tag: die('清单缺 tag')
 grp=(info.get('assets') or {}).get(FMT)
-if not grp: die('%s 格式在 %s 里没有单包资产（可用格式: %s）'%(FMT,src,','.join((info.get('assets') or {}).keys())))
+if not grp: die('%s 格式在 %s 里没有资产（可用格式: %s）'%(FMT,src,','.join((info.get('assets') or {}).keys())))
 miss=[p for p in PKGS if p not in grp]
-if miss: die('缺大包: '+','.join(miss))
+if miss: die('缺本模式资产 %s: %s'%(PKG,','.join(miss)))
 # R336：清单里的 formats 段必须与所选内核/格式一致（发布侧已写，拉到旧清单明确告警不猜）
 fmts=info.get('formats') or {}
 if fmts and FMT in fmts:
@@ -153,11 +156,11 @@ if os.environ.get('ZTJM_LIST','')=='1':
     for p in PKGS:
         a=grp[p]; print('[ztjm-latest] %s -> %s'%(p,a.get('latest_url') or a.get('url')))
     print('[ztjm-latest] 固定清单: '+LATEST_JSON)
-    if info.get('recommended'): print('[ztjm-latest] 推荐合包: '+str(info['recommended'].get(FMT,'')))
+    if info.get('recommended'): print('[ztjm-latest] 本模式推荐资产: '+str((info['recommended'].get(FMT) or {}).get(PKG,'')))
     sys.exit(0)
 
 # 下载 + 校验
-ok=0; stamp=['ZTJM_REPO='+REPO,'ZTJM_TAG='+tag,'ZTJM_FMT='+FMT,'ZTJM_BUNDLE='+('1' if BUNDLE else '0'),'ZTJM_SINGLE_PACKAGE=1','ZTJM_SOURCE='+src,
+ok=0; stamp=['ZTJM_REPO='+REPO,'ZTJM_TAG='+tag,'ZTJM_FMT='+FMT,'ZTJM_MODE='+MODE,'ZTJM_PKG='+PKG,'ZTJM_SOURCE='+src,
              'ZTJM_FETCHED='+datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ')]
 for p in PKGS:
     a=grp[p]; n=a['name']; u=a.get('latest_url') or a.get('url')

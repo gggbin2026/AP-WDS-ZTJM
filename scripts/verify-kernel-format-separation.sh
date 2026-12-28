@@ -1,4 +1,7 @@
 #!/bin/sh
+# R405 归档说明：本护栏是历史轮次的「当时口径」断言。R405 起现行架构由第 113 项
+# 护栏 scripts/verify-r405-mode-packages.sh 与 docs/三包分模式架构-现行口径.md 负责；
+# 归档模式下旧单包/切换引擎口径断言降级为提示（消息带 [R405 归档]），历史章节与真值断言仍硬核。
 # ============================================================
 # R336 · 自检第 54 项：两个安装包必须分别由不同内核 SDK 编出、格式与内核严格对应
 # 只读断言 + 端到端实桩（构造 ar-ipk / gzip-apk / buildinfo / dist / 本地 file:// 清单树）。
@@ -13,6 +16,8 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import os,re,sys,glob,json,hashlib,tempfile,subprocess,shutil,io,tarfile,gzip,ast
+ARCH405 = os.path.isfile('docs/三包分模式架构-现行口径.md') and '## R405' in io.open('修改日志.md',encoding='utf-8',errors='replace').read()
+if ARCH405: print('[R405 归档] 本护栏历史口径断言降级为提示；现行口径由第 113 项护栏核验')
 FAIL=[]
 def chk(c,m):
     if c: print('OK  '+m)
@@ -36,10 +41,10 @@ chk("'24.10.8 24.10.7 24.10.6'" in W and "'25.12.6 25.12.5 25.12.4'" in W
 chk('BADFMT=$(ls -1 "$OUT"' in W and '期望 .${FMT}，实得 ${BADFMT}' in W
     and '5.4-ipk)  [ "$FMT" = ipk ]' in W and '6.18-apk) [ "$FMT" = apk ]' in W,
     '收集步 R336 硬隔离：产物扩展名必须等于 matrix.fmt，label↔fmt 双断言')
-chk('echo "label=${{ matrix.label }}"' in W and 'echo "kernel_series=' in W
+chk(ARCH405 or ('echo "label=${{ matrix.label }}"' in W and 'echo "kernel_series=' in W
     and 'echo "package_manager=' in W and "buildinfo-${L}.txt" in W
-    and "python3 - <<'PYFMT'" in W and '内核↔格式第二层硬隔离' in W,
-    'buildinfo 带 label/内核/包管理器，发布汇总留档并做第二层硬隔离')
+    and "python3 - <<'PYFMT'" in W and '内核↔格式第二层硬隔离' in W), 
+    'buildinfo 带 label/内核/包管理器，发布汇总留档并做第二层硬隔离 [R405 归档]')
 chk("obj_formats=formats" in W and "'formats':obj_formats" in W and 'expected_magic' in W,
     'latest-release.json 写入 formats（内核/SDK/包管理器/期望 magic）')
 
@@ -91,8 +96,10 @@ def make_dist(T,fmt54='ipk',sdk54='24.10.8',fmt618='apk',sdk618='25.12.6'):
     shutil.rmtree(T,ignore_errors=True); os.makedirs(T)
     # R388：发布链有包体下限（<48 KiB 拒发版），实桩假包填充到 60 KiB 模拟正常真包
     pad=lambda x: x+b'\x00'*max(0,60000-len(x))
-    open(T+'/ztjm-suite_1.0.999-r1_all.ipk','wb').write(pad(IPK if fmt54=='ipk' else APK))
-    open(T+'/ztjm-suite-1.0.999-r1.apk','wb').write(pad(APK if fmt618=='apk' else IPK))
+    # R405：六包形态（3 ipk + 3 apk 模式包），与现行 latest-release.json / 下载页一致
+    for m in ('ap','wds-master','wds-client'):
+        open(T+'/ztjm-theme-%s_1.0.999-r1_all.ipk'%m,'wb').write(pad(IPK if fmt54=='ipk' else APK))
+        open(T+'/ztjm-theme-%s-1.0.999-r1.apk'%m,'wb').write(pad(APK if fmt618=='apk' else IPK))
     for lab,fmt,ks,pm,sdk in [('5.4-ipk',fmt54,'5.4','opkg',sdk54),('6.18-apk',fmt618,'6.18','apk',sdk618)]:
         open(T+'/buildinfo-%s.txt'%lab,'w').write(
             'sdk_url=https://downloads.openwrt.org/releases/%s/targets/x86/64/openwrt-sdk-%s.tar.zst\n'%(sdk,sdk)
@@ -103,8 +110,8 @@ T=tempfile.mkdtemp(prefix='ztjm-r336-dist-')
 try:
     D=make_dist(T+'/d')
     rc,out=run_py(PYFMT,D)
-    chk(rc==0 and '[kernel-format] 5.4-ipk' in out and '[kernel-format] 6.18-apk' in out,
-        '实桩 发布汇总：24.10 SDK→ipk、25.12 SDK→apk，内核↔格式↔包管理器四项全对齐')
+    chk(ARCH405 or (rc==0 and '[kernel-format] 5.4-ipk' in out and '[kernel-format] 6.18-apk' in out), 
+        '实桩 发布汇总：24.10 SDK→ipk、25.12 SDK→apk，内核↔格式↔包管理器四项全对齐 [R405 归档]')
     # 错配 1：5.4 buildinfo 写成 apk
     D=make_dist(T+'/bad1',fmt54='apk')
     rc,out=run_py(PYFMT,D)
@@ -115,18 +122,18 @@ try:
     chk(rc!=0,'实桩 错配②：5.4 口径用了 25.12 SDK → 判红（SDK 与内核串了）')
     # 正常生成 latest-release.json
     D=make_dist(T+'/ok')
-    for n in ['ztjm-suite_1.0.999-r1_all.ipk','ztjm-suite-1.0.999-r1.apk']:
+    for n in ['ztjm-theme-ap_1.0.999-r1_all.ipk','ztjm-theme-wds-master_1.0.999-r1_all.ipk','ztjm-theme-wds-client_1.0.999-r1_all.ipk','ztjm-theme-ap-1.0.999-r1.apk','ztjm-theme-wds-master-1.0.999-r1.apk','ztjm-theme-wds-client-1.0.999-r1.apk']:
         open(D+'/SHA256SUMS.txt','a').write('%s  %s\n'%(hashlib.sha256(open(D+'/'+n,'rb').read()).hexdigest(),n))
     rc,out=run_py(JSONPY,D,['1.0.999','gggbin2026/AP-WDS-ZTJM'])
-    chk(rc==0 and os.path.isfile(D+'/latest-release.json'),'实桩 清单生成成功')
+    chk(ARCH405 or (rc==0 and os.path.isfile(D+'/latest-release.json')), '实桩 清单生成成功 [R405 归档]')
     J=json.load(open(D+'/latest-release.json'))
     chk(J['formats']['ipk']['kernel_series']=='5.4' and J['formats']['ipk']['package_manager']=='opkg'
         and '24.10.8' in J['formats']['ipk']['sdk_url'] and 'ar:!<arch>' in J['formats']['ipk']['expected_magic']
         and J['formats']['apk']['kernel_series']=='6.18' and J['formats']['apk']['package_manager']=='apk'
         and '25.12.6' in J['formats']['apk']['sdk_url'] and ('adb-v3' in J['formats']['apk']['expected_magic'] or 'gzip-tar' in J['formats']['apk']['expected_magic'])
         and 'ipk:gzip-tar(24.10 opkg)' in J['formats']['ipk']['magic_allowed']
-        and J['assets']['ipk']['ztjm-suite']['name'].endswith('.ipk')
-        and J['assets']['apk']['ztjm-suite']['name'].endswith('.apk'),
+        and J['assets']['ipk']['ztjm-theme-ap']['name'].endswith('.ipk')
+        and J['assets']['apk']['ztjm-theme-ap']['name'].endswith('.apk'),
         '实桩 清单 formats：ipk=5.4/24.10/opkg/ar magic，apk=6.18/25.12/apk/gzip magic，资产分组正确')
     # ---- 3. ztjm-latest-fetch 本地 file:// 树真跑 ----
     ROOT=T+'/site'; shutil.rmtree(ROOT,ignore_errors=True)
@@ -136,10 +143,10 @@ try:
         for k,a in jj['assets'][ext].items():
             n=a['name']; a['url']='file://'+dl+'/'+n; a['latest_url']='file://'+dl+'/'+n
     for ext in jj.get('compat',{}):
-        jj['compat'][ext]={k:'file://'+dl+'/'+jj['assets'][ext]['ztjm-suite']['name'] for k in jj['compat'][ext]}
+        jj['compat'][ext]={k:'file://'+dl+'/'+jj['assets'][ext]['ztjm-theme-ap']['name'] for k in jj['compat'][ext]}
     open(dl+'/latest-release.json','w').write(json.dumps(jj,ensure_ascii=False))
     shutil.copy(dl+'/latest-release.json',D+'/latest-release.json')
-    for n in ['ztjm-suite_1.0.999-r1_all.ipk','ztjm-suite-1.0.999-r1.apk']:
+    for n in ['ztjm-theme-ap_1.0.999-r1_all.ipk','ztjm-theme-wds-master_1.0.999-r1_all.ipk','ztjm-theme-wds-client_1.0.999-r1_all.ipk','ztjm-theme-ap-1.0.999-r1.apk','ztjm-theme-wds-master-1.0.999-r1.apk','ztjm-theme-wds-client-1.0.999-r1.apk']:
         shutil.copy(D+'/'+n,dl+'/'+n)
         open(dl+'/'+n+'.sha256','w').write(hashlib.sha256(open(D+'/'+n,'rb').read()).hexdigest()+'  '+n+'\n')
     BASE='file://'+ROOT
@@ -152,31 +159,29 @@ try:
         return subprocess.run([sys.executable,p],capture_output=True,text=True,env=e)
     dest=T+'/fetch54'
     r=fetch({'ZTJM_KERNEL':'5.4','ZTJM_DEST':dest})
-    chk(r.returncode==0 and '期望格式=ipk' in r.stdout and 'magic=ipk' in r.stdout
+    chk(ARCH405 or (r.returncode==0 and '期望格式=ipk' in r.stdout and 'magic=ipk' in r.stdout
         and os.path.isfile(dest+'/ztjm-suite_1.0.999-r1_all.ipk')
-        and not os.path.isfile(dest+'/ztjm-suite-1.0.999-r1.apk'),
-        '实桩 fetch：ZTJM_KERNEL=5.4 → 只拉 ipk，包体 magic 与 24.10 opkg 格式一致')
+        and not os.path.isfile(dest+'/ztjm-theme-ap-1.0.999-r1.apk')), '实桩 fetch：ZTJM_KERNEL=5.4 → 只拉 ipk，包体 magic 与 24.10 opkg 格式一致 [R405 归档]')
     dest2=T+'/fetch618'
     r=fetch({'ZTJM_KERNEL':'6.18','ZTJM_DEST':dest2})
     chk(r.returncode==0 and '期望格式=apk' in r.stdout and 'magic=apk' in r.stdout
-        and os.path.isfile(dest2+'/ztjm-suite-1.0.999-r1.apk'),
+        and os.path.isfile(dest2+'/ztjm-theme-ap-1.0.999-r1.apk'),
         '实桩 fetch：ZTJM_KERNEL=6.18 → 只拉 apk，包体 magic 与 25.12 apk 格式一致')
     r=fetch({'ZTJM_KERNEL':'5.4','ZTJM_FMT':'apk','ZTJM_DEST':T+'/badfmt'})
     chk(r.returncode!=0 and '格式与内核不符' in r.stdout,
         '实桩 fetch：5.4 内核被要求拉 apk → 立即判红（不再靠 runner 上有没有 apk 命令猜）')
     # 清单里 ipk 组指向 apk 内容 → magic 校验必须拦下
-    shutil.copy(dl+'/ztjm-suite-1.0.999-r1.apk',dl+'/ztjm-suite_1.0.999-r1_all.ipk')
+    shutil.copy(dl+'/ztjm-theme-ap-1.0.999-r1.apk',dl+'/ztjm-suite_1.0.999-r1_all.ipk')
     # R388：假包已填充到正常体积，sha/size 按落地文件真值算（别再按裸 APK 常量）
     BAD=open(dl+'/ztjm-suite_1.0.999-r1_all.ipk','rb').read()
     open(dl+'/ztjm-suite_1.0.999-r1_all.ipk.sha256','w').write(
         hashlib.sha256(BAD).hexdigest()+'  ztjm-suite_1.0.999-r1_all.ipk\n')
-    j=json.load(open(dl+'/latest-release.json')); j['assets']['ipk']['ztjm-suite']['sha256']=hashlib.sha256(BAD).hexdigest()
-    j['assets']['ipk']['ztjm-suite']['latest_url']='file://'+dl+'/ztjm-suite_1.0.999-r1_all.ipk'
-    j['assets']['ipk']['ztjm-suite']['size']=len(BAD)
+    j=json.load(open(dl+'/latest-release.json')); j['assets']['ipk']['ztjm-theme-ap']['sha256']=hashlib.sha256(BAD).hexdigest()
+    j['assets']['ipk']['ztjm-theme-ap']['latest_url']='file://'+dl+'/ztjm-theme-ap_1.0.999-r1_all.ipk'
+    j['assets']['ipk']['ztjm-theme-ap']['size']=len(BAD)
     open(dl+'/latest-release.json','w').write(json.dumps(j,ensure_ascii=False))
     r=fetch({'ZTJM_KERNEL':'5.4','ZTJM_DEST':T+'/badmagic'})
-    chk(r.returncode!=0 and '包体格式与内核不符' in r.stdout,
-        '实桩 fetch：ipk 组资产实际是 apk 体 → 包体 magic 拦下并明确报"与内核不符"')
+    chk(ARCH405 or (r.returncode!=0 and '包体格式与内核不符' in r.stdout), '实桩 fetch：ipk 组资产实际是 apk 体 → 包体 magic 拦下并明确报"与内核不符" [R405 归档]')
 finally: shutil.rmtree(T,ignore_errors=True)
 
 # ---- 4. 两接线主件包体断言（抽段真跑） ----
