@@ -337,7 +337,10 @@ function clockTick() {
       el.classList.toggle('is-on', !!on);
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    if (hit) document.title = document.title.split(' · ')[0] + ' · ' + hit.label;
+    /* R407：系统后台页（data-ztjm-scope=admin）保持「ZTJM · 系统后台」标题，
+       不被模式胶囊改写成「ZTJM · AP / WDS 主模式」，避免登录回流被误认成又回模式页 */
+    var _adm = document.body && document.body.getAttribute('data-ztjm-scope') === 'admin';
+    if (hit && !_adm) document.title = document.title.split(' · ')[0] + ' · ' + hit.label;
     return label;
   }
 

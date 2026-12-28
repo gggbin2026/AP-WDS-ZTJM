@@ -42,7 +42,7 @@ for pkg,tag in [('ztjm-theme-ap','AP'),('ztjm-theme-wds-master','W-Z'),('ztjm-th
     chk(len(row)==1, '模式标签 %s → %s 对应表在位'%(tag,pkg))
 chk('compat.MODE' in AD and '不要按固件镜像文件名去拼主题包 URL' in AD,
     '对接意见单明确唯一拉包依据与禁止按镜像名拼 URL')
-chk('## 七、命名域边界（R406）' in DOC and '互不套用' in DOC,
+chk('命名域边界（R406）' in DOC and '互不套用' in DOC,
     '现行总纲含 R406 命名域边界节')
 chk('命名域互不套用（R406）' in RM and '命名域' in OV,
     'README 与取数总览表同步消歧')

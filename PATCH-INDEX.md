@@ -7,7 +7,7 @@
 
 ## 口径
 - 基线：`R357`（最后一次已上传全包对应轮次）→ 当前轮：`R405`
-- 累计 = diff(基线, 当前轮) 的 **89 个改动 + 94 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- 累计 = diff(基线, 当前轮) 的 **89 个改动 + 97 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -107,6 +107,7 @@ scripts/ztjm-latest-fetch.sh
 ## 新增文件
 ```
 docs/R405-三模式与取数总览表.md
+docs/R405-主题仓职责与取数调用边界.md
 docs/screenshots/R405-AP界面-深色.png
 docs/screenshots/R405-WDS主界面-深色.png
 docs/screenshots/R405-WDS客界面-深色.png
@@ -117,6 +118,7 @@ docs/三包分模式架构-现行口径.md
 firmware-integration/R404-6.18固件仓修复意见.md
 firmware-integration/R405-分模式三包对接意见.md
 firmware-integration/R406-六段式命名建议-主题仓逐条处置.md
+firmware-integration/R407-刷机后接线与取数依赖核验表.md
 firmware-integration/备份配置差异对照-R384.md
 firmware-integration/最新配置与设置清单-R384.md
 firmware-integration/最新配置与设置清单-R385.md
@@ -198,6 +200,7 @@ scripts/verify-r402-unified-backend.sh
 scripts/verify-r404-wireless-landing.sh
 scripts/verify-r405-mode-packages.sh
 scripts/verify-r406-naming-boundary.sh
+scripts/verify-r407-wiring-materials.sh
 scripts/verify-ui-wording.sh
 scripts/ztjm-install-offline.sh
 ```

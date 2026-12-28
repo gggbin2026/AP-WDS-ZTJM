@@ -1,10 +1,18 @@
 #!/bin/sh
-# R405 · WDS 主模式 包固化根入口分流（一次 302，无角色读取 / 无登录闸 / 不写 uci）
+# R405/R407 · WDS 主模式 包固化根入口分流（一次 302，无角色读取 / 无登录闸 / 不写 uci；admin=1 显式进后台）
 # 输 IP → 本包模式界面；点「系统后台」→ LuCI 登录后进 admin.htm，二者互相进入。
 # 配置、口令、入口 index_page 全由固件仓出厂固化，主题包不碰。
 STATE=/etc/ztjm
 TGT=/luci-static/ztjm/wds.htm
+ADMIN=/luci-static/ztjm/admin.htm
 WWW=/www
+# R407 接线补齐：登录页（R379 前端接管）与 LuCI 入口路径纠偏（ztjmLuciPathGuard）
+# 成功后都跳 /cgi-bin/ztjm-entry?admin=1。旧包固化入口 CGI 只认模式页、不认该参数，
+# 于是「点系统后台 → 登录 → 又回模式页」，互进链断在入口。这里只做显式后台入口分流：
+# 不读角色、不做鉴权（LuCI 标准会话由 admin.htm 的 requireLogin 负责）、不写配置。
+case "${QUERY_STRING:-}" in
+  *admin=1*) TGT="$ADMIN" ;;
+esac
 redir() {
 	printf 'Status: 302 Found\r\nLocation: %s\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' "$1"
 	printf '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>ZTJM</title></head><body><a href="%s">继续</a></body></html>\n' "$1"

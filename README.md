@@ -6,6 +6,8 @@
 > - **主题仓只出「界面 + 系统后台界面」**：AP / WDS 主 / WDS 客各一套主题，每个内核各编一次 → **`ztjm-theme-ap`、`ztjm-theme-wds-master`、`ztjm-theme-wds-client` 共 3 个 `.ipk` + 3 个 `.apk`**。
 > - **没有模式切换、没有角色转换、没有三合一合包**：每个模式界面只与「系统后台」互相进入，界面为只读展示；不做配置保存、不写 uci、不装切换引擎。
 > - **中文词表随每个模式包**：界面文案本就中文硬编码，不依赖 `luci-i18n-base-zh-cn`，不需要另装中文包。
+> - **「只出界面」≠ 零调用**：主题包仍带 `/cgi-bin/ztjm-data`（13 段只读取数）、`/cgi-bin/ztjm-entry`（包固化 302）、`ztjm.js` 取数引擎与能力探测；全部**跑在本机**读 `uci`/`iw`/`/proc`/`/sys`/`ip` 真值，不访问固件仓、不读固件镜像名。固件仓负责把驱动、`cgi_prefix`、`index_page`、插件、sysauth 固化在位，缺哪项对应字段显示 `--`。详见 `docs/R405-主题仓职责与取数调用边界.md`。
+> - **刷机后接线（R407）**：包内 11 文件（2 个可执行 CGI）不含 `/etc/config`，配置文件与运行期命令依赖由固件仓补；8 项接线、命令依赖表、TTL 验收串与两仓补丁核验判据见 `firmware-integration/R407-刷机后接线与取数依赖核验表.md`。
 > - **命名域互不套用（R406）**：固件镜像按 6.18 仓六段式 `<机型>-<内核>-<AP|W-Z|W-K>-<版本>-<时间>-<UBOOT|SYS>.<ubi|bin>` 命名；主题包**仍是 `ztjm-theme-*` 的 `.ipk`/`.apk` 包名**，不随机型、不随用途分叉。`AP`/`W-Z`/`W-K` 只作跨仓模式标签，拉包一律走 `latest-release.json` 的 `compat.MODE`。逐条处置见 `firmware-integration/R406-六段式命名建议-主题仓逐条处置.md`。
 > - **主题包不打包配置**：不含 `/etc/config`、不含 uci-defaults / init.d / hotplug / 插件策略 / postinst 收敛，只保留静态页面、只读取数 CGI、包固化根入口与中文词表。唯一硬依赖 `uci`。
 > - **一切配置由固件仓出厂固化**：IP、无线（国家码/频宽/信道）、时区、主机名、口令 `/etc/shadow`、插件、`uhttpd.main.index_page=ztjm.html` 全部归固件仓。固件仓**每机型出三份固件**（WDS 主 / 客 / AP），各自只拉对应模式主题包。

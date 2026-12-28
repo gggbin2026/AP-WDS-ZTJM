@@ -78,6 +78,18 @@ try:
             and 'Location: /luci-static/ztjm/'+PAGES[p] in o.stdout
             and o.stdout.count('302 Found')==1 and 'meta http-equiv' not in o.stdout,
             '%s 入口 CGI 实桩：一次 302 到本包模式页、无 meta refresh 回环'%p)
+        # R407：登录页 R379 前端接管与 ztjmLuciPathGuard 都跳 ?admin=1，
+        #   入口必须分流到本包系统后台，否则「点后台→登录→又回模式页」互进链断。
+        io.open(root+'/www/luci-static/ztjm/admin.htm','w').write('x')
+        env=dict(os.environ); env['QUERY_STRING']='admin=1'
+        o2=subprocess.run(['sh',f],capture_output=True,text=True,env=env)
+        chk(o2.returncode==0 and 'Status: 302 Found' in o2.stdout
+            and 'Location: /luci-static/ztjm/admin.htm' in o2.stdout
+            and o2.stdout.count('302 Found')==1,
+            '%s 入口 CGI admin=1 实桩：一次 302 到系统后台、无回环'%p)
+        chk('*admin=1*)' in t and 'QUERY_STRING' in t
+            and '$STATE/role' not in t and 'sysauth' not in t and 'uci ' not in t,
+            '%s admin=1 只做显式分流，不读角色/不鉴权/不写 uci'%p)
 finally:
     shutil.rmtree(T,ignore_errors=True)
 # ---- 3. 发布链六包口径 ----
