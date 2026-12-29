@@ -12,7 +12,17 @@ WS='/data/workspace'
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # 当前轮仓库根
 LED=os.path.join(R,'scripts','patch-ledger.json')
 d=json.load(open(LED,encoding='utf-8'))
-round_now=os.path.basename(R).upper()   # r356 -> R356
+round_now=os.path.basename(R).upper()   # 基线目录轮次（台账/基线逻辑用），r405 -> R405
+# R410 命名消歧：累计包标签跟随唯一日志的最新补记轮次，不再永远停在基线目录名。
+# 背景：R405 架构重构后 R406~R410 都在同一工作树「就地补记」并重出同一个累计包，
+# 包名却一直写「累计至R405」，容易被误读成补丁版本停在 R405 / 该升到 R406。
+# 目录名仍作台账轮次（round_now），标签单独用 label_round，两者互不套用。
+label_round=round_now
+try:
+    import re as _re
+    _rs=_re.findall(r'^## (R\d+)\b', open(os.path.join(R,'修改日志.md'),encoding='utf-8').read(), _re.M)
+    if _rs: label_round=max(_rs, key=lambda x:int(x[1:]))
+except Exception: pass
 base_round=d['baseline_round']
 BASE=os.path.join(WS,base_round.lower())
 if not os.path.isdir(BASE):
@@ -31,14 +41,14 @@ force=sorted(f for f in d.get('force_include',[]) if os.path.isfile(os.path.join
 files=sorted(set(changed+added+force))
 
 pending=[x for x in d['rounds'] if not x.get('uploaded',False) and x['round']!=round_now]
-included=[x['round'] for x in pending]+[round_now]
+included=[x['round'] for x in pending]+[label_round]
 hint=d.get('cumulative_hint','')
 if pending:
     verify='已核验台账：%s 共 %d 个补丁包未提交（%s）。本次累计补丁已把这些轮次与 %s 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。'%(
         '、'.join(x['round'] for x in pending),len(pending),
-        '、'.join(x['patch'] for x in pending),round_now)
+        '、'.join(x['patch'] for x in pending),label_round)
 else:
-    verify='已核验台账：此前补丁包均已提交，本次累计补丁只含 %s 改动。'%round_now
+    verify='已核验台账：此前补丁包均已提交，本次累计补丁只含 %s 改动。'%label_round
 verify+=' 基线 %s 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。'%base_round
 
 IDX='''# 累计补丁包 · %s（唯一补丁交付物）
@@ -51,6 +61,7 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 ## 口径
 - 基线：`%s`（最后一次已上传全包对应轮次）→ 当前轮：`%s`
 - 累计 = diff(基线, 当前轮) 的 **%d 个改动 + %d 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
+- **编号口径**：标签里的 `%s` = 唯一日志的最新补记轮次（R406~R410 为 R405 架构后的就地补记，已随本包一并叠加）；台账轮次 `%s` = 基线工作目录名，仅用于 diff 基线，不是补丁版本。包版本是 Makefile 的 `PKG_VERSION`（编译时由自动版本号改写 / Release tag `v1.0.x`）；6.18 仓「R406 六段式」是**固件镜像命名轮次**，与本包标签互不套用。
 - 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
@@ -79,7 +90,7 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 **只把本 zip 内文件按相对路径覆盖上传一次即可**；全包仍可单独用于清空重建。完成后可调
 `python3 scripts/gen-cumulative-patch.py --mark-uploaded %s` 把台账推进到本轮，
 下次累计补丁从本轮重新开始算。
-'''%(round_now,verify,hint,base_round,round_now,len(changed),len(added),
+'''%(label_round,verify,hint,base_round,label_round,len(changed),len(added),label_round,round_now,
      '\n'.join(changed) or '（无）','\n'.join(added) or '（无）','\n'.join(force) or '（无）',
      '\n'.join(deleted) or '（无）',round_now)
 
@@ -114,7 +125,7 @@ def main():
                 z.writestr(zi,open(os.path.join(R,f),'rb').read())
             zi=zipfile.ZipInfo('PATCH-INDEX.md'); zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
             z.writestr(zi,IDX.encode('utf-8'))
-        note=('累计至'+round_now+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交') if pending else ('累计至'+round_now+'前轮已提交')
+        note=('累计至'+label_round+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交') if pending else ('累计至'+label_round+'前轮已提交')
         nm=name(out,'累计补丁包',note)
         dst=os.path.join(WS,nm)
         if os.path.exists(dst): os.remove(dst)

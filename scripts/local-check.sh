@@ -1317,6 +1317,12 @@ echo "== 115. R407 刷机后接线与取数依赖材料核验 ="
 sh scripts/verify-r407-wiring-materials.sh || fail=1
 echo "== 116. R408 普通 OpenWrt 一次性安装 / 真值 / 零报错 ="
 sh scripts/verify-r408-any-openwrt-once-install.sh || fail=1
+echo "== 117. R409 后台归属消歧 / 六页签真渲染 / 5.4 实机意见 ="
+sh scripts/verify-r409-admin-tab-clarity.sh || fail=1
+echo "== 118. R410 唯一仿 UBNT 高级后台 / 运行链与 F12 等效实证 ="
+sh scripts/verify-r410-one-backend-runtime.sh || fail=1
+echo "== 119. R410 累计包标签与现行补记轮次一致 ="
+sh scripts/verify-r410-cumulative-label.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

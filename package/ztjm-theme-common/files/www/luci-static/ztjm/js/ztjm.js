@@ -271,7 +271,12 @@ function clockTick() {
       if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
     });
   }
-  function beat() { clockTick(); uptimeTick(); }
+  function mirrorClock() {   /* R410：后台第二时钟镜像并入唯一主心跳，不再另起 1s setInterval */
+    var a = $('#devTime'), b = $('#devTime2'), sa = $('#timeSrc'), sb = $('#timeSrc2');
+    if (a && b) b.textContent = a.textContent;
+    if (sa && sb) sb.textContent = sa.textContent;
+  }
+  function beat() { clockTick(); uptimeTick(); mirrorClock(); }
   function ensureClock() {
     if (timerClock) return;
     beat();

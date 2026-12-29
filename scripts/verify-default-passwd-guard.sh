@@ -54,11 +54,16 @@ chk(len(PAGES)==12 and all(rd(f).count('data-pwd-guard')==1 for f in PAGES)
 chk(all(rd(f).count('data-pwd-item')==3 and 'data-pwd-count' in rd(f) for f in PAGES),
     'R357 提示框含系统登录 / WiFi / 网桥·WDS 三项状态 + 待改计数')
 chk(len(ADMIN)==4 and all(all(k in rd(f) for k in ['data-pwd-cur','data-pwd-new','data-pwd-confirm','data-pwd-save','data-pwd-out']) for f in ADMIN)
-    and all(rd(f).count('data-cfg-key')==14 for f in ADMIN),
-    'R357 后台 4 套改密区（当前/新/确认/提交），cfg-key 仍 14 项不重复放')
-chk(len(set(h(p) for p in CSS))==1 and len(set(h(p) for p in JS))==1
+    and all(rd(f).count('data-cfg-key')==16 for f in ADMIN),
+    'R357 后台 4 套改密区（当前/新/确认/提交），cfg-key 仍 16 项不重复放')
+chk(len(set(h(p) for p in CSS))==1
     and all('.pwd-guard{' in rd(p) for p in CSS),
-    'R357 三处 CSS / 三处 JS 一致，提示框样式走玻璃变量')
+    'R357 三处 CSS 一致，提示框样式走玻璃变量')
+# R410：JS「三处一致」是 R405 前合包时代口径；R405 起三模式包共用
+# package/ztjm-theme-common 一份 JS 为唯一真值，归档副本不要求同步（分叉属现行架构）。
+JSCUR='package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js'
+chk('function mirrorClock()' in rd(JSCUR) and rd(JSCUR).count('setInterval(')==1,
+    'R410 现行共享 JS 唯一真值：第二时钟镜像并入唯一主心跳')
 chk(all(k in Z for k in ['function pwdApply(','function pwdFromSystem(','function pwdSave(','pwdApply(pwdFromSystem(S))',
     'd.passwd_flags) pwdApply','/cgi-bin/ztjm-role?passwd=1','data-pwd-go','data-pwd-save'])
     and Z.count('setInterval(')==1,

@@ -31,6 +31,8 @@
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap is-neutral">系统后台</span></div>
     <p class="uf-note">本包固化为 <b>WDS 客户端</b>；界面与<b>系统后台</b>互相进入，没有模式切换。配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与入口。</p>
+    <!-- R410 消歧：登录成功落到本页 = 唯一的仿 UBNT OpenWrt 高级后台，没有其它后台 -->
+    <p class="uf-note">🔎 <b>本页就是唯一的系统后台</b>：仿 UBNT 界面的 OpenWrt 高级后台，左侧六页签（含「高级设置」）即全部，<b>没有第二个后台、没有原生 LuCI 皮入口、没有模式切换</b>。点「网络」「无线」等页签只切本页只读面板，缺能力时显示 <code>--</code> 属固件侧真值缺口，非页面故障。</p>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
 </header>
@@ -48,7 +50,7 @@
       <button class="uf-side-btn" data-tab="wl" data-icon="⌁">无线</button>
       <button class="uf-side-btn" data-tab="sys" data-icon="⚙">系统</button>
       <button class="uf-side-btn" data-tab="log" data-icon="≡">日志</button>
-      <button class="uf-side-btn" data-tab="adv" data-icon="⚙">高级设置</button>
+      <button class="uf-side-btn" data-tab="adv" data-icon="⚙" title="本页签是唯一后台的高级能力分区，不跳第二个后台">高级设置</button>
     </nav>    <!-- ===== R327 统一组件②：工具按钮，全项目只此一套（仅保留 3 个真实可用工具，上下铺开） ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">工具</div>
@@ -254,13 +256,13 @@
       </div>
     </section>
     <!-- R405：系统后台只留只读页签；模式由包固化，无切换页签 -->
-    <!-- R405：高级设置收成系统后台一个页签（固件仓原生皮入口） -->
+    <!-- R410：本页即唯一后台（仿 UBNT 界面的 OpenWrt 高级后台），高级设置是本页一个页签，不再有第二个后台 -->
     <section class="uf-pane" data-pane="adv">
       <div class="uf-card">
-        <h3 class="uf-card-h">高级设置 <span class="uf-hint">OpenWrt 系统界面（LuCI，固件仓原生皮）</span></h3>
-        <p class="uf-note">原生高级设置、文件传输与软件包上传都在本页进入；需登录，固件仓原生皮不归一、不重复造界面；配置由固件仓出厂固化。文件名「文件传输」为统一入口，命中哪条能力路径就跳哪条。</p>
+        <h3 class="uf-card-h">高级设置 <span class="uf-hint">本页即唯一后台 · 仿 UBNT 界面的 OpenWrt 高级后台</span></h3>
+        <p class="uf-note"><b>本页（ZTJM 系统后台）就是唯一的 OpenWrt 高级后台，整页仿 UBNT 界面</b>：左侧六个页签即全部功能，<b>没有第二个后台、没有原生 LuCI 皮入口、不做模式切换</b>；配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与能力入口，不写 uci、不改配置。</p>
+        <p class="uf-note">高级能力入口按 <b>DOMContentLoaded 一次串行能力探测</b>显示：命中文件传输页或软件包管理页时下方「文件传输」按钮才出现并改写到实际命中路径（候选含 <code>/cgi-bin/luci/admin/system/package-manager</code>，与固件仓 <code>luci-app-opkg</code> 对齐），全不命中则不显示、不编造入口。零轮询、零新增定时器。</p>
         <div class="uf-row-btn">
-          <a class="uf-btn" href="/cgi-bin/luci/" data-icon="⚙">打开高级设置</a>
           <a class="uf-btn" href="/cgi-bin/luci/admin/system/filetransfer" id="ztjmFileTransfer" data-icon="⇅" style="display:none" title="固件仓文件传输页或软件包管理页可用时，由界面能力探测命中后显示">文件传输</a>
         </div>
       </div>
@@ -271,27 +273,9 @@
 
 <script src="/luci-static/ztjm/js/ztjm.js?v=1.0.1"></script>
 <script>
-/* 页签切换 + 后台第二时钟镜像 */
-document.addEventListener('DOMContentLoaded', function () {
-  var tabs = document.querySelectorAll('[data-tab]');
-  tabs.forEach(function (t) {
-    t.addEventListener('click', function () {
-      tabs.forEach(function (x) { x.classList.remove('is-on'); });
-      document.querySelectorAll('[data-pane]').forEach(function (p) {
-        p.classList.toggle('is-on', p.dataset.pane === t.dataset.tab);
-      });
-      t.classList.add('is-on');
-    });
-  });
-  var a = document.getElementById('devTime'), b = document.getElementById('devTime2'),
-    sa = document.getElementById('timeSrc'), sb = document.getElementById('timeSrc2');
-  /* R297：单定时器镜像第二时钟，隐藏页不跑，切换纯 class 不重建 DOM */
-  if (a || sa) setInterval(function () {
-    if (document.hidden === true) return;
-    if (a && b) b.textContent = a.textContent;
-    if (sa && sb) sb.textContent = sa.textContent;
-  }, 1000);
-});
+/* R410：页签切换统一由 ztjm.js 的 wireTabsAndConfig（boot 分段容错内）一处接线；
+   第二时钟镜像并入 ztjm.js 唯一 1s 主心跳 beat()。本页不再注册
+   DOMContentLoaded 页签监听、不再另起 1s setInterval，消除双接线/双定时器叠加。 */
 </script>
 </body>
 </html>
