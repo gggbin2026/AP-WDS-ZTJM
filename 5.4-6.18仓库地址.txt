@@ -3,3 +3,32 @@ https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010    6.18内核仓库地址
 https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010  5.4内核仓库地址
 
 https://github.com/gggbin2026/AP-WDS-ZTJM   主题仓库地址
+
+
+以下为其他主题仓库地址：
+给你最想直读但被安全策略拦下的那批，按优先级分好，你核完把文件树或关键文件原文贴回来，我就能逐行核、不再标"README 声称"。
+
+第一优先（仿 UniFiOS 那条线，最对口）
+
+https://github.com/ox1d3x3/uniwrt-luci —— 想核：Makefile（PKGARCH:=all/DEPENDS）、ucode/template/themes/uniwrt/header.ut+footer.ut+sysauth.ut、htdocs/luci-static/uniwrt 的 CSS/JS 文件树、standalone 安装器与 SHA256SUMS/keep.d 处理
+https://github.com/Ox1d3x3/cleanwrt-luci —— 同作者同路线，想核：65KB CSS + 11KB 菜单脚本的实际传输体积、Network Map 那次批量请求的取数代码、5s 刷新与"仅可见 tab"的定时器实现、prefers-reduced-motion 段
+
+第二优先（轻量 SPA / 无 daemon 路线）
+
+https://github.com/bidhata/untangled（说明站 https://bidhata.github.io/untangled/ 可读）—— 想核：/ubus JSON-RPC 调用与 rpcd ACL 清单、~103KB gzip 实际构成、是否真无常驻进程
+https://github.com/msjonker/netui（论坛原帖 https://forum.openwrt.org/t/netui-openwrts-advanced-features-made-simple-in-a-user-friendly-web-ui/255642 可读）—— 想核：focus 重读、UCI diff/30s 回滚、/www/netui 静态目录结构
+
+第三优先（视觉层与反例，只核显示代码，不照搬）
+
+https://github.com/jerrykuku/luci-theme-argon（.ut 源码发布避字节码）
+https://github.com/eamonxg/luci-theme-aurora（Vite/tree-shaking 只在构建期）
+https://github.com/huladabang/luci-theme-maofan（maofan-collector 常驻反例）
+KuCat luci-theme-kucat、Alpha、Vantage 这三个来源不足，报告里只当视觉参照、没下性能结论，有空再核
+
+口径基准（这几个是可读的官方页，不用你核）
+
+openwrt.github.io/luci/jsapi/tutorials/themeshowto、openwrt.org/docs/guide-developer/packages、openwrt.org/docs/guide-user/luci/luci.themes、lxr.openwrt.org/source/ucode/README.md
+
+最省事的做法：只把 UniWRT + CleanX 两个仓库的 Makefile、header.ut/footer.ut、CSS/JS 文件名与大小、Release 安装说明贴回来即可——我们 R414 的薄壳就是对齐这一条线，核完能确认"纯色底/细边/少重绘/无外部资源"是不是同一套接法。其余几个属于交叉验证，不急。
+
+两个固件仓地址和咱主题仓 Actions 那些你不用核，那部分我一直能拿到日志实证。
