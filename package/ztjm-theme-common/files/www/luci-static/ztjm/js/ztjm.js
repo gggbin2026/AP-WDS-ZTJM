@@ -215,6 +215,8 @@ document.addEventListener('DOMContentLoaded', bindTimeSync);
 /* R395 · 文件传输入口能力探测（两内核同款）
  * 固件仓各自选包，主题仓不硬编造插件页面：DOMContentLoaded 时按候选路径
  * 串行轻量探测一次（最多 4 个 GET，命中即停），命中才显示系统后台入口。
+ * R411：改由首次取数 finish() 触发（不再 DOMContentLoaded 立即发），避免 LuCI CGI
+ *   慢响应时探测与首屏 ztjm-data 抢 uhttpd 连接；单条超时 2500→1200ms。
  * R403 第 4 条：5.4 QSDK 官方 feed 无 luci-app-filetransfer，本仓固化快照
  *   .config.vs010 是 CONFIG_PACKAGE_luci-app-opkg=y，软件管理页自带上传软件包；
  *   放末尾 → 6.18 命中第 1 条即停零额外请求，5.4 前三条 404 后由第 4 条兜住。
@@ -232,7 +234,7 @@ function bindFileTransfer() {
   function probe() {
     if (i >= ZTJM_FILETRANSFER_PATHS.length) return;
     var u = ZTJM_FILETRANSFER_PATHS[i++], x = new XMLHttpRequest();
-    x.timeout = 2500;
+    x.timeout = 1200;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
       if (x.status === 200) { b.href = u; b.style.display = ''; return; }
@@ -243,7 +245,15 @@ function bindFileTransfer() {
   }
   probe();
 }
-document.addEventListener('DOMContentLoaded', function () { safeStep('filetransfer', bindFileTransfer); });
+/* R411：能力探测让首屏 —— 不抢 DOMContentLoaded 上首次 ztjm-data 的连接。
+   由 pull() 的 finish() 在首拉（成功/失败/超时/备用端点皆覆盖）后触发一次，
+   幂等标记保证整页只跑一次；零定时器、零轮询、零常驻、零新增请求周期。 */
+var fileTransferDone = false;
+function fireFileTransfer() {
+  if (fileTransferDone) return;
+  fileTransferDone = true;
+  safeStep('filetransfer', bindFileTransfer);
+}
 
 /* R395：boot 接线分段容错 —— 任一段因环境差异抛错，后续按钮接线照样挂上。
  * 此前 boot() 是裸串行，requireLogin/markAdmin/ensureClock 任一异常会让
@@ -1005,11 +1015,14 @@ function fillPortCards(d) {
     } catch (e) {}
   }
 
-  /* ---------- 5c-1. 桥接链路测速（R300） ----------
-   * 无线桥接后仍能测：ubus ztjm.speed → 引擎能力检测 iperf3 + 单次 3 秒单流；
-   * 1.2 秒没回自动走 CGI 兜底（ACL 组名对不上时仍能测）；inflight 闸防连点堆积。
-   * R397：WDS 主/客两端 iperf3 -s 由引擎自动起，点测速即出真值；
-   * 只显示真值，固件没装 iperf3 或对端服务端没起就明确报原因，绝不编造 Mbps。 */
+  /* ---------- 5c-1. 桥接链路测速（R300 / R412 口径） ----------
+   * 界面只发起一次测速请求：ubus ztjm.speed → 1.2s 未回自动走 CGI 兜底，
+   * 由 speedBusy/done 闸防连点堆积；只显示真值，绝不编造 Mbps。
+   * R412：R405 起主题包**不装 iperf3、不起服务端、不提供 ubus/CGI 测速端点**
+   *   （R397 的「随包自动起 iperf3 -s」是合包引擎时代归档口径，已作废）。
+   *   测速能力由固件仓编译期固化：iperf3 二进制 + 服务端监听 + 等价
+   *   `/ubus` 的 ztjm.speed 或 `/cgi-bin/ztjm-role?speed=1` 端点；缺能力时
+   *   明确提示固件仓需补，不假装测过、不写 uci、不装二进制。 */
   var speedBusy = false;
   function speedOnce() {
     if (speedBusy) return;
@@ -1022,7 +1035,7 @@ function fillPortCards(d) {
       done = true; speedBusy = false;
       if (!out) return;
       if (!d || d.ok === false) {
-        out.textContent = '测速：' + (d && d.err ? d.err : '未取到结果');
+        out.textContent = '测速：' + (d && d.err ? d.err : '未取到结果（需固件仓提供测速能力：iperf3 与 ubus/CGI 测速端点）');
       } else {
         /* R327：真值兜底，任何字段缺失都不显示 undefined */
         var peerIp = ((lastData || {}).peer || {}).ip || NA;
@@ -1074,7 +1087,7 @@ function fillPortCards(d) {
     var msg = {
       survey: '站点扫描：本页「搜索上游 WDS 组」即为扫描入口，点「搜索无线 / WDS 组」即可。',
       ping: 'Ping：已打开本页「Ping 窗口」，点「开始」即测对端延时、抖动与丢包。',
-      speed: '测速：点即测本端↔对端无线桥接链路（WDS 主/客两端随包自动起 iperf3 -s，单次 3 秒真值）。'
+      speed: '测速：点即测本端↔对端无线桥接链路（单次 3 秒真值；需固件仓固化 iperf3 与测速端点，主题包不装不编造）。'
     };
     var els = $$('[data-tool]');
     els.forEach(function (b) {
@@ -1300,6 +1313,7 @@ function fillPortCards(d) {
     var finish = function () {
       if (done || stopped) return;
       done = true; inflight = false; schedule();
+      fireFileTransfer();   /* R411：首拉收尾后才发能力探测，不抢首屏连接 */
     };
     /* R324：主/备端点只在同一 pull 内切换一次，不叠加请求周期 */
     var send = function () {

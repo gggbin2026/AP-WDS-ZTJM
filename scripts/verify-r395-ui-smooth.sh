@@ -1,5 +1,7 @@
 #!/bin/sh
 # R395/R403 · 自检第 103 项：文件传输入口两内核可见 / 4 条候选（含 5.4 软件包管理页）/ boot 接线不中断 / 丝滑低占用不变量
+# R411 口径注：本项核的是「历史归档三份 JS」的当时口径（DOMContentLoaded 探测）；现行共享
+# package/ztjm-theme-common/.../ztjm.js 的探测触发时机由第 118/120 项护栏负责，两套不打架。
 set -eu
 cd "$(dirname "$0")/.."
 python3 - <<'PY'

@@ -1323,6 +1323,10 @@ echo "== 118. R410 唯一仿 UBNT 高级后台 / 运行链与 F12 等效实证 =
 sh scripts/verify-r410-one-backend-runtime.sh || fail=1
 echo "== 119. R410 累计包标签与现行补记轮次一致 ="
 sh scripts/verify-r410-cumulative-label.sh || fail=1
+echo "== 120. R411 卡顿归因 / 探测让首屏 / 慢 CGI 对比实证 ="
+sh scripts/verify-r411-perf-attribution.sh || fail=1
+echo "== 121. R412 精简优化与有线无线桥接满速分工边界 ="
+sh scripts/verify-r412-slim-perf-boundary.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail
