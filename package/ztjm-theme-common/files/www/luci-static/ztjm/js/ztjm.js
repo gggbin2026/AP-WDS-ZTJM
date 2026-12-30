@@ -92,28 +92,39 @@
       location.replace('/cgi-bin/ztjm-entry?admin=1');
     } catch (e) {}
   }
-  function requireLogin() {
-    ztjmLuciPathGuard();
+  /* R413 真修：登录门禁不再在 boot 时靠 document.cookie 猜登录态。
+     6.18 ucode LuCI 的 sysauth_http 是 HttpOnly，document.cookie 恒空；
+     而首拉 ztjm-data 尚未回来时 ztjmData() 为 null → 旧 requireLogin 必然把
+     「已登录」误判成「未登录」并弹到登录页（真渲染实桩：authed=true 仍落 login.htm）。
+     权威真值 system.authed 由取数 CGI 判 HTTP_COOKIE 后随首次响应下发，
+     故门禁判定推迟到 fill(d) → authGate(d)，零新增请求 / 定时器 / 常驻。 */
+  function authGate(d) {
     if (document.documentElement.hasAttribute('data-no-auth')) return;
-    /* R384：输 IP 默认就是 AP 界面，模式页只读展示、免登录；仅系统后台页要 sysauth。
-       写 / 存 / 切换类动作仍由 ztjm-role CGI 的 admin_gate 拦截，不静默放行。 */
+    /* R384：输 IP 默认就是模式页，只读展示、免登录；仅系统后台页要 sysauth。 */
     try {
       var _scope = (document.body && document.body.getAttribute('data-ztjm-scope')) || '';
       if (_scope && _scope !== 'admin') return;
     } catch (e) {}
+    var S = (d && d.system) || {}, authed;
+    if (S.authed === true || S.authed === false) authed = S.authed;
+    else authed = ztjmAuthed(null);   /* 旧包 CGI 无 authed 字段：回退本地 cookie 双名探测 */
+    var k = 'ztjm-login-redirect';
+    if (authed) { try { sessionStorage.removeItem(k); } catch (e) {} return; }
     try {
-      var k = 'ztjm-login-redirect';
-      if (ztjmAuthed(ztjmData())) {
-        try { sessionStorage.removeItem(k); } catch (e) {}
-        return;
-      }
-      /* R363/R364：只跳一次。未登录 → 登录页 → 回到入口 → 再跳，会形成每轮
-         重定向的"一直在刷新/点什么都在刷新"循环；跳转后仍无会话就停在本页，
-         13 段真值照常显示，写/存/切换类动作仍由后台登录闸拦截，不静默失败。 */
+      /* R363/R364：只跳一次，避免「登录页 → 入口 → 再跳」每轮重定向的刷新循环 */
       if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
       sessionStorage.setItem(k, '1');
       location.replace('/luci-static/ztjm/login.htm');
     } catch (e) {}
+  }
+  function requireLogin() {
+    ztjmLuciPathGuard();
+    if (document.documentElement.hasAttribute('data-no-auth')) return;
+    try {
+      var d = ztjmData();
+      if (d) authGate(d);   /* 本地预览 / 服务端注入：已有真值即刻判，不误弹 */
+    } catch (e) {}
+    /* 无注入真值时不做判定，等首次取数响应的 system.authed（见 authGate） */
   }
 
   /* ---------- 4a-2. R359 后台登录闸（AP/WDS 界面"能改能存"的前提） ----------
@@ -565,6 +576,7 @@ function clockTick() {
     });
 
     document.body.dataset.haveData = ok ? '1' : '0';
+    authGate(d);   /* R413：首拉权威会话真值判门禁，HttpOnly 已登录不再被误弹登录页 */
     paintMap(d);
     paintUplink(d);
     applyPoll(d);
@@ -773,6 +785,21 @@ function clockTick() {
   /* R304/R372/R373 网口卡片：按后端桥成员真值行数渲染（无硬上限）；真实 <1G 标红、取不到速率显示 --、已连接恒绿、不显示 MAC */
     /* R373：批量响应挂一份到 window 供会话门禁读（同一份对象，零新增请求） */
   function ztjmCache(d) { try { window.ZTJM_DATA = d || null; } catch (e) {} }
+  /* R416 · 有线网口两态图标（参考经典 RJ45 网口座线描造型）
+     内联 SVG 常量、零外部图片/零新增文件/零新增请求/零定时器；
+     up = 水晶头已插进网口 + 网线引出（绿），down = 空网口座（灰），未知 = 空座（灰）。
+     只按 ztjm-data 的 network.ports[].operstate 真值选形态，绝不编造连接状态。 */
+  var PORT_SOCKET = '<rect x="6" y="8" width="36" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M11.5 12v6 M15.1 12v6 M18.7 12v6 M22.3 12v6 M25.9 12v6 M29.5 12v6 M33.1 12v6 M36.7 12v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+    '<path d="M6 25h9v3h4v3h10v-3h4v-3h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>';
+  var PORT_PLUG = '<rect x="15" y="31" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M19 31v-2l2-2h6l2 2v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M19 38h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<path d="M24 45v10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>';
+  function portIconSvg(st) {
+    return '<svg class="port-svg" viewBox="0 0 48 56" aria-hidden="true" focusable="false">' +
+      PORT_SOCKET + (st === 'up' ? PORT_PLUG : '') + '</svg>';
+  }
 function fillPortCards(d) {
     var box = $('#portGrid'); if (!box) return;
     var rows = (((d && d.network) || {}).ports) || [];
@@ -788,6 +815,12 @@ function fillPortCards(d) {
       var c = document.createElement('div'), el, i, vals,
           sp = (r.speed_mbps === null || r.speed_mbps === undefined || isNaN(Number(r.speed_mbps)) || Number(r.speed_mbps) <= 0) ? null : Number(r.speed_mbps);
       c.className = 'port-card';
+      /* R416：图标在文字之前，形态只取 operstate 真值；固定 SVG 常量不含取数内容 */
+      var ic = document.createElement('div'); ic.className = 'port-icon';
+      var st = r.operstate === 'up' ? 'up' : (r.operstate === 'down' ? 'down' : '');
+      if (st) ic.setAttribute('data-state', st);
+      ic.innerHTML = portIconSvg(st);
+      c.appendChild(ic);
       vals = [['port-name', v(r.name)],
               ['port-speed', sp === null ? NA : ((sp >= 1000 ? (sp / 1000).toFixed(1) + 'G' : sp + 'M') + ' 全双工')],
               ['port-state', r.operstate === 'up' ? '已连接' : (r.operstate === 'down' ? '未连接' : NA)]];
@@ -1628,6 +1661,14 @@ function fillPortCards(d) {
         window.addEventListener('pagehide', function () {
           pause();
           if (timerClock) { clearInterval(timerClock); timerClock = null; }
+        });
+        /* R413 · 取经 netui「UCI never cached: re-read on window focus」：
+         * 同 tab 从别的窗口切回（document.hidden 不变、不触发 visibilitychange）时
+         * 走既有 pull() 即时重读一次；pull 自带 stopped/inflight/hidden 闸与
+         * schedule() 先清后设唯一 timerPoll，不新增定时器、不新增请求周期、零常驻。 */
+        window.addEventListener('focus', function () {
+          if (document.hidden || stopped) return;
+          pull();
         });
       }
     });

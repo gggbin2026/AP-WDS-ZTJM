@@ -1327,6 +1327,20 @@ echo "== 120. R411 卡顿归因 / 探测让首屏 / 慢 CGI 对比实证 ="
 sh scripts/verify-r411-perf-attribution.sh || fail=1
 echo "== 121. R412 精简优化与有线无线桥接满速分工边界 ="
 sh scripts/verify-r412-slim-perf-boundary.sh || fail=1
+echo "== 122. R413 参考仓库机理对照 / focus 即时重读 / 五条保证 ="
+sh scripts/verify-r413-reference-mechanism.sh || fail=1
+echo "== 123. R414 UniFiOS 轻薄优化 / 后台说明条根修 / 四界面效果图 ="
+sh scripts/verify-r414-unifios-thin-ui.sh || fail=1
+echo "== 124. R415 UniWRT 直读核验 / 版本化资源 / --status / 主题记忆 / 零外部请求 ="
+sh scripts/verify-r415-uniwrt-parity.sh || fail=1
+echo "== 125. R415 三模式效果图 / 真渲染 / 装机包零改动 / 清单消歧 ="
+sh scripts/verify-r415-mode-shots.sh || fail=1
+echo "== 126. R416 网口两态图标 / 真渲染 / 状态真值 / 零外部资源 ="
+sh scripts/verify-r416-port-icons.sh || fail=1
+echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
+sh scripts/verify-r413-cat-theme-parity.sh || fail=1
+echo "== 122. R413 刷机后全链端到端逐行核验 ="
+sh scripts/verify-r413-boot-e2e.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

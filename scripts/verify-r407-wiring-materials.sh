@@ -34,7 +34,8 @@ joined='\n'.join(MK)
 for bad in ['/etc/config','uci-defaults','/etc/init.d','hotplug.d','postinst','/www/index.html']:
     hits=[l.strip() for l in joined.splitlines() if bad in l and not l.strip().startswith('#')]
     chk(not hits,'三个 Makefile 不装 %s（非注释行）'%bad)
-chk('DEPENDS:=+uci' in joined and joined.count('DEPENDS:=+uci')==3,'三包唯一硬依赖 uci')
+chk('DEPENDS:=' not in joined and joined.count('零运行期包依赖')==3,
+    'R413 三包零运行期包依赖（能力探测，缺 uci 也照装）')
 
 # ---- 3. admin=1 入口分流三包一致、只分流不鉴权 ----
 for p,page in [('ztjm-theme-ap','ap.htm'),('ztjm-theme-wds-master','wds.htm'),

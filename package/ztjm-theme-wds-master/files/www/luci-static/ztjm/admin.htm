@@ -30,9 +30,6 @@
   <div class="uf-top-r">
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap is-neutral">系统后台</span></div>
-    <p class="uf-note">本包固化为 <b>WDS 主模式</b>；界面与<b>系统后台</b>互相进入，没有模式切换。配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与入口。</p>
-    <!-- R410 消歧：登录成功落到本页 = 唯一的仿 UBNT OpenWrt 高级后台，没有其它后台 -->
-    <p class="uf-note">🔎 <b>本页就是唯一的系统后台</b>：仿 UBNT 界面的 OpenWrt 高级后台，左侧六页签（含「高级设置」）即全部，<b>没有第二个后台、没有原生 LuCI 皮入口、没有模式切换</b>。点「网络」「无线」等页签只切本页只读面板，缺能力时显示 <code>--</code> 属固件侧真值缺口，非页面故障。</p>
     <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
   </div>
 </header>
@@ -66,6 +63,12 @@
   </aside>
 
   <main class="uf-main">
+    <!-- R410 消歧：登录成功落到本页 = 唯一的仿 UBNT OpenWrt 高级后台，没有其它后台 -->
+    <div class="uf-notice">
+    <p class="uf-note">本包固化为 <b>WDS 主模式</b>；界面与<b>系统后台</b>互相进入，没有模式切换。配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与入口。</p>
+    <p class="uf-note">🔎 <b>本页就是唯一的系统后台</b>：仿 UBNT 界面的 OpenWrt 高级后台，左侧六页签（含「高级设置」）即全部，<b>没有第二个后台、没有原生 LuCI 皮入口、没有模式切换</b>。点「网络」「无线」等页签只切本页只读面板，缺能力时显示 <code>--</code> 属固件侧真值缺口，非页面故障。</p>
+    </div>
+
     <!-- ===== R303 统一组件①：设备身份 + 状态条 + 速率四宫格 + 实时流量折线 =====
          三页逐字节一致；原各页重复的型号/IP/主机名/MAC/固件/运行时长/速率全部收敛到这里。 -->
     <section class="dev-hero">
@@ -261,7 +264,7 @@
       <div class="uf-card">
         <h3 class="uf-card-h">高级设置 <span class="uf-hint">本页即唯一后台 · 仿 UBNT 界面的 OpenWrt 高级后台</span></h3>
         <p class="uf-note"><b>本页（ZTJM 系统后台）就是唯一的 OpenWrt 高级后台，整页仿 UBNT 界面</b>：左侧六个页签即全部功能，<b>没有第二个后台、没有原生 LuCI 皮入口、不做模式切换</b>；配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与能力入口，不写 uci、不改配置。</p>
-        <p class="uf-note">高级能力入口按 <b>DOMContentLoaded 一次串行能力探测</b>显示：命中文件传输页或软件包管理页时下方「文件传输」按钮才出现并改写到实际命中路径（候选含 <code>/cgi-bin/luci/admin/system/package-manager</code>，与固件仓 <code>luci-app-opkg</code> 对齐），全不命中则不显示、不编造入口。零轮询、零新增定时器。</p>
+        <p class="uf-note">高级能力入口按 <b>首次取数收尾后一次串行能力探测</b>显示：命中文件传输页或软件包管理页时下方「文件传输」按钮才出现并改写到实际命中路径（候选含 <code>/cgi-bin/luci/admin/system/package-manager</code>，与固件仓 <code>luci-app-opkg</code> 对齐），全不命中则不显示、不编造入口。零轮询、零新增定时器。</p>
         <div class="uf-row-btn">
           <a class="uf-btn" href="/cgi-bin/luci/admin/system/filetransfer" id="ztjmFileTransfer" data-icon="⇅" style="display:none" title="固件仓文件传输页或软件包管理页可用时，由界面能力探测命中后显示">文件传输</a>
         </div>

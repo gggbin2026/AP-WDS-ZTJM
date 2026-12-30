@@ -24,7 +24,10 @@ define Package/ztjm-theme-ap
   SUBMENU:=3. Applications
   TITLE:=ZTJM AP 接入点主题界面（界面+系统后台，无切换无配置）
   PKGARCH:=all
-  DEPENDS:=+uci
+  # R413（参考酷猫主题「装即用」）：零运行期包依赖。不声明 +uci / +luci-base / +rpcd
+  #   等任何包或"依赖服务"，普通 OpenWrt 直接 opkg install / apk add 不因缺依赖判红；
+  #   ztjm-data 对 uci/iw/iwinfo/ip 等一律 command -v 能力探测，取不到输出 null→页面 "--"，
+  #   绝不编造真值、不要求用户挂服务。
 endef
 
 define Package/ztjm-theme-ap/description

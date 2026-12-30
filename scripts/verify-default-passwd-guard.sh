@@ -21,7 +21,12 @@ def h(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
 R=os.getcwd(); OLD='/data/workspace/r356'
 E=rd('package/ztjm-role/files/usr/sbin/ztjm-role'); CGI=rd('package/ztjm-role/files/www/cgi-bin/ztjm-role')
 U30=rd('package/ztjm-role/files/etc/uci-defaults/30_ztjm-role'); D=rd('package/ztjm-rpcd/files/usr/bin/ztjm-data.sh')
-CSS=sorted(glob.glob(R+'/**/css/cascade.css',recursive=True)); JS=sorted(glob.glob(R+'/**/js/ztjm.js',recursive=True))
+# R414：R405 起现行共享 CSS 为唯一真值（package/ztjm-theme-common），归档三副本不同步；
+# 本项「三处一致」只核 R357 时点的三份归档副本。
+CSS=[R+'/'+x for x in ['package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css',
+     'resources-5.4/resources/luci-static/ztjm/css/cascade.css',
+     'resources-6.18/resources/luci-static/ztjm/css/cascade.css']]
+JS=sorted(glob.glob(R+'/**/js/ztjm.js',recursive=True))
 Z=rd('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/js/ztjm.js')
 PAGES=sorted(glob.glob(R+'/package/luci-theme-ap-wds-ztjm/files/**/*.htm',recursive=True)
   +glob.glob(R+'/resources-5.4/resources/luci-static/ztjm/*.htm')

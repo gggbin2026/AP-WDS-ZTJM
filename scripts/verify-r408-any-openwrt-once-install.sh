@@ -21,7 +21,7 @@ for i,m in enumerate(MK):
         '模式包 %d：11 文件全是新路径，零 check_data_file_clashes'%(i+1))
 chk('opkg install "$PKG"' in INS and '不装 /www/index.html' in INS and '零 clash' in INS,
     '安装器 opkg 零参数 + 注明零 clash 根因（R377 --force-overwrite 已作废）')
-chk('DEPENDS:=+uci' in '\n'.join(MK), '唯一硬依赖 uci（普通 OpenWrt 基础工具）')
+chk(all('DEPENDS:=' not in m for m in MK), 'R413 三包零运行期包依赖（参照酷猫主题装即用，不挂依赖服务）')
 
 # ---- 2. 安装器现行口径 ----
 for k in ['ztjm-theme-ap','ztjm-theme-wds-master','ztjm-theme-wds-client',
@@ -89,6 +89,12 @@ try:
                          capture_output=True,text=True,env=e,cwd=cwd)
         c=io.open(log).read() if os.path.exists(log) else ''
         return r,c
+    # R413 实桩：故意不放 uci 桩 → 安装器不再判死，opkg install 照常成功
+    os.remove(B+'/uci')
+    r,c=run([IPK])
+    chk(r.returncode==0 and 'opkg install '+IPK in c and '缺 uci' not in (r.stdout+r.stderr),
+        'R413 实桩：本机无 uci 也一次装成功（只提示能力探测后 --，不因缺依赖报错）')
+    io.open(B+'/uci','w').write(stub); os.chmod(B+'/uci',0o755)
     r,c=run([IPK])
     chk(r.returncode==0 and 'opkg install '+IPK in c and '--force-overwrite' not in c
         and '装后自检' in r.stdout and '/ztjm.html' in r.stdout,

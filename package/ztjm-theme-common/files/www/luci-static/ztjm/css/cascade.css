@@ -518,6 +518,10 @@ html[data-theme="light"] .dev-status{background:var(--uf-green-bg);border-color:
   background:var(--uf-card);padding:12px 14px}
 .dev-metrics .uf-metric strong{font-size:23px}
 /* 网口卡片网格：参考图 WAN/LAN1.. 卡片，网口/速率/状态/MAC 四项一个不少 */
+/* R416 有线网口两态图标：内联 SVG，纯色 currentColor，无外部图片引用/零动画 */
+.port-icon{width:44px;height:52px;margin:0 auto 8px;color:var(--uf-tx2)}
+.port-icon[data-state="up"]{color:var(--uf-good)}
+.port-svg{display:block;width:100%;height:100%}
 .port-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .port-card{border:1px solid var(--uf-line);border-radius:8px;padding:12px;
   text-align:center;background:var(--uf-card);min-width:0}
@@ -826,3 +830,68 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
 .pwd-guard-a .uf-btn{flex:0 0 auto}
 .pwd-card{margin-top:12px}
 html[data-theme="light"] .pwd-guard{border-color:var(--uf-warn-bd);background:var(--uf-warn-bg)}
+
+/* ============================================================
+ * R414 · UniFiOS 风轻薄层（参考 UniWRT / CleanX 的「薄壳」接法）
+ * 机理：纯色底 + 细边 + 极淡阴影 + 紧凑间距 + accent 细条；
+ *   不是加动画、不是加框架、不是加外部字体/CDN/图片，而是撤掉重绘代价高的层。
+ *   - 撤掉 R350 两层 1100px/900px 径向微光：纯色底滚动不重绘大面积渐变
+ *   - 撤掉按钮 hover 的 translateY：少合成层、少位移重绘
+ *   - 顶栏/侧栏/长表/日志补 contain:layout paint：局部重排隔离
+ *   - 圆角、行高、卡片内距收紧 → 同等信息密度更薄
+ *   文字色 --uf-tx / --uf-tx2 / --uf-label 一律不动，深浅对比度口径不变。
+ *   深浅只切 --ui-* 新变量；结构、13 段契约、唯一 1s 心跳、定时器全不动。
+ * ============================================================ */
+:root{
+  --ui-bg:#1d222a; --ui-card:#252b34; --ui-side:#202630;
+  --ui-line:#39424e; --ui-line-soft:#313a45;
+  --ui-accent:#4c9ffe; --ui-accent-soft:rgba(76,159,254,.12);
+  --ui-shadow:0 1px 2px rgba(0,0,0,.20);
+  --ui-radius:8px; --ui-ease:160ms cubic-bezier(.2,.8,.2,1);
+}
+html[data-theme="light"]{
+  --ui-bg:#f6f8fa; --ui-card:#ffffff; --ui-side:#fbfcfd;
+  --ui-line:#e2e8ef; --ui-line-soft:#e9eef4;
+  --ui-accent:#006fff; --ui-accent-soft:rgba(0,111,255,.08);
+  --ui-shadow:0 1px 2px rgba(31,39,51,.05);
+}
+body{background:var(--ui-bg);background-image:none}
+.uf-top{height:52px;background:var(--ui-card);border-bottom:1px solid var(--ui-line);
+  box-shadow:none;contain:layout paint}
+.uf-side{background:var(--ui-side);border-right-color:var(--ui-line);
+  padding:10px 8px;contain:layout paint}
+.uf-side-foot{border-top-color:var(--ui-line)}
+.uf-side a,.uf-side-btn{min-height:38px;border-radius:var(--ui-radius);
+  transition:background var(--ui-ease),color var(--ui-ease),border-color var(--ui-ease)}
+.uf-side a:hover,.uf-side a.is-on,.uf-side-btn:hover{background:var(--ui-accent-soft)}
+.uf-side a.is-on,.uf-side-btn.is-on{box-shadow:inset 2px 0 0 var(--ui-accent)}
+.uf-side-group{border-color:var(--ui-line)}
+.uf-card,.rf-card,.dev-flow,.dev-tile,.ztjm-login{
+  border-color:var(--ui-line);background:var(--ui-card);
+  border-radius:var(--ui-radius);box-shadow:var(--ui-shadow)}
+.uf-card{padding:12px}
+.uf-kv,.uf-tb th,.uf-tb td{border-bottom-color:var(--ui-line-soft)}
+.uf-tb thead,.uf-scroll .uf-tb th{background:var(--ui-card)}
+.uf-btn,.uf-btn-sm,.uf-btn-ghost,[data-ztjm-panel] button,[data-ztjm-panel] a,
+.uf-side-btn,.uf-side-role,.uf-seg,.uf-tab,.theme-toggle,.dev-tools .uf-btn-sm{
+  border-color:var(--ui-line);border-radius:var(--ui-radius);
+  transition:background var(--ui-ease),border-color var(--ui-ease),color var(--ui-ease)}
+.uf-btn-sm:hover,.uf-btn-ghost:hover,[data-ztjm-panel] button:hover,
+[data-ztjm-panel] a:hover,.uf-side-btn:hover,.uf-seg:not(.is-on):hover,
+.uf-tab:hover,.theme-toggle:hover,.uf-btn:not(.uf-btn-ghost):hover{transform:none}
+.uf-top-r .dev-status,.dev-caps .dev-cap,
+.uf-segmented,.uf-tab{border-color:var(--ui-line)}
+.uf-scroll,.logbox,.ztjm-map,.cl-head,.dev-flow-h,.zm-metrics{contain:layout paint}
+.zm-flow,.meter-fill,.bar>i{will-change:auto}
+@media (prefers-reduced-motion:reduce){
+  .uf-side a,.uf-side-btn,.uf-btn,.uf-btn-sm,.uf-btn-ghost,
+  .uf-seg,.uf-tab,.theme-toggle{transition:none}
+}
+
+/* R414 · 后台归属说明条：从 .uf-top-r 移入 .uf-main 顶部（UniFiOS 式细边信息条）。
+   顶栏只留 logo/主题开关/角色/时钟；两段长说明不再撑爆 52px 顶栏、不压 logo。 */
+.uf-notice{margin:0 0 12px;padding:8px 12px;border:1px solid var(--ui-line);
+  border-left:2px solid var(--ui-accent);border-radius:var(--ui-radius);
+  background:var(--ui-accent-soft);contain:layout paint}
+.uf-notice .uf-note{margin:2px 0;font-size:12px;color:var(--uf-tx2)}
+.uf-notice code{padding:0 3px;border-radius:3px;background:var(--ui-card)}

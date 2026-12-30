@@ -24,8 +24,8 @@ for p,s in ADM.items():
     chk('本页就是唯一的系统后台' in s and '没有第二个后台' in s
         and '仿 UBNT 界面的 OpenWrt 高级后台' in s and '没有原生 LuCI 皮入口' in s,
         '%s 顶栏：唯一后台 / 无第二后台 / 仿 UBNT / 无原生皮'%p)
-    chk('本页即唯一后台' in s and 'DOMContentLoaded 一次串行能力探测' in s,
-        '%s adv 页签：唯一后台口径 + 串行能力探测说明'%p)
+    chk('本页即唯一后台' in s and '首次取数收尾后一次串行能力探测' in s,
+        '%s adv 页签：唯一后台口径 + R411/R413 串行能力探测说明'%p)
     chk('id="ztjmFileTransfer"' in s and '/cgi-bin/luci/admin/system/filetransfer' in s,
         '%s adv 页签只保留能力探测命中才显示的文件传输入口'%p)
     chk(not re.search(r'setInterval\s*\(', s) and 'querySelectorAll' not in s,

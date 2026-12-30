@@ -17,11 +17,13 @@
 #   sh /tmp/ztjm-install-offline.sh /tmp/ztjm-theme-wds-client-1.0.1-r1.apk
 #   sh /tmp/ztjm-install-offline.sh <包 URL>          # 设备能联网时
 #   sh /tmp/ztjm-install-offline.sh                  # 自动在 /tmp /root ./ 找唯一一个模式包
+#   sh /tmp/ztjm-install-offline.sh --status          # R415 只读诊断：不装包、不写 uci、不碰包数据库
+#   sh /tmp/ztjm-install-offline.sh --dry-run         # 同 --status（现行安装器不预演安装动作）
 # 选哪个包：按自己固件/期望的模式，从 latest-release.json 的 mode_packages
 #   或下载页取对应 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client` 资产。
 #
 # 铁律（R405 分工，安装器属 Release 资产、不进装机包）：
-#   不写 uci、不碰 /etc/shadow、不改 uhttpd、不改固件配置、不装其它包、不启常驻；
+#   不写 uci、不碰 /etc/shadow、不改 uhttpd、不改固件配置、不装其它包、不启常驻、无运行期包依赖（R413）；
 #   /etc/apk/repositories 只备份 + 安装期临时停用 + trap 恢复（绝不永久清空）；
 #   包内 11 个文件全是新路径、不装 /www/index.html → 零 clash，opkg 无需 --force-overwrite。
 # ============================================================
@@ -44,6 +46,47 @@ fetch(){
   if command -v uclient-fetch >/dev/null 2>&1; then uclient-fetch -q -O "$o" "$u" 2>/dev/null && return 0; fi
   return 1
 }
+
+# ---- 0) R415 · 只读诊断（参考 UniWRT 安装器可观测性；不装包、不写 uci、不碰包数据库）----
+# 对齐 UniWRT "checks the package database" 与 "static checks" 的排障思路：
+# 把包管理器、已装模式包、装机文件、取数能力、资源缓存戳一次打印完，贴回即可定位。
+if [ "${1:-}" = "--status" ] || [ "${1:-}" = "--dry-run" ]; then
+  say "---- 只读诊断（不安装、不写 uci、不启服务、不碰包数据库写操作）----"
+  if command -v apk >/dev/null 2>&1; then say "包管理器: apk（25.12+ / .apk）"
+  elif command -v opkg >/dev/null 2>&1; then say "包管理器: opkg（21.02~24.10 / .ipk）"
+  else say "包管理器: 未发现 apk / opkg（普通 OpenWrt 应至少有其一）"; fi
+  [ -r /etc/os-release ] && sed -n 's/^VERSION_ID=/  OpenWrt 版本: /p' /etc/os-release 2>/dev/null | head -1
+  INST=""
+  if command -v opkg >/dev/null 2>&1; then INST="$(opkg list-installed 2>/dev/null | grep '^ztjm-theme-' || true)"; fi
+  if command -v apk >/dev/null 2>&1; then INST="$INST $(apk info 2>/dev/null | grep '^ztjm-theme-' || true)"; fi
+  case "$INST" in *ztjm-theme-*) echo "  已装模式包: $INST" ;; *) echo "  已装模式包: 无（或包管理器不可读）" ;; esac
+  MISS=0
+  for f in /www/luci-static/ztjm/css/cascade.css /www/luci-static/ztjm/js/ztjm.js \
+           /www/luci-static/ztjm/login.htm /www/luci-static/ztjm/admin.htm \
+           /www/ztjm.html /usr/lib/ztjm/ztjm-entry-index.html \
+           /etc/ztjm/i18n/zh-cn.json /usr/share/luci/menu.d/ztjm-zh-cn.json; do
+    [ -s "$f" ] || { echo "  缺: $f"; MISS=1; }
+  done
+  for f in /www/cgi-bin/ztjm-data /www/cgi-bin/ztjm-entry; do
+    [ -x "$f" ] || { echo "  缺或不可执行: $f"; MISS=1; }
+  done
+  [ "$MISS" = 0 ] && echo "  装机清单: 11 文件齐、2 个 CGI 可执行" || echo "  装机清单: 不齐（贴回本段可定位）"
+  if [ -x /www/cgi-bin/ztjm-data ]; then
+    J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 160)"
+    case "$J" in *'{'*) echo "  13 段取数 CGI: 正常（本机真值，缺能力 null → --）" ;;
+                 *) echo "  13 段取数 CGI: 本次未出 JSON（核可执行位 / /tmp 可写）" ;; esac
+  fi
+  E="$(/www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
+  [ -n "$E" ] && echo "  根入口 CGI: 302 → $E"
+  ST="$(grep -rhoE '\?v=[0-9A-Za-z.\-]+' /www/luci-static/ztjm/*.htm 2>/dev/null | sort -u | tr '\n' ' ')"
+  [ -n "$ST" ] && echo "  静态资源版本戳: $ST（跟随发布版本，升级后一次硬刷新即可）" \
+                || echo "  静态资源版本戳: 未读到（页面缺失或格式异常）"
+  uci -q get uhttpd.main.index_page 2>/dev/null | sed 's/^/  uhttpd.main.index_page: /'
+  say "---- 诊断结束 ----"
+  echo "  装/更新后浏览器硬刷新一次（Ctrl+Shift+R / Cmd+Shift+R）；资源 ?v= 随版本变，只需一次"
+  echo "  不做 --rollback：现行三模式包无配置层、无主题切换，回滚=装回另一模式包（一次只装一个）"
+  exit 0
+fi
 
 # ---- 1) 定位安装包（一次只装一个模式包）----
 mkdir -p "$WORK" 2>/dev/null || die "建不了工作目录 $WORK"
@@ -148,7 +191,9 @@ if [ "$FMT" = apk ]; then
   fi
 else
   command -v opkg >/dev/null 2>&1 || die "缺 opkg（.ipk 装在 21.02~24.10 口径；25.12+ 请下 .apk）"
-  command -v uci >/dev/null 2>&1 || die "缺 uci（三模式主题包唯一硬依赖；标准 OpenWrt 都有）"
+  # R413：不因缺 uci 判死（参考酷猫主题装即用）。包无运行期依赖声明，CGI 全走能力探测，
+  #   极简系统缺 uci 仍出合法 13 段 JSON、页面缺项显示 --，安装照常成功。
+  command -v uci >/dev/null 2>&1 || say "提示：本机无 uci，安装照常；取数 CGI 的配置类读数会显示 --（能力探测，不挂服务）"
   # R393/R408：包内不装 /www/index.html → 与 luci-base 零 clash，opkg install 零参数直接过，
   # 不需要 --force-overwrite（R377 历史口径作废），也不卸载/覆盖任何别的包。
   opkg install "$PKG" >/dev/null 2>&1 \
@@ -186,8 +231,9 @@ ip -4 addr show br-lan 2>/dev/null | sed -n 's/.*inet \([0-9./]*\).*/  br-lan: \
 uci -q get uhttpd.main.index_page 2>/dev/null | sed 's/^/  uhttpd.main.index_page: /'
 say "---- 装完必读 ----"
 echo "  进界面：浏览器开 http://<设备IP>/ztjm.html （→ /cgi-bin/ztjm-entry → $LABEL 界面）"
+echo "  装/更新后浏览器硬刷新一次（Ctrl+Shift+R / Cmd+Shift+R）：静态资源 ?v= 跟随发布版本，只需一次，不是每次都要"
 echo "  普通 OpenWrt 不改 uhttpd 配置：本安装器不写 uci；若想输裸 IP 直达，请自行设 uhttpd.main.index_page=ztjm.html（固件仓出厂固化的做法）"
 echo "  模式界面 ↔ 系统后台互相进入；后台登录走 LuCI 标准 sysauth，未装 LuCI 时后台不可用（界面本身照常显示）"
-echo "  界面数值 = ztjm-data 读本机 uci/iw/iwinfo//proc//sys/ip 的 13 段真值；缺哪项显示 --，绝不补演示值"
+echo "  界面数值 = ztjm-data 读本机 uci/iw/iwinfo//proc//sys/ip 的 13 段真值；全为能力探测，缺哪项显示 --，不挂依赖服务、绝不补演示值"
 echo "  本包不改网络、不碰口令、不装插件、不启常驻、不做模式切换；配置归固件仓/设备本身"
 exit 0

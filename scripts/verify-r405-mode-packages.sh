@@ -18,8 +18,8 @@ for p in PKGS:
     mk='package/%s/Makefile'%p
     chk(os.path.isfile(mk), '%s Makefile 存在'%p)
     t=rd(mk)
-    chk('PKG_NAME:=%s'%p in t and 'DEPENDS:=+uci' in t and 'PKG_ARCH:=all' in t,
-        '%s 包名/唯一硬依赖 uci/noarch 正确'%p)
+    chk('PKG_NAME:=%s'%p in t and 'DEPENDS:=' not in t and '零运行期包依赖' in t and 'PKG_ARCH:=all' in t,
+        '%s 包名/R413 零运行期包依赖/noarch 正确'%p)
     body=t[t.index('define Package/%s/install'%p):t.index('\nendef',t.index('define Package/%s/install'%p))]
     chk(all((not l.strip()) or l.startswith('\t') for l in body.splitlines()[1:]),
         '%s install 块每行 TAB 开头（R401 口径）'%p)

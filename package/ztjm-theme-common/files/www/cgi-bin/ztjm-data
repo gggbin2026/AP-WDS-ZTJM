@@ -163,6 +163,57 @@ station_leases() {
 	' "$fdb" "$sta" "$leases" 2>/dev/null
 }
 
+# ---------- R413：网络页签接口 / 路由真值（原先恒输出 []，三张表两张必 --）----------
+# 低占用口径：各只 fork 一次 ip + 一次 awk，sysfs 的 mac/rx/tx 由 awk getline 读，
+# 不再为每个接口起 cat；取不到一律 null / []，页面显示 "--"，绝不编造。
+net_interfaces() {
+  ip -4 addr show 2>/dev/null | awk '
+    function j(x){ gsub(/\\/,"\\\\",x); gsub(/"/,"\\\"",x); return x }
+    function sz(b){ if(b=="null") return "null"; b=b+0;
+      if(b>=1073741824) return sprintf("\"%.1f GB\"",b/1073741824);
+      if(b>=1048576) return sprintf("\"%.1f MB\"",b/1048576);
+      if(b>=1024) return sprintf("\"%.1f KB\"",b/1024);
+      return sprintf("\"%d B\"",b) }
+    function emit(  f,mac,rx,tx){
+      if(d=="") return
+      mac=""; f="/sys/class/net/" d "/address"
+      if((getline mac < f)>0){} else mac=""; close(f)
+      rx=""; f="/sys/class/net/" d "/statistics/rx_bytes"
+      if((getline rx < f)>0){} else rx=""; close(f); gsub(/[^0-9]/,"",rx); if(rx=="")rx="null"
+      tx=""; f="/sys/class/net/" d "/statistics/tx_bytes"
+      if((getline tx < f)>0){} else tx=""; close(f); gsub(/[^0-9]/,"",tx); if(tx=="")tx="null"
+      if(o!="") o=o ","
+      o=o "{\"name\":\"" j(d) "\",\"proto\":null,\"ip\":" (ip!="" ? "\"" j(ip) "\"" : "null") \
+        ",\"mac\":" (mac!="" ? "\"" j(mac) "\"" : "null") \
+        ",\"rx\":" sz(rx) ",\"tx\":" sz(tx) "}"
+      d=""; ip=""
+    }
+    /^[0-9]+:/ { emit(); d=$2; sub(/:$/,"",d); sub(/@.*/,"",d); ip=""; next }
+    $1=="inet" && ip=="" { ip=$2; sub(/\/.*/,"",ip) }
+    END { emit(); printf "[%s]", o }
+  '
+}
+net_routes() {
+  ip -4 route show 2>/dev/null | awk '
+    function j(x){ gsub(/\\/,"\\\\",x); gsub(/"/,"\\\"",x); return x }
+    {
+      dst=$1; if(dst=="default") dst="0.0.0.0/0"
+      gw=""; dev=""; met=""
+      for(i=2;i<=NF;i++){
+        if($i=="via") gw=$(i+1)
+        else if($i=="dev") dev=$(i+1)
+        else if($i=="metric") met=$(i+1)
+      }
+      case_metric=(met ~ /^[0-9]+$/) ? met : "null"
+      if(o!="") o=o ","
+      o=o "{\"dst\":\"" j(dst) "\",\"gw\":" (gw!="" ? "\"" j(gw) "\"" : "null") \
+        ",\"dev\":" (dev!="" ? "\"" j(dev) "\"" : "null") \
+        ",\"metric\":" case_metric "}"
+    }
+    END { printf "[%s]", o }
+  '
+}
+
 # ---------- JSON 基础 ----------
 jstr() { # 转义字符串
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/ /g' | tr -d '\n\r'
@@ -179,50 +230,75 @@ kv_n() { # key, num -> "key":num (非数字 -> null)
 kv_b() { printf '"%s":%s' "$1" "${2:-false}"; }
 num_or_null() { case "$1" in ''|*[!0-9.\-]*) printf 'null' ;; *) printf '%s' "$1" ;; esac; }
 
+# ---------- R413：一次采集只 fork 一次 uci show / 一次 iwinfo info ----------
+# 参考酷猫主题的「装即用、响应快」原则：主题本体不挂服务也不起进程链，取数后端
+# 把同名命令的重复调用缓存到 tmpfs（与 R301 station dump 缓存同款），缺命令时
+# 缓存为空 → 各取数函数自然回 null → 页面 "--"，能力探测口径不变、13 段契约不变。
+UCI_DUMP="/tmp/ztjm-data.uci.$$"
+if command -v uci >/dev/null 2>&1; then
+  uci -q show wireless 2>/dev/null > "$UCI_DUMP"
+else
+  : > "$UCI_DUMP"
+fi
+ucishow() { cat "$UCI_DUMP" 2>/dev/null; }
+uciget() { # $1 = 形如 wireless.radio0.htmode / wireless.@wifi-iface[0].device
+  awk -v k="$1" 'index($0,k"=")==1 {
+    v=substr($0,length(k)+2); sub(/^'\''/,"",v); sub(/'\''$/,"",v);
+    print v; exit }' "$UCI_DUMP" 2>/dev/null
+}
+
 # ---------- 无线 ----------
 # R373：不再假定 @wifi-iface[0] 是 5G（实机第一段常是 2.4G radio0）。
 #   按 uci 真值找 5G 段，判据按可靠度排序：band > hwmode > iwinfo 频段 > htmode+信道。
 #   全取不到才退"非 radio0 的最后一个 iface"，仍不用机型常量；radio 名一律取该段 .device。
 w5_iface() {
   local s d b hw ht ch last
-  for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
-    d="$(uci -q get wireless.@wifi-iface[$s].device 2>/dev/null)" || continue
+  for s in $(ucishow | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
+    d="$(uciget "wireless.@wifi-iface[$s].device")" || continue
     [ -n "$d" ] || continue
     last="wireless.@wifi-iface[$s]"
-    b="$(uci -q get wireless.$d.band 2>/dev/null)"
+    b="$(uciget "wireless.$d.band")"
     case "$b" in 5g|5G|a|11a|ax*) printf '%s' "$last"; return ;; esac
-    hw="$(uci -q get wireless.$d.hwmode 2>/dev/null)"
+    hw="$(uciget "wireless.$d.hwmode")"
     case "$hw" in 11a|11axa|11ac|a) printf '%s' "$last"; return ;; esac
     # iwinfo 真值：5G 的 Channel 行带 5GHz / 频点 > 5000
     case "$(iwinfo "$d" info 2>/dev/null | grep -i 'Channel' | head -1)" in
       *5GHz*|*5[0-9][0-9][0-9]*) printf '%s' "$last"; return ;;
     esac
-    ht="$(uci -q get wireless.$d.htmode 2>/dev/null)"
-    ch="$(uci -q get wireless.$d.channel 2>/dev/null)"
+    ht="$(uciget "wireless.$d.htmode")"
+    ch="$(uciget "wireless.$d.channel")"
     case "$ht" in
       HE*|VHT*) case "$ch" in 3[6-9]|[4-9][0-9]|1[0-6][0-9]) printf '%s' "$last"; return ;; esac ;;
     esac
   done
   # 兜底：多 radio 时取非零号 iface（2.4G 常在 radio0），单 radio 则退首段。
   # 此处不调 radio_count()（定义在本函数之后），只数 wifi-device 段，零前置依赖。
-  _n="$(uci -q show wireless 2>/dev/null | grep -c '=wifi-device' 2>/dev/null)"
+  _n="$(ucishow | grep -c '=wifi-device' 2>/dev/null)"
   case "$_n" in ''|0|1) printf 'wireless.@wifi-iface[0]' ;;
                    *)   printf '%s' "${last:-wireless.@wifi-iface[0]}" ;;
   esac
 }
 W5_IF="$(w5_iface)"
-WL_IF="$(uci -q get "$W5_IF.device" 2>/dev/null)"
+WL_IF="$(uciget "$W5_IF.device")"
 [ -z "$WL_IF" ] && WL_IF="radio0"
+# R413：5G info 一次采集一次（Bitrate/Channel/Noise 等全部复用同一份真值快照）
+IWINFO_DUMP="/tmp/ztjm-data.iwinfo.$$"
+if command -v iwinfo >/dev/null 2>&1; then
+  iwinfo "$WL_IF" info 2>/dev/null > "$IWINFO_DUMP"
+else
+  : > "$IWINFO_DUMP"
+fi
+iwinfo5() { cat "$IWINFO_DUMP" 2>/dev/null; }
 STA_MAC=""      # 对端(客户端模式时的上级 / 主模式时的已关联)
 
 wlan_mode() {
   local m w
-  m="$(uci -q get "$W5_IF".mode 2>/dev/null)"
+  m="$(uciget "$W5_IF.mode")"
   [ -z "$m" ] && return
   # WDS 判定：option wds '1' 时，ap→wds-ap(WDS主)，sta→wds-sta(WDS客户端)
   # 只输出一次；旧版先 printf "$m" 再 printf 'wds-*' 会拼成 "apwds-ap"，
   # 前端 MODE_MAP 正则匹配不到，主客标识会退化成 "--"（R287 修复）
-  w="$(uci -q get "$W5_IF".wds 2>/dev/null)"
+  w="$(uciget "$W5_IF.wds")"
   if [ "$w" = "1" ] || [ "$w" = "true" ]; then
     case "$m" in
       ap) printf 'wds-ap'; return ;;
@@ -239,32 +315,32 @@ wlan_rate() {
   r="$(dump_stations | awk '/tx bitrate:/{v=$3; gsub(/[^0-9.]/,"",v); print v; exit}')"
   [ -n "$r" ] && { printf '%s' "$r"; return; }
   if command -v iwinfo >/dev/null 2>&1; then
-    r="$(iwinfo "$WL_IF" info 2>/dev/null | awk -F: '/Bitrate/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')"
+    r="$(iwinfo5 | awk -F: '/Bitrate/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')"
     [ -n "$r" ] && { printf '%s' "$r" | awk '{print $1}'; return; }
   fi
   printf ''
 }
 wlan_chan() {
-  iwinfo "$WL_IF" info 2>/dev/null | awk -F: '/Channel/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}' | awk '{print $1}'
+  iwinfo5 | awk -F: '/Channel/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}' | awk '{print $1}'
 }
 wlan_freq() {
   # R297 修真 bug：OpenWrt iwinfo info 输出是 "Channel: 36 (5.180 GHz)"，
   # 没有 "MHz" 行，旧写法永远取不到频点（页面频段/连接频率恒 --）。
-  iwinfo "$WL_IF" info 2>/dev/null | awk '
+  iwinfo5 | awk '
     /MHz/ { for(i=1;i<=NF;i++) if($i=="MHz" && $(i-1) ~ /^[0-9.]+$/) { print $(i-1); exit } }
     /Channel:/ { if (match($0,/\([0-9.]+ GHz\)/)) {
       v=substr($0,RSTART+1,RLENGTH-2); gsub(/[^0-9.]/,"",v);
       printf "%d\n", v*1000; exit } }'
 }
 wlan_ssid() {
-  uci -q get "$W5_IF".ssid 2>/dev/null
+  uciget "$W5_IF.ssid"
 }
 wlan_rssi() {
   dump_stations | awk '/signal:[[:space:]]*-?[0-9]/{v=$2; gsub(/[^0-9.\-]/,"",v); print v; exit}'
   return
 }
 wlan_noise() {
-  iwinfo "$WL_IF" info 2>/dev/null | awk '/Noise/{print $2; exit}'
+  iwinfo5 | awk '/Noise/{print $2; exit}'
 }
 wlan_assoc() { # 已关联终端数（复用同一份 dump）
   dump_stations | grep -c '^Station'
@@ -322,10 +398,10 @@ station_stats() {
 #   优先 device=radio0 且不等于 $W5_IF；否则取第一个不等于 $W5_IF 的 iface。
 w24_iface() {
 	local s i d
-	for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
+	for s in $(ucishow | sed -n 's/^wireless\.@wifi-iface\[\([0-9]*\)\].*/\1/p' | sort -un); do
 		i="wireless.@wifi-iface[$s]"
 		[ "$i" = "$W5_IF" ] && continue
-		d="$(uci -q get "$i.device" 2>/dev/null)" || continue
+		d="$(uciget "$i.device")" || continue
 		[ -n "$d" ] || continue
 		case "$d" in radio0) printf '%s' "$i"; return ;; esac
 		[ -n "${W24_FALLBACK:-}" ] || W24_FALLBACK="$i"
@@ -333,15 +409,21 @@ w24_iface() {
 	printf '%s' "${W24_FALLBACK:-}"
 }
 W24_IF="$(w24_iface)"
-W24_DEV="$(uci -q get "$W24_IF.device" 2>/dev/null)"
+W24_DEV="$(uciget "$W24_IF.device")"
 [ -z "$W24_DEV" ] && W24_DEV=radio0
+# R413：2.4G info 同样一次采集一次
+IWINFO24_DUMP="/tmp/ztjm-data.iwinfo24.$$"
+if command -v iwinfo >/dev/null 2>&1; then
+  iwinfo "$W24_DEV" info 2>/dev/null > "$IWINFO24_DUMP"
+else
+  : > "$IWINFO24_DUMP"
+fi
 w24_ssid() {
 	local i; i="$(w24_iface)"; [ -z "$i" ] && return
-	uci -q get "$i.ssid" 2>/dev/null
+	uciget "$i.ssid"
 }
-w24_info() { # $1=关键字(Channel 括号GHz / Noise)，走 iwinfo $W24_DEV info
-	iwinfo "$W24_DEV" info 2>/dev/null | awk -v k="$1" '
-		$0 ~ k { print; exit }'
+w24_info() { # $1=关键字；读 R413 缓存的 iwinfo $W24_DEV info 真值快照
+	awk -v k="$1" '$0 ~ k { print; exit }' "$IWINFO24_DUMP" 2>/dev/null
 }
 w24_chan() {
 	# 与 wlan_freq 同口径：直接匹配 "Channel: N"，兼容 Mode 与 Channel 同行
@@ -362,11 +444,11 @@ w24_assoc() { # 2.4G 已关联终端数：iw $W24_DEV station dump 的真实 Sta
 }
 # R303 布局细节：射频数量 / 频宽 / 2.4G SNR 全部读本机配置或内核真值
 radio_count() { # uci 里实际存在的 radioX 段数（不是写死 2）
-	uci -q show wireless 2>/dev/null | awk '
+	ucishow | awk '
 		/^wireless\.radio[0-9]+=/ { n++ } END { print n+0 }'
 }
 ht_mhz() { # $1=radioX：uci htmode 里的真实频宽数字（HE80→80；取不到返回空）
-	local h; h="$(uci -q get "wireless.$1.htmode" 2>/dev/null)"
+	local h; h="$(uciget "wireless.$1.htmode")"
 	case "$h" in
 	  *160*) echo 160 ;; *80*) echo 80 ;; *40*) echo 40 ;; *20*) echo 20 ;; *) : ;;
 	esac
@@ -652,7 +734,7 @@ V_upip="${V_UP%% *}"; V_updev="${V_UP#* }"
 V_TR_if="$(traffic_if)"; V_TR_rx="$(traffic_rx)"; V_TR_tx="$(traffic_tx)"
 
 TMP=/tmp/ztjm-data.tmp.$$
-trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" "$FDB_DUMP" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" "$FDB_DUMP" "$UCI_DUMP" "$IWINFO_DUMP" "$IWINFO24_DUMP" 2>/dev/null' EXIT
 FDB_DUMP="$TMP.fdb"; fdb_ports > "$FDB_DUMP" 2>/dev/null
 exec 3>&1 1>"$TMP"
 
@@ -792,7 +874,11 @@ printf '"time":{"epoch":%s,"uptime_s":%s},' "$(num_or_null "$V_epoch")" "$(num_o
 # --- 列表：无数据给空数组，页面显示 -- ---
 printf '"links":'
 station_links
-printf ',"interfaces":[],"routes":[],"leases":'
+printf ',"interfaces":'
+net_interfaces
+printf ',"routes":'
+net_routes
+printf ',"leases":'
 station_leases
 printf ',"log":[]'
 printf '}\n'
@@ -802,6 +888,6 @@ exec 1>&3
 cat "$TMP" 2>/dev/null
 mv -f "$TMP" "$CACHE" 2>/dev/null
 [ "$NOW" -gt 0 ] && echo "$NOW" > "$CACHE_TS" 2>/dev/null
-rm -rf "$LOCK" "$TMP" 2>/dev/null
+rm -rf "$LOCK" "$TMP" "$UCI_DUMP" "$IWINFO_DUMP" "$IWINFO24_DUMP" 2>/dev/null
 trap - EXIT
 exit 0
