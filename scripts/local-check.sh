@@ -1343,6 +1343,10 @@ echo "== 128. R418 缓存 digest 真值 / 官方回退超时 / 五形态实桩 =
 sh scripts/verify-r418-cache-digest.sh || fail=1
 echo "== 129. R419 缓存优先 SDK 选定 / #68 根因闭环 / 三形态实桩 ="
 sh scripts/verify-r419-cache-first-sdk.sh || fail=1
+echo "== 130. R420 口令与 sysauth 边界 / TTL 诊断命令串 / shadow 判读实桩 ="
+sh scripts/verify-r420-password-boundary.sh || fail=1
+echo "== 131. R421 登录失败分诊 / passwd 成功仍报错专项 / node 五形态实桩 ="
+sh scripts/verify-r421-login-fail-triage.sh || fail=1
 echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
 sh scripts/verify-r413-cat-theme-parity.sh || fail=1
 echo "== 122. R413 刷机后全链端到端逐行核验 ="

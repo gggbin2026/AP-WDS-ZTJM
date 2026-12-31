@@ -1,9 +1,9 @@
 # ZTJM 主题仓 · 全包内容清单（逐文件字节数 + SHA256）
 # 口径：含 .github/workflows/release.yml 与全部包源码/资源/文档；不含本清单与 SHA256SUMS.txt
-文件数: 314
+文件数: 317
    57600  8c96fed8776d89189acda340b8c6d1010f9244044ab57c2cb9d4d39074ad8c5f  .github/workflows/release.yml
     1404  62f6d3c29846006042d449530aae7810a75172fcd50cc58aaf5d048804ecbc4e  Makefile
-  101771  0ef723aebf58e0cecf53aca3aadbe94bec2c2cb5cecfbbb8bc187968bf989c25  README.md
+  103471  eaac5504d2aaa7990deae2e8ce49eb45efebebf7d9e80174644e5c10f4f7be1c  README.md
        6  44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  VERSION
     8183  792e13f8d069ca4cc829812c0851ccdd2461029fc094150adf3d49843ab2a056  docs/R405-三模式与取数总览表.md
     7842  aabc244679384479f7e114bb1a0641aeb247513a81d1880b4bb23ef9d51fdc2b  docs/R405-主题仓职责与取数调用边界.md
@@ -37,7 +37,7 @@
   107226  8d266b27f968582ad39bfea28c93da0f6001a6d88b8e1bbc0a90801cd974cc66  docs/screenshots/信号三色条-局部高清.png
   121745  0adb3be25ae23d545c767cf097c21e53d3a20f301e5d2e8f8ec0b7ade48494a2  docs/screenshots/登录页.png
   256707  9b79614f0df73398c49c6489d6ebfc6e9838825e7db73cb083eb576baa2d9eee  docs/screenshots/系统后台-深色.png
-   13245  c217a20841be3822143ffab92575f32067ba5b202b0b27a8b514877135df570b  docs/三包分模式架构-现行口径.md
+   14845  0dd3d52677b64a1cfeac30c73ff702a11e9dea3a2936648e8eff19a3da0a2146  docs/三包分模式架构-现行口径.md
     2287  3739cf30a6bc1357eb0075652947fb9a6474a6452c45ef8313156816ea6a20a8  firmware-integration/5.4/nwrt/scripts/ci/sync-ztjm-theme.sh
    21366  4b9aa01982baf2225803dab2311713c1b2f74af7feaeb5d69c379291ad8613f2  firmware-integration/5.4/nwrt/scripts/ci/ztjm-install-suite.sh
     1780  ce4ae536d1e5879be64f1fc216044f0134a4f4c69bd8b763c8d68fbfe53bc5c1  firmware-integration/6.18/nwrt/scripts/ci/ztjm-fetch-apk.sh
@@ -49,6 +49,7 @@
     9912  65c05e39600468fbfbb75040a032a7bdb2d3f4db7e3be0088aa3af3829c021ef  firmware-integration/R409-5.4WDS主实机意见.md
     6140  b88d1e910b7aa3a7a7c3eb9154523588381dce0e3cbb76df245ac4bff9894ae0  firmware-integration/R411-卡顿归因与固件仓意见.md
     8602  b86bdec17b7536ce913ecdc744498f67250cc5fe7b78907b9d095d3650e67a0a  firmware-integration/R412-精简优化与有线无线桥接满速意见.md
+   14316  a3f44ea7f6908104ab41996e8bb3b54c55fda56870c8da50fbb33083fc1ffffa  firmware-integration/R420-口令与sysauth登录链意见.md
    15524  590eb0075c5375945b13ae7d9ce117b93e01af48c707e0a2137fb029da4b717f  firmware-integration/README.md
     5129  5069a0005c732c53272d05dcb53f22625798d1a691f3b210c22500aad111100a  firmware-integration/出厂配置口径-R326.md
     5552  e1096742e9bc858d43d4bdb982a1a004bd4b60be160e48c77cdbf55fea22ada0  firmware-integration/备份配置差异对照-R384.md
@@ -120,7 +121,7 @@
    43038  9590df2afe9fc14f91527d435039441d39f77a7264d99524688563fc0a10b6ea  package/ztjm-theme-common/files/www/cgi-bin/ztjm-data
    58872  f92c53502bd1d5c2915bdd42a41a9f1af2a46f8bc4c519707a5d280b35513905  package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css
    87257  253898a4e7a0a83ba57a7814736357a05fa2282ceb1caef24a7879876077bdee  package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js
-    6255  d60f53a4e1a222d60b497bac19fa16f616c70d9e139e51f5ba3896decc8274d7  package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm
+    8667  e1f6f536840d696c51b2adeacacef27943efbacaf8d103f8484ef69df67ba642  package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm
      257  1bc3c4b468d350c42b5b03ea876c4f659f6cd10e28a65d682c01c293710fca61  package/ztjm-theme-common/files/www/ztjm.html
     3991  9d6b1b28d338d095fbd77530e268caef4c1d235ac213a1448190ce9b876b140b  package/ztjm-theme-wds-client/Makefile
     1887  409c8551a77577d2e697cf31a48221c1170e84b7e63b163e80cc7987b06e0a3e  package/ztjm-theme-wds-client/files/www/cgi-bin/ztjm-entry
@@ -195,10 +196,10 @@
     8156  1acfe9fa4c238600259b8f6cdfdb894f8744af93fa826cd3aada81dab60c45ef  scripts/fetch-build-asset.sh
     1201  81a39f60c1144400029e1a6ba4241d6fc5252dc4db7ac5a02435e915eefed57f  scripts/gen-checksums.sh
     8168  3fa6f49e29ca6be96bdf297fbcacb30b439f3bd493dbbfa039a507397a7a2a5f  scripts/gen-cumulative-patch.py
-   67288  4234226e595599959b801a2460a3bcbe4e57fff39d6b33ff33d8e45a5fe6f66c  scripts/gen-release-notes.sh
-   83184  f09c77043623e84fe75188a15938dbe8af4240c18f1a697b33f98bbb776c0c00  scripts/local-check.sh
+   68854  1e75dc3fe3fdf84d30f051e23d27d4d7b030a4156d546298e9e70db4c2de3a1b  scripts/gen-release-notes.sh
+   83478  90fd6a498b350120674f1fabfad841e27c7f60f24d7aff49845dc5c80cd343b7  scripts/local-check.sh
     2357  60c80180e6e5194c5ffbc2d2b6b4fd6fa7d0f98b7b8685254780da82950f0bf0  scripts/package-name.sh
-   16933  ac188bfafa61254ea170aa79b075058974deb05de14c31816adf3fa19c388ffb  scripts/patch-ledger.json
+   18452  d4c5e86be09598f4c7aad4df9d2e2f28dff89d3b66f923367133c9a14f519baf  scripts/patch-ledger.json
     5591  5b19f3dd98c85aae2120476290096b02e5d341ea2b31ad0cdda5258e49768061  scripts/rebuild-from-package.sh
     4234  62b02727d34b584f5a73d2c60253100fd0eb3807e2843059460ced9968b0f72b  scripts/render-r414-screenshots.py
     4323  70f25640ac3b5796416a94482279090596794c84e253e3e134bb1e4a6bc96eb1  scripts/render-r415-mode-screenshots.py
@@ -289,12 +290,14 @@
    11153  fa0a86f854793c774ae116ee5f7fc96a4c0a64b2e62eafe429608c06ad71d8cd  scripts/verify-r413-cat-theme-parity.sh
     7148  531b0adf61af66d0747d6bd916910b112f997ddc5077560cecad86dcdf3b342b  scripts/verify-r413-reference-mechanism.sh
     9801  284b6772170b355344fc38ec487191589ce022bba8460c41c8b4886574e490e1  scripts/verify-r414-unifios-thin-ui.sh
-    9025  f889c8158c6164e3050081fbb052f2dcb1bcb922bea5f7a429a84d5a958fe176  scripts/verify-r415-mode-shots.sh
+    9115  554320157d97770b7dded817504f16853709bd95ed3964da83e076a3ac0d3bb6  scripts/verify-r415-mode-shots.sh
     9160  c57d12cf7511855cdc6e5e6254bbac3d9784fff7486e9061d098f01aa49a2729  scripts/verify-r415-uniwrt-parity.sh
    11771  7466ccec41b4ca07d2befb3765b7a26dcce6fadd18a1c034fbe5927a0f1be631  scripts/verify-r416-port-icons.sh
     6393  c085a40f2ba2e24876e688c70f87efb46f7f0e691a212a11ee6446b5cc0811cf  scripts/verify-r417-sdk-probe.sh
     7118  b8aefb2d57a39ef9fd8646e599747ce5f88ec755f8418e598d5b4998b5910807  scripts/verify-r418-cache-digest.sh
     7500  eba1f53f2baea3ea995d4d83ebe221a577c72388a7faf3fe4f8d33b91cb5a898  scripts/verify-r419-cache-first-sdk.sh
+    5497  59191d2ffea6cf2e578645db1a0181cdcf8e56fe826ccbec98e0c7e6f239f07e  scripts/verify-r420-password-boundary.sh
+    8062  84d9381fa030ce6ebf52ac44375dc7702805b543709bea6187de3ff17466c4fa  scripts/verify-r421-login-fail-triage.sh
     5728  ad86d4ba5294bd978ee16db9ce298ab7b9f7dc4d35e605e9cf89b82650d6c984  scripts/verify-readme-front.sh
     5337  cfe95dd57b126802201cced9c5297a415a9e7a4ed7ae9e9f82ed2d24b48d6a19  scripts/verify-rebuild.sh
    21621  145637a378ad5fb8a8fa8fae24495a2f8d757838f18155866a2c91888fa5a6c2  scripts/verify-release-magic.sh
@@ -312,7 +315,7 @@
    14644  b0bbaad68579c0945566d879b065620e729bc27d8e037a78f971a3114728e0b3  scripts/ztjm-install-offline.sh
    14276  71f4e2158c1eb3fc1d0ec57bf7be90fc407b7ca123548159e483a7e696d3b17b  scripts/ztjm-latest-fetch.sh
     6555  ad45fd1fcd6347da5712625e3f92b2f9cc2c84bd6d3f391341bfb84d3a96b0ff  交付包命名约定.md
-  408841  398b52529e664a38e54f675d4e4fd3d944d246fbdb13c890685cee006183637b  修改日志.md
+  418151  0d02ad71f507ae9fd564282868f774e1f002190babe50e35d8772393e93aa78e  修改日志.md
     3455  892192a98ce0514e1fb961c130667cd20e0afa88be5a8c3cfa98cd1416380949  双固件仓接入实桩报告.json
    16807  1d31e0aed0a8071e55e41dd70db443a99d487332cea2a95854a0c57754bc8085  清空重建说明.md
-原始总字节: 13345663
+原始总字节: 13392029

@@ -29,11 +29,11 @@ try:
 except ImportError:
     for f in SH: chk(os.path.getsize(OUT+'/'+f)>50000,'效果图 %s 非空'%f)
 
-# ---- 2. 装机包 11 文件 + 共享源码零改动（R414 → R415 基线 sha）----
+# ---- 2. 装机包 11 文件 + 共享源码零改动（R414 → R415 基线 sha；R422 仅同步 login.htm 提交编码与失败分诊的新 sha，其余 13 文件不变）----
 BASE="""package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 9590df2afe9fc14f
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
 package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 253898a4e7a0a83b
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm d60f53a4e1a222d6
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm e1f6f536840d696c
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
 package/ztjm-theme-ap/files/www/cgi-bin/ztjm-entry 44f78d159e541c75
 package/ztjm-theme-ap/files/www/luci-static/ztjm/admin.htm d139cd28be32f5af
@@ -41,7 +41,7 @@ package/ztjm-theme-ap/files/www/luci-static/ztjm/ap.htm 952d17b0d8d20a30
 package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 9590df2afe9fc14f
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
 package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 253898a4e7a0a83b
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm d60f53a4e1a222d6
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm e1f6f536840d696c
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
 package/ztjm-theme-wds-client/files/www/cgi-bin/ztjm-entry 409c8551a77577d2
 package/ztjm-theme-wds-client/files/www/luci-static/ztjm/admin.htm c575f8e436e9defd

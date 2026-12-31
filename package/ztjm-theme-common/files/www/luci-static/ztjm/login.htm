@@ -81,7 +81,42 @@
   var f=document.getElementById('ztjm-login-form');
   if(!f||!window.fetch||!window.FormData)return;
   var hint=document.querySelector('.lg-submit');
-  function fail(){ if(hint){ hint.textContent='账号或密码错误，请重试'; } }
+  /* R421/R422：失败分诊 + 提交编码。
+     R421 把 R379 单条 fail() 拆成三类；R422 核 Lua LuCI dispatcher 真值后补两点：
+       ① dispatcher 登录失败是 http.status(403,"Forbidden") + X-LuCI-Login-Required
+          并渲染 sysauth 模板，不是 200 → 403 必须归「账号或密码错误」，不能报成入口异常；
+       ② dispatcher 用 http.formvalue("luci_username"/"luci_password") 取值，
+          R379 起 fetch 传 new FormData(f) 默认 multipart/form-data，与原生 <form method=post>
+          的 application/x-www-form-urlencoded 不同；Lua 侧 formvalue 对 multipart 解析不稳，
+          会读不到两个字段 → 不进 session_setup → 恒 403 → 前端恒显示「密码错误」。
+          这正是「ubus call session login 成功、/etc/config/rpcd 是 $p$root，网页却登不进」。
+     现按原生 submit 同款 urlencoded 提交，只改 body/headers 与 403 分诊；提交目标、
+     标准字段、R379 成功判据与 go() 全零改动，不做鉴权、零新增请求/定时器/cookie。 */
+  function fail(reason){
+    if(!hint)return;
+    var msg,tt;
+    if(reason==='network'){
+      msg='登录请求失败：请核 /cgi-bin/luci、rpcd 与设备时间';
+      tt='fetch 异常/被拒：登录入口不可达或 sysauth 会话落不下来，非口令本身';
+    }else if(typeof reason==='number'&&reason>=400&&reason!==403){
+      msg='登录入口异常（HTTP '+reason+'）';
+      tt='需固件仓核 uhttpd 的 /cgi-bin/luci 入口、rpcd 与 ACL；非口令本身';
+    }else{
+      msg='账号或密码错误，请重试';
+      tt=reason===403
+        ?'LuCI sysauth 返回 403 Forbidden + X-LuCI-Login-Required：核 /etc/config/rpcd 的 config login 与出厂 hash'
+        :'LuCI sysauth 返回登录页：核 /etc/config/rpcd 的 config login 与出厂 hash';
+    }
+    hint.textContent=msg; hint.title=tt;
+  }
+  function enc(){
+    /* 与 <form method=post> 原生提交逐字同款：urlencoded，不依赖 FormData 迭代兼容 */
+    var a=['redir='+encodeURIComponent('/cgi-bin/ztjm-entry?admin=1')];
+    var u=f.querySelector('[name="luci_username"]'),p=f.querySelector('[name="luci_password"]');
+    if(u)a.push('luci_username='+encodeURIComponent(u.value));
+    if(p)a.push('luci_password='+encodeURIComponent(p.value));
+    return a.join('&');
+  }
   function go(){
     try{ sessionStorage.setItem('ztjm-login-redirect','1'); }catch(e){}
     location.replace('/cgi-bin/ztjm-entry?admin=1');
@@ -89,14 +124,15 @@
   f.addEventListener('submit',function(ev){
     ev.preventDefault();
     try{
-      fetch('/cgi-bin/luci',{method:'POST',body:new FormData(f),
+      fetch('/cgi-bin/luci',{method:'POST',body:enc(),
+                             headers:{'Content-Type':'application/x-www-form-urlencoded'},
                              credentials:'same-origin',redirect:'manual'})
         .then(function(r){
           /* LuCI 登录成功 = 302；redirect:'manual' 下同源为 opaqueredirect(status 0) */
           if(r.type==='opaqueredirect'||r.status===0||r.status===302) go();
-          else fail();
+          else fail(r.status||200);
         })
-        .catch(fail);
+        .catch(function(){ fail('network'); });
     }catch(e){ f.submit(); }
   });
 })();
