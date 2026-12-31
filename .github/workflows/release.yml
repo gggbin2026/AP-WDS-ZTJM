@@ -170,6 +170,37 @@ jobs:
               S618="$(fallback_pick "${FALLBACK618_LIST[@]}" || true)"
             fi
           fi
+          # ===== R419 · 自仓缓存优先选定 SDK（#68 编译失败根修）=====
+          # #68 现象：prepare 的「目标架构 SDK 不可用，退到 x86_64 SDK」只是 S54 为空触发的
+          # 联合告警，S618 其实被 R417 probe 选中了 25.12.6 qualcommax/ipq50xx（runner 上
+          # HEAD 200 + 体积够，但 GET 实际下不动）；v1.0.33 只放了两份 x86/64 SDK →
+          # basename 不匹配 → 缓存未命中 → curl/wget 官方回退全败。noarch 主题包用 x86/64
+          # SDK 完全兼容（历史成功 run 实证），故直接以缓存里已有资产名为准选 SDK，不赌官方源。
+          CACHE_PAGE="$(curl -sSL --max-time 40 \
+              "https://github.com/${{ github.repository }}/releases/expanded_assets/v1.0.33" 2>/dev/null || true)"
+          CACHE_NAMES="$(printf '%s' "$CACHE_PAGE" \
+              | grep -oE 'openwrt-sdk-[^"<> ]*\.tar\.(xz|zst|bz2|gz)' | sort -u || true)"
+          cache_sdk() { # cache_sdk <versions...> -> 缓存中已有资产的 x86/64 URL 或空
+            for v in "$@"; do
+              for n in $CACHE_NAMES; do
+                case "$n" in
+                  "openwrt-sdk-$v-"*"x86-64"*)
+                    printf '%s' "https://downloads.openwrt.org/releases/$v/targets/x86/64/$n"; return 0 ;;
+                esac
+              done
+            done
+            return 1
+          }
+          if [ "$MODE" != "host" ] && [ -n "$CACHE_NAMES" ]; then
+            C54="$(cache_sdk "${TARGET_54[@]}" || true)"
+            C618="$(cache_sdk "${TARGET_618[@]}" || true)"
+            [ -n "$C54" ] && S54="$C54"
+            [ -n "$C618" ] && S618="$C618"
+            echo "--- R419 SDK 来源：自仓缓存命中，直接选 x86/64（noarch 兼容）---"
+            echo "R419 缓存资产: $(printf '%s' "$CACHE_NAMES" | tr '\n' ' ')"
+          else
+            echo "--- R419 SDK 来源：缓存页不可达 / host 模式 → 沿用 R417 探测与 x86/64 兜底 ---"
+          fi
           # 严格单行输出：值必须非空、单行、是 URL，再写 output
           emit_out() {
             K="$1"; V="$2"
@@ -268,7 +299,7 @@ jobs:
             echo "[build-cache] ✅ SDK 命中自仓缓存（tag=${HIT:-v1.0.33}），跳过官方下载"
           else
             cat /tmp/ztjm-cache.log || true
-            echo "::warning::[build-cache] 自仓缓存未命中/校验失败 → 回退官方三级下载（curl×3 → wget×3）"
+            echo "::warning::[build-cache] 自仓缓存未命中/校验失败 → 回退官方下载（curl×2 → wget×2 / 240s 上限）"
             rm -f sdk.bin
             echo "ZTJM_SDK_SOURCE=official" >> "$GITHUB_ENV"
             echo "ZTJM_CACHE_HIT_TAG=none" >> "$GITHUB_ENV"

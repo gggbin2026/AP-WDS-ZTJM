@@ -1341,6 +1341,8 @@ echo "== 127. R417 SDK 探测可达性 / 真段实桩 / 系列断言 ="
 sh scripts/verify-r417-sdk-probe.sh || fail=1
 echo "== 128. R418 缓存 digest 真值 / 官方回退超时 / 五形态实桩 ="
 sh scripts/verify-r418-cache-digest.sh || fail=1
+echo "== 129. R419 缓存优先 SDK 选定 / #68 根因闭环 / 三形态实桩 ="
+sh scripts/verify-r419-cache-first-sdk.sh || fail=1
 echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
 sh scripts/verify-r413-cat-theme-parity.sh || fail=1
 echo "== 122. R413 刷机后全链端到端逐行核验 ="
