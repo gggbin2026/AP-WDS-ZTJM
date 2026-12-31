@@ -247,8 +247,10 @@ jobs:
           # ===== R345 自仓构建物料缓存（宿主 = 用户实际上传 SDK 的 v1.0.33 Release）=====
           # 官方 downloads.openwrt.org 直连常 403 / 0 字节 / 串版（实测 HEAD 即 403）；
           # 用户已把 SDK 上传到本仓 v1.0.33 Release 资产页，CI 用同仓 HTTPS 优先拉，
-          # 按 MANIFEST.sha256 / <name>.sha256 / ZTJM_CACHE_SHA256 逐字节校验；
-          # v1.0.33 未命中再试 R343 的 build-cache，仍失败才回退官方三级下载。
+          # 按 MANIFEST.sha256 / <name>.sha256 / ZTJM_CACHE_SHA256 / SHA256SUMS.txt 逐字节校验；
+          # R418：清单条目缺失时改读资产页自带 sha256 digest 作真值（用户只传 tarball 即命中），
+          #       红线「绝不无校验使用」不破；v1.0.33 未命中再试 build-cache，仍失败才回退官方。
+          # R418：官方回退超时收紧，避免 curl/wget 各 900s×3 把 job 拖到 60min 上限被取消。
           # 清理逻辑已排除这两个 tag（R345），SDK 资产不会被自动删除。
           CACHE_NAME="$(basename "$URL")"
           CACHE_TAGS="v1.0.33 build-cache"
@@ -281,25 +283,25 @@ jobs:
           # #18 根因：探测阶段用 curl 能读出目录，build 阶段 wget -q 却得到 0 字节
           # （CDN 对 wget UA 常返回 403/空响应）。改成与探测同栈的 curl 主下载。
           DL_OK=0
-          for i in 1 2 3; do
+          for i in 1 2; do
             echo "第 $i 次下载（curl）..."
-            if curl -fL --retry 2 --retry-delay 5 --connect-timeout 30 \
-                --max-time 900 -o sdk.bin "$URL"; then DL_OK=1; break; fi
-            echo "curl 失败，10 秒后重试"; sleep 10
+            if curl -fL --retry 1 --retry-delay 3 --connect-timeout 20 \
+                --max-time 240 -o sdk.bin "$URL"; then DL_OK=1; break; fi
+            echo "curl 失败，5 秒后重试"; sleep 5
           done
           if [ "$DL_OK" -ne 1 ]; then
-            echo "::warning::curl 三次失败，改用 wget（带浏览器 UA）"
-            for i in 1 2 3; do
+            echo "::warning::curl 两次失败，改用 wget（带浏览器 UA）"
+            for i in 1 2; do
               if wget --user-agent="Mozilla/5.0 (X11; Linux x86_64)" \
-                  -q --timeout=60 --tries=2 --max-time=900 -O sdk.bin "$URL"; then
+                  -q --timeout=40 --tries=1 --max-time=240 -O sdk.bin "$URL"; then
                 DL_OK=1; break; fi
-              echo "wget 第 $i 次失败"; sleep 10
+              echo "wget 第 $i 次失败"; sleep 5
             done
           fi
           [ "$DL_OK" -eq 1 ] || {
             echo "::error::curl/wget 均下载失败：$URL"
             echo "--- 失败时 HEAD 信息 ---"; curl -sSIL --max-time 30 "$URL" | head -20
-            echo "::warning::[build-cache] 建议把该 SDK 放进自仓 v1.0.33 / build-cache Release，并跑 scripts/cache-build-assets.sh 补 MANIFEST.sha256 与 <name>.sha256";
+            echo "::warning::[build-cache] 建议把同名 SDK 放进自仓 v1.0.33 / build-cache Release（资产页自带 sha256 digest 作校验真值），核 basename 与 matrix.sdk 一致；无需再补 MANIFEST.sha256";
             exit 1; }
           fi   # R343：官方回退分支结束；缓存命中时以上整段跳过
           echo "--- R345 SDK 来源：${ZTJM_SDK_SOURCE:-official} / 命中 tag=${ZTJM_CACHE_HIT_TAG:-none} / 候选 v1.0.33 build-cache ---"

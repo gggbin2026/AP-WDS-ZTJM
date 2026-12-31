@@ -26,9 +26,10 @@ L=rd('修改日志.md'); LC=rd('scripts/local-check.sh')
 chk('CACHE_NAME="$(basename "$URL")"' in W and 'ZTJM_CACHE_TAGS="$CACHE_TAGS" sh scripts/fetch-build-asset.sh' in W
     and 'ZTJM_SDK_SOURCE=self-hosted-cache' in W and 'ZTJM_SDK_SOURCE=official' in W,
     'R345 SDK 下载段：自仓缓存优先（v1.0.33 宿主）+ 来源标记 + 回退官方')
-chk('回退官方三级下载（curl×3 → wget×3）' in W and 'fi   # R343：官方回退分支结束' in W
-    and 'curl -fL --retry 2' in W and 'wget --user-agent=' in W,
-    'R343 缓存未命中才走原 curl×3 → wget×3 三级下载，命中整段跳过')
+chk('fi   # R343：官方回退分支结束' in W and 'curl -fL --retry 1' in W
+    and '--max-time 240 -o sdk.bin' in W and 'wget --user-agent=' in W
+    and '--tries=1 --max-time=240' in W and '--max-time 900' not in W,
+    'R418 缓存未命中才走收紧后的官方下载（curl×2 → wget×2 / 240s），命中整段跳过')
 chk('echo "sdk_source=${ZTJM_SDK_SOURCE:-official}"' in W and 'echo "build_cache_hit_tag=' in W
    and 'echo "build_cache_tags=v1.0.33 build-cache"' in W,
     'R345 buildinfo 记录 SDK 来源 / 候选 tag / 命中 tag')
