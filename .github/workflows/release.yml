@@ -92,9 +92,31 @@ jobs:
           TARGET_54=( ${{ inputs.ver540 != '' && format('{0}', inputs.ver540) || '24.10.8 24.10.7 24.10.6' }} )
           TARGET_618=( ${{ inputs.ver618 != '' && format('{0}', inputs.ver618) || '25.12.6 25.12.5 25.12.4' }} )
 
-          probe() {  # probe <base_url> -> 首个 sdk 文件名或空
-            curl -sSL --max-time 40 "$1/" 2>/dev/null \
-              | grep -oE 'openwrt-sdk-[^"<> ]*\.tar\.(xz|zst|bz2|gz)' | head -1
+          # R417 根修：目录页列出 SDK 名 ≠ 文件真能下。
+          # 25.12.6 起官方新增 qualcommax/ipq50xx 目录并列出 SDK 名，但该 .tar.zst
+          # 实际 curl/wget 均下载失败（#60 编译-6.18-apk 挂在这里）。旧 probe 只看
+          # 目录页有没有名字就选它，于是把下不动的 SDK 塞进 matrix，官方回退三级全败。
+          # 现在对每个候选做 HEAD 可达性 + 体积校验，不通过就当没探到，继续退 x86_64
+          # 兜底（25.12.6 x86/64 SDK 已由上一个成功 run 实证可达）。
+          probe() {  # probe <base_url> -> 首个「HEAD 可达」的 sdk 文件名或空
+            local f u code len
+            for f in $(curl -sSL --max-time 40 "$1/" 2>/dev/null \
+                | grep -oE 'openwrt-sdk-[^"<> ]*\.tar\.(xz|zst|bz2|gz)' | head -5); do
+              u="$1/$f"
+              code="$(curl -sSIL --max-time 40 -o /dev/null -w '%{http_code}' "$u" 2>/dev/null || echo 000)"
+              len="$(curl -sSIL --max-time 40 "$u" 2>/dev/null \
+                  | grep -i '^content-length:' | tr -d '\r' | awk '{print $2}' | tail -1)"
+              len="${len:-0}"
+              if [ "$code" = "200" ] && [ "$len" -gt 10485760 ] 2>/dev/null; then
+                echo "$f"; return 0
+              fi
+              # 必须走 stderr：pick() 用 `f="$(probe ...)"` 捕获 stdout，
+              # 警告混进去会让 emit_out 以「含换行」拒写（R340 同款坑，实桩复现）。
+              echo "::warning::[SDK 探测] 候选不可达，跳过：HTTP $code / ${len}B / $u" >&2
+            done
+            # 必须 0 收尾：pick() 里 `f="$(probe ...)"` 处于 set -e 下，
+            # 返回 1 会让整个 prepare 步提前退出（实测桩复现）。空输出即「没探到」。
+            return 0
           }
 
           pick() {  # pick <versions...> -> url 或空
@@ -171,6 +193,13 @@ jobs:
           emit_out sdk618 "$S618"
           echo "5.4  SDK: $S54"
           echo "6.18 SDK: $S618"
+          # R417 诊断：把最终选中的两个 SDK 的 HEAD 状态打进 prepare 日志，
+          # 下次官方源变动一眼能分清「探测没选到」还是「build 阶段下不动」。
+          for pair in "5.4:$S54" "6.18:$S618"; do
+            k="${pair%%:*}"; u="${pair#*:}"
+            c="$(curl -sSIL --max-time 40 -o /dev/null -w '%{http_code}' "$u" 2>/dev/null || echo 000)"
+            echo "--- R417 SDK 可达性：$k HTTP $c / $u ---"
+          done
 
   # ---------------- 编译：两个 SDK 并行 ----------------
   build:

@@ -1337,6 +1337,8 @@ echo "== 125. R415 三模式效果图 / 真渲染 / 装机包零改动 / 清单�
 sh scripts/verify-r415-mode-shots.sh || fail=1
 echo "== 126. R416 网口两态图标 / 真渲染 / 状态真值 / 零外部资源 ="
 sh scripts/verify-r416-port-icons.sh || fail=1
+echo "== 127. R417 SDK 探测可达性 / 真段实桩 / 系列断言 ="
+sh scripts/verify-r417-sdk-probe.sh || fail=1
 echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
 sh scripts/verify-r413-cat-theme-parity.sh || fail=1
 echo "== 122. R413 刷机后全链端到端逐行核验 ="
