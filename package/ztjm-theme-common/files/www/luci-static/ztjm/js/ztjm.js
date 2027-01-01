@@ -110,6 +110,16 @@
     else authed = ztjmAuthed(null);   /* 旧包 CGI 无 authed 字段：回退本地 cookie 双名探测 */
     var k = 'ztjm-login-redirect';
     if (authed) { try { sessionStorage.removeItem(k); } catch (e) {} return; }
+    /* R423：6.18 ucode LuCI 的 sysauth_http 是 path=/cgi-bin/luci/ + HttpOnly，
+       取数 CGI /cgi-bin/ztjm-data 不在该 path 下 → HTTP_COOKIE 收不到 → authed=false。
+       这不是"未登录"，是 cookie 作用域形态。login.htm 只在 LuCI 登录成功
+       （302/opaqueredirect，已签发 sysauth_http）后写 ztjm-authed=1；据此放行，
+       且不删标记（旧逻辑删 ztjm-login-redirect 后下一轮 pull 又弹登录页）。
+       标记随标签页会话失效、进登录页与失败分支都清，不绕过 sysauth 校验。
+       零新增请求 / 定时器 / 常驻，不动固件仓配置。 */
+    try {
+      if (sessionStorage.getItem('ztjm-authed') === '1') return;
+    } catch (e) {}
     try {
       /* R363/R364：只跳一次，避免「登录页 → 入口 → 再跳」每轮重定向的刷新循环 */
       if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
@@ -239,16 +249,28 @@ var ZTJM_FILETRANSFER_PATHS = [
   '/cgi-bin/luci/admin/system/package-manager'
 ];
 function bindFileTransfer() {
-  var b = document.getElementById('ztjmFileTransfer');
+  var b = document.getElementById('ztjmFileTransfer'), st = document.getElementById('ztjmAdvState');
+  function state(msg, ok) {
+    if (!st) return;
+    st.textContent = msg;
+    if (st.classList) st.classList.toggle('is-ok', !!ok);
+  }
   if (!b) return;
   var i = 0;
   function probe() {
-    if (i >= ZTJM_FILETRANSFER_PATHS.length) return;
+    if (i >= ZTJM_FILETRANSFER_PATHS.length) {
+      state('设置能力未就绪：固件仓需提供 luci-app-opkg（软件包管理）或文件传输页，命中后本入口才可用；本页不写 uci、不改配置。', false);
+      return;
+    }
     var u = ZTJM_FILETRANSFER_PATHS[i++], x = new XMLHttpRequest();
     x.timeout = 1200;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
-      if (x.status === 200) { b.href = u; b.style.display = ''; return; }
+      if (x.status === 200) {
+        b.href = u; b.style.display = '';
+        state('设置能力已就绪：' + u + '（固件仓提供的 LuCI 标准组件，本页只做入口、不写 uci）', true);
+        return;
+      }
       probe();
     };
     x.onerror = x.ontimeout = function () { probe(); };

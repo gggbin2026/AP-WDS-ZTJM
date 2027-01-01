@@ -68,7 +68,7 @@ dump_stations() {
 	STA_DUMP="/tmp/ztjm-data.sta.$$"
 	: > "$STA_DUMP" 2>/dev/null
 	if command -v iw >/dev/null 2>&1; then
-		iw dev "$WL_IF" station dump 2>/dev/null > "$STA_DUMP"
+		iw dev "$R5_DEV" station dump 2>/dev/null > "$STA_DUMP"
 	fi
 	cat "$STA_DUMP" 2>/dev/null
 }
@@ -179,6 +179,60 @@ kv_n() { # key, num -> "key":num (非数字 -> null)
 kv_b() { printf '"%s":%s' "$1" "${2:-false}"; }
 num_or_null() { case "$1" in ''|*[!0-9.\-]*) printf 'null' ;; *) printf '%s' "$1" ;; esac; }
 
+# ---------- R429：UCI radio 名 → 真实无线 netdev 名（两内核交叉共性） ----------
+# 5.4 QSDK 的 wifi-device 段名是 wifi0/wifi1，真实 VAP 是 ath*/wlan*；
+# 6.18 25.12 段名是 radio2/radio3，真实 VAP 是 phy0-ap0/phy1-ap0。
+# 旧 CGI 把 UCI 段名直接喂给 iwinfo/iw → 恒无输出 → 信道/频点/发射功率/
+# 噪声/SNR 全 --（而 ht_mhz 从 UCI htmode 直接算，所以 40/160 MHz 正常）。
+# 本函数只用 sysfs 与 iwinfo Channel 真值解析映射；取不到退回原名（页面仍 --），
+# 绝不按机型常量补名字、不编造数值。映射落 tmpfs 缓存，radio 名/接口变化才重探。
+RADIOMAP=/tmp/ztjm-data.radiomap
+# 两份 CGI 取数口径不同：共享 CGI 定义了 uciget()（UCI_DUMP 快照），rpcd 版用裸
+# uci -q get。本段必须两份逐字一致，故自带能力探测，绝不依赖外部未定义函数。
+rm_uciget() {
+  if command -v uciget >/dev/null 2>&1; then uciget "$1"; else uci -q get "$1" 2>/dev/null; fi
+}
+radio_band() {
+  local b hw ch
+  b="$(rm_uciget "wireless.$1.band")"
+  case "$b" in 5g|5G|a|11a|ax*) echo 5g; return ;; 2g|2G|g|11g|b|11b) echo 2g; return ;; esac
+  hw="$(rm_uciget "wireless.$1.hwmode")"
+  case "$hw" in 11a|11axa|11ac|a) echo 5g; return ;; 11g|11axg|11ng|b|g|11b) echo 2g; return ;; esac
+  ch="$(rm_uciget "wireless.$1.channel")"
+  case "$ch" in 3[6-9]|[4-9][0-9]|1[0-6][0-9]) echo 5g; return ;; [1-9]|1[0-4]) echo 2g; return ;; esac
+}
+iwinfo_band() { # $1=netdev：只认 iwinfo Channel 真值，不猜
+  command -v iwinfo >/dev/null 2>&1 || return
+  iwinfo "$1" info 2>/dev/null | awk -F: '/Channel/{
+      s=$2; gsub(/^[ \t]+|[ \t]+$/,"",s); n=s+0;
+      if (s ~ /\(5\.|5[0-9][0-9][0-9]|5GHz/ || n>=36) print "5g";
+      else if (n>0 || s ~ /\(2\./) print "2g";
+      exit }'
+}
+radio_dev() {
+  local r="$1" b d c hit="" tmp
+  [ -n "$r" ] || return
+  [ -d "/sys/class/net/$r/phy80211" ] && { printf '%s' "$r"; return; }
+  b="$(radio_band "$r")"
+  # 缓存命中：radio 名 + netdev 仍存在才复用
+  if [ -f "$RADIOMAP" ]; then
+    c="$(awk -v r="$r" '$1==r {print $2; exit}' "$RADIOMAP" 2>/dev/null)"
+    if [ -n "$c" ] && [ -d "/sys/class/net/$c/phy80211" ]; then printf '%s' "$c"; return; fi
+  fi
+  for d in /sys/class/net/*/phy80211; do
+    [ -e "$d" ] || continue
+    c="${d%/phy80211}"; c="${c##*/}"
+    case "$c" in br-*|gre*|gretap*|erspan*) continue ;; esac
+    if [ -z "$b" ] || [ "$(iwinfo_band "$c")" = "$b" ]; then hit="$c"; break; fi
+  done
+  [ -z "$hit" ] && { printf '%s' "$r"; return; }
+  tmp="$RADIOMAP.$$"
+  [ -f "$RADIOMAP" ] && awk -v r="$r" '$1!=r' "$RADIOMAP" > "$tmp" 2>/dev/null || : > "$tmp"
+  printf '%s %s %s\n' "$r" "$hit" "${b:--}" >> "$tmp"
+  mv -f "$tmp" "$RADIOMAP" 2>/dev/null
+  printf '%s' "$hit"
+}
+
 # ---------- 无线 ----------
 # R373：不再假定 @wifi-iface[0] 是 5G（实机第一段常是 2.4G radio0）。
 #   按 uci 真值找 5G 段，判据按可靠度排序：band > hwmode > iwinfo 频段 > htmode+信道。
@@ -194,7 +248,7 @@ w5_iface() {
     hw="$(uci -q get wireless.$d.hwmode 2>/dev/null)"
     case "$hw" in 11a|11axa|11ac|a) printf '%s' "$last"; return ;; esac
     # iwinfo 真值：5G 的 Channel 行带 5GHz / 频点 > 5000
-    case "$(iwinfo "$d" info 2>/dev/null | grep -i 'Channel' | head -1)" in
+    case "$(iwinfo "$(radio_dev "$d")" info 2>/dev/null | grep -i 'Channel' | head -1)" in
       *5GHz*|*5[0-9][0-9][0-9]*) printf '%s' "$last"; return ;;
     esac
     ht="$(uci -q get wireless.$d.htmode 2>/dev/null)"
@@ -239,18 +293,18 @@ wlan_rate() {
   r="$(dump_stations | awk '/tx bitrate:/{v=$3; gsub(/[^0-9.]/,"",v); print v; exit}')"
   [ -n "$r" ] && { printf '%s' "$r"; return; }
   if command -v iwinfo >/dev/null 2>&1; then
-    r="$(iwinfo "$WL_IF" info 2>/dev/null | awk -F: '/Bitrate/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')"
+    r="$(iwinfo "$R5_DEV" info 2>/dev/null | awk -F: '/Bitrate/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')"
     [ -n "$r" ] && { printf '%s' "$r" | awk '{print $1}'; return; }
   fi
   printf ''
 }
 wlan_chan() {
-  iwinfo "$WL_IF" info 2>/dev/null | awk -F: '/Channel/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}' | awk '{print $1}'
+  iwinfo "$R5_DEV" info 2>/dev/null | awk -F: '/Channel/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}' | awk '{print $1}'
 }
 wlan_freq() {
   # R297 修真 bug：OpenWrt iwinfo info 输出是 "Channel: 36 (5.180 GHz)"，
   # 没有 "MHz" 行，旧写法永远取不到频点（页面频段/连接频率恒 --）。
-  iwinfo "$WL_IF" info 2>/dev/null | awk '
+  iwinfo "$R5_DEV" info 2>/dev/null | awk '
     /MHz/ { for(i=1;i<=NF;i++) if($i=="MHz" && $(i-1) ~ /^[0-9.]+$/) { print $(i-1); exit } }
     /Channel:/ { if (match($0,/\([0-9.]+ GHz\)/)) {
       v=substr($0,RSTART+1,RLENGTH-2); gsub(/[^0-9.]/,"",v);
@@ -264,13 +318,13 @@ wlan_rssi() {
   return
 }
 wlan_noise() {
-  iwinfo "$WL_IF" info 2>/dev/null | awk '/Noise/{print $2; exit}'
+  iwinfo "$R5_DEV" info 2>/dev/null | awk '/Noise/{print $2; exit}'
 }
 wlan_assoc() { # 已关联终端数（复用同一份 dump）
   dump_stations | grep -c '^Station'
 }
 wlan_txpower() {
-  iwinfo "$WL_IF" txpower 2>/dev/null | awk '/Current/{print $2; exit}'
+  iwinfo "$R5_DEV" txpower 2>/dev/null | awk '/Current/{print $2; exit}'
 }
 # 首个已关联/上行对端 MAC
 pick_sta() {
@@ -335,12 +389,15 @@ w24_iface() {
 W24_IF="$(w24_iface)"
 W24_DEV="$(uci -q get "$W24_IF.device" 2>/dev/null)"
 [ -z "$W24_DEV" ] && W24_DEV=radio0
+# R429：一次采集只解析一次 radio→netdev 映射，后续全部复用（零重复 fork）
+R5_DEV="$(radio_dev "$WL_IF")"
+R24_DEV="$(radio_dev "$W24_DEV")"
 w24_ssid() {
 	local i; i="$(w24_iface)"; [ -z "$i" ] && return
 	uci -q get "$i.ssid" 2>/dev/null
 }
 w24_info() { # $1=关键字(Channel 括号GHz / Noise)，走 iwinfo $W24_DEV info
-	iwinfo "$W24_DEV" info 2>/dev/null | awk -v k="$1" '
+	iwinfo "$R24_DEV" info 2>/dev/null | awk -v k="$1" '
 		$0 ~ k { print; exit }'
 }
 w24_chan() {
@@ -356,9 +413,9 @@ w24_freq() {
 			printf "%d\n", v*1000; exit } }'
 }
 w24_noise() { w24_info 'Noise' | awk '/Noise/{print $2; exit}'; }
-w24_txpower() { iwinfo "$W24_DEV" txpower 2>/dev/null | awk '/Current/{print $2; exit}'; }
+w24_txpower() { iwinfo "$R24_DEV" txpower 2>/dev/null | awk '/Current/{print $2; exit}'; }
 w24_assoc() { # 2.4G 已关联终端数：iw $W24_DEV station dump 的真实 Station 行数
-	iw dev "$W24_DEV" station dump 2>/dev/null | grep -c '^Station'
+	iw dev "$R24_DEV" station dump 2>/dev/null | grep -c '^Station'
 }
 # R303 布局细节：射频数量 / 频宽 / 2.4G SNR 全部读本机配置或内核真值
 radio_count() { # uci 里实际存在的 radioX 段数（不是写死 2）
@@ -373,7 +430,7 @@ ht_mhz() { # $1=radioX：uci htmode 里的真实频宽数字（HE80→80；取�
 }
 w24_snr() { # 2.4G 已关联站点的平均 signal avg 减本机噪声；无源返回空
 	local dump avg n
-	dump="$(iw dev radio0 station dump 2>/dev/null)"
+	dump="$(iw dev "$R24_DEV" station dump 2>/dev/null)"
 	avg="$(printf '%s\n' "$dump" | awk '
 		/signal avg:/ { for(i=1;i<=NF;i++) if($i=="avg:") {v=$(i+1); gsub(/[^0-9.\-]/,"",v); if(v!=""){s+=v;n++} } }
 		END { if(n>0) printf "%.1f", s/n }')"
@@ -638,7 +695,7 @@ esac
 # R303：2.4G 段与网口流量段（真值，缺则 null）
 V24_ssid="$(w24_ssid)"; V24_chan="$(w24_chan)"; V24_freq="$(w24_freq)"
 V24_noise="$(w24_noise)"; V24_txp="$(w24_txpower)"; V24_assoc="$(w24_assoc)"
-V24_if="$W24_IF"; V24_ht="$(ht_mhz "$W24_DEV")"; V24_snr="$(w24_snr)"
+V24_if="$W24_DEV"; V24_ht="$(ht_mhz "$W24_DEV")"; V24_snr="$(w24_snr)"
 V_RADIO_COUNT="$(radio_count)"; V_HT_MHZ="$(ht_mhz "$WL_IF")"
 V_POLL="$(poll_interval)"; V_UP="$(uplink_info)"
 V_upip="${V_UP%% *}"; V_updev="${V_UP#* }"
@@ -757,9 +814,43 @@ port_list() {
     printf '%s\n' "$p"
   done | grep -v '^br-'
 }
+# R428：5.4 QSDK（qca-ssdk / ess-switch）单 netdev 形态的兼容真值源。
+#   该形态 br-lan/brif 只有 eth1（CPU conduit），四个用户口在交换芯片里、
+#   不暴露 netdev → 旧 port_list 只能报 1 个口（AP 页看起来"只剩插线那个口"）。
+#   主题仓铁律：不按机型常量补假口、不猜端口名、不编造 link 状态。
+#   改为只读固件仓按机型真值固化并刷新的 /etc/ztjm/switch-ports.status，
+#   每行 name|operstate|speed_mbps|mac；取不到/非法一律跳过，最多 8 行。
+#   无该真值源时保持原口径：如实只报桥成员那 1 个口，不补假口。
+#   只在「桥成员 <=1 且是 eth* conduit」时启用；6.18 DSA 四口形态完全不碰此分支。
+switch_ports_rows() {
+  [ -r /etc/ztjm/switch-ports.status ] || return 0
+  awk -F'|' '
+    /^[[:space:]]*#/ || NF<2 { next }
+    {
+      n=$1; op=$2; sp=$3; ma=$4
+      if (n !~ /^[A-Za-z0-9_.@-]+$/) next
+      if (op != "up" && op != "down") op="unknown"
+      if (sp !~ /^[0-9]+$/ || sp+0 <= 0) sp="null"; else sp=sp+0
+      gsub(/[^A-Fa-f0-9:]/,"",ma)
+      if (o!="") o=o ","
+      o=o "{\"name\":\"" n "\",\"speed_mbps\":" sp ",\"operstate\":\"" op "\",\"mac\":\"" ma "\"}"
+      if (++c>=8) exit
+    }
+    END { printf "%s", o }
+  ' /etc/ztjm/switch-ports.status 2>/dev/null
+}
 PL="$(port_list | sort -u | head -8)"
 [ -z "$PL" ] && PL="$(ls /sys/class/net 2>/dev/null | grep -E '^lan[0-9]+$' | sort -u | head -8)"
 [ -z "$PL" ] && PL="$(ls /sys/class/net 2>/dev/null | grep -E '^eth[0-9]+$' | sort -u | head -4)"
+PL_N="$(printf '%s\n' "$PL" | grep -c '[^[:space:]]')"
+PL_ONE="$(printf '%s\n' "$PL" | head -1)"
+SW_ROWS=""
+if [ "$PL_N" -le 1 ]; then
+  case "$PL_ONE" in ''|eth[0-9]*) SW_ROWS="$(switch_ports_rows)" ;; esac
+fi
+if [ -n "$SW_ROWS" ]; then
+  printf '%s' "$SW_ROWS"
+else
 for p in $PL; do
   [ -d "/sys/class/net/$p" ] || continue
   sp="$(cat /sys/class/net/$p/speed 2>/dev/null)"
@@ -773,6 +864,7 @@ for p in $PL; do
     "$(jstr "$p")" "$sp" "$(jstr "${op:-unknown}")" "$(jstr "$ma")"
   first=0
 done
+fi
 printf '],'
 printf '%s,' "$(kv_s uplink_dev "$V_updev")"
 printf '%s' "$(kv_s uplink_ip "$V_upip")"

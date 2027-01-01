@@ -58,16 +58,16 @@ for p in JS:
         'JS '+os.path.basename(os.path.dirname(p))+' 按真值行数渲染、无 slice 硬上限')
 
 # ---- 3. 频段真值驱动 ----
-chk('w5_iface()' in D and 'band' in D and 'iwinfo "$d" info' in D,
-    'w5_iface 按 band/hwmode/iwinfo 频段真值找 5G 段')
+chk('w5_iface()' in D and 'radio_band' in D and 'iwinfo "$(radio_dev "$d")" info' in D,
+    'R429：w5_iface 按 band/hwmode/iwinfo 频段真值找 5G 段，入参走 radio_dev 真值映射')
 chk('W5_IF="$(w5_iface)"' in D and 'V_HT_MHZ="$(ht_mhz "$WL_IF")"' in D,
     'V_HT_MHZ 不再写死 radio1，取 5G 真值段 device')
 chk('W24_IF="$(w24_iface)"' in D and 'W24_DEV="$(uci -q get "$W24_IF.device"' in D
     and 'V24_ht="$(ht_mhz "$W24_DEV")"' in D,
     '2.4G 设备真值驱动，V24_ht 不再写死 radio0')
-chk('iwinfo "$W24_DEV" info' in D and 'iw dev "$W24_DEV" station dump' in D
-    and 'iwinfo "$W24_DEV" txpower' in D,
-    'w24_info / w24_assoc / w24_txpower 全走真值设备')
+chk('iwinfo "$R24_DEV" info' in D and 'iw dev "$R24_DEV" station dump' in D
+    and 'iwinfo "$R24_DEV" txpower' in D and 'R24_DEV="$(radio_dev "$W24_DEV")"' in D,
+    'R429：w24_info / w24_assoc / w24_txpower 全走 radio_dev 映射后的真值设备')
 chk('uci -q get "$W5_IF".ssid' in D and 'uci -q get "$W5_IF".mode' in D
     and 'uci -q get "$W5_IF".wds' in D,
     '4 处 @wifi-iface[0] 已改走 W5_IF 真值段')

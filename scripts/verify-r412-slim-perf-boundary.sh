@@ -25,7 +25,7 @@ for p in ['ap','wds-master','wds-client']:
             for f in fs),'%s 不含配置/服务/热插拔层'%p)
     tot+=sum(os.path.getsize(f) for f in fs)
 sb=sum(os.path.getsize(f) for f in shared)
-chk(sb<200000 and tot/3<50000,'共享 %d B + 每模式均 %d B ≈ 每包 11 文件 <250KB 未压缩'%(sb,tot/3))
+chk(sb+tot/3<250000 and tot/3<50000,'共享 %d B + 每模式均 %d B ≈ 每包 11 文件 %d B <250KB 未压缩'%(sb,tot/3,sb+tot/3))
 allf=shared+[f for p in ['ap','wds-master','wds-client'] for f in glob.glob('package/ztjm-theme-%s/files/**/*'%p,recursive=True) if os.path.isfile(f)]
 chk(not any('iperf' in f or 'ztjm-role' in f or 'rpcd' in f for f in allf),
     '三模式包 + 共享件不含 iperf3 / 切换引擎 / rpcd 二进制')

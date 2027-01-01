@@ -43,13 +43,16 @@ files=sorted(set(changed+added+force))
 pending=[x for x in d['rounds'] if not x.get('uploaded',False) and x['round']!=round_now]
 included=[x['round'] for x in pending]+[label_round]
 hint=d.get('cumulative_hint','')
+# R427：note 与核验文案必须反映「真正的未提交轮次」，不再残留历史 R381。
+# pending 来自台账 uploaded 真值（排除当前轮 round_now）；用户确认已提交后即为空。
 if pending:
     verify='已核验台账：%s 共 %d 个补丁包未提交（%s）。本次累计补丁已把这些轮次与 %s 的改动一并叠加，只传本次这一个补丁包即可，不需要再单独传前几次。'%(
         '、'.join(x['round'] for x in pending),len(pending),
         '、'.join(x['patch'] for x in pending),label_round)
 else:
-    verify='已核验台账：此前补丁包均已提交，本次累计补丁只含 %s 改动。'%label_round
-verify+=' 基线 %s 保守未推进时，基线到当前轮的未覆盖项也一并在本包内。'%base_round
+    verify='已核验台账：此前补丁包均已提交，前轮未提交轮次为 0（当前轮 %s 的累计包即本次交付物）。'%label_round
+# 基线保守保留时，包内始终是基线→现行的全量 diff，不能说成「只含本轮改动」。
+verify+=' 基线 %s 保守未推进，包内仍是基线到当前轮的全部累计改动，用于一次性覆盖；已提交轮次不再在包名里单列。'%base_round
 
 IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 
@@ -62,7 +65,8 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 - 基线：`%s`（最后一次已上传全包对应轮次）→ 当前轮：`%s`
 - 累计 = diff(基线, 当前轮) 的 **%d 个改动 + %d 个新增**，另叠加线上不符项强制补齐（见下），按 zip 内相对路径覆盖到系统/仓库即可，**等价于把前几次未上传补丁逐轮打完**。
 - **编号口径**：标签里的 `%s` = 唯一日志的最新补记轮次（R406~R410 为 R405 架构后的就地补记，已随本包一并叠加）；台账轮次 `%s` = 基线工作目录名，仅用于 diff 基线，不是补丁版本。包版本是 Makefile 的 `PKG_VERSION`（编译时由自动版本号改写 / Release tag `v1.0.x`）；6.18 仓「R406 六段式」是**固件镜像命名轮次**，与本包标签互不套用。
-- 包内只有仓库真实文件 + 本索引；无每轮单独小补丁、无嵌套 zip。
+- 包内只有仓库真实文件 + 本索引 + `先看我-上传说明.txt`（一页简短介绍）；无每轮单独小补丁、无嵌套 zip。
+- **R427 未提交状态口径**：包名里的"含xxx未提交"只对台账 `uploaded=false` 的**前轮**轮次生效；用户确认已提交后即不再单列。基线保守未推进时，包内仍是基线到现行全量累计，用于一次性覆盖，不是只含本轮改动。
 - 上传状态以台账 `scripts/patch-ledger.json` 为准：用户确认上传后用 `--mark-uploaded <轮次>` 推进；本环境无法查询线上真实上传，未确认即按"未提交"保守叠加。
 
 ## 改动文件
@@ -93,6 +97,35 @@ IDX='''# 累计补丁包 · %s（唯一补丁交付物）
 '''%(label_round,verify,hint,base_round,label_round,len(changed),len(added),label_round,round_now,
      '\n'.join(changed) or '（无）','\n'.join(added) or '（无）','\n'.join(force) or '（无）',
      '\n'.join(deleted) or '（无）',round_now)
+
+# R427：每次出包自动生成一页简短介绍（不进仓库、不进 diff），回答「包含哪些 / 传哪些」。
+GUIDE='''先看我 · 累计补丁包上传说明（累计至%s）
+
+【这是什么】
+主题仓唯一累计补丁包。把基线 %s 到现行 %s 的全部改动叠在一个 zip 里，
+传这一个就等价于把前几次补丁逐轮打完；不要另传历史小补丁。
+
+【包含哪些】
+- 改动 %d 个文件（同名覆盖）
+- 新增 %d 个文件
+- 线上不符项强制补齐 %d 个
+- 说明 2 个：PATCH-INDEX.md（详细清单与用法）、本文件
+共 %d 项；无每轮单独小补丁、无嵌套 zip。
+现行口径：每内核三模式主题包、配置全归固件仓；本轮只改台账 / 出包生成器 / 护栏 / 消歧，
+装机 11 文件与 release.yml 零改动。
+
+【传哪些文件】
+只传这一个 zip：解压后把包内全部文件按相对路径覆盖上传到主题仓同名路径。
+不要只挑部分文件，也不要拿旧累计包混传。详细说明见包内 PATCH-INDEX.md。
+
+【传完做什么】
+推 v* 重跑编译；两固件仓文件零改动。
+
+【注意】
+前轮未提交轮次：%d（台账真值，已提交轮次不再写进包名）。
+基线 %s 保守保留，包内是基线到现行全量累计，用于一次性覆盖，不是只含本轮改动。
+'''%(label_round,base_round,label_round,len(changed),len(added),len(force),len(files)+2,
+     len(pending),base_round)
 
 def exe(p):
     if p.endswith(('.sh','.cgi')): return True
@@ -125,7 +158,10 @@ def main():
                 z.writestr(zi,open(os.path.join(R,f),'rb').read())
             zi=zipfile.ZipInfo('PATCH-INDEX.md'); zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
             z.writestr(zi,IDX.encode('utf-8'))
-        note=('累计至'+label_round+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交') if pending else ('累计至'+label_round+'前轮已提交')
+            zi=zipfile.ZipInfo('先看我-上传说明.txt'); zi.flag_bits|=0x800; zi.compress_type=zipfile.ZIP_DEFLATED
+            z.writestr(zi,GUIDE.encode('utf-8'))
+        # R427：note 反映台账真实未提交轮次；无前轮未提交时明确写「全已提交」，不残留历史 381。
+        note=('累计至'+label_round+'含'+''.join(x['round'].replace('R','') for x in pending)+'未提交') if pending else ('累计至'+label_round+'前轮全已提交')
         nm=name(out,'累计补丁包',note)
         dst=os.path.join(WS,nm)
         if os.path.exists(dst): os.remove(dst)
@@ -138,7 +174,10 @@ def main():
         print('[cumulative] 包: '+nm)
         print('[cumulative] 改动 %d / 新增 %d / 删除 %d / 累计 %d 轮'%(
             len(changed),len(added),len(deleted),len(included)))
-        print('[cumulative] 仅此一个补丁包，前几次未提交轮次已叠加')
+        print('[cumulative] 前轮未提交轮次 %d，包内已附「先看我-上传说明.txt」'%len(pending))
+        print('--- 简短介绍 ---')
+        print(GUIDE.rstrip())
+        print('--- 介绍结束 ---')
         # 供出包脚本读取
         open(os.path.join(WS,'.cum-name'),'w',encoding='utf-8').write(nm)
     finally:

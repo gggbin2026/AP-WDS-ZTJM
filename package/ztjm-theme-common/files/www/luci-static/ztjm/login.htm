@@ -81,6 +81,12 @@
   var f=document.getElementById('ztjm-login-form');
   if(!f||!window.fetch||!window.FormData)return;
   var hint=document.querySelector('.lg-submit');
+  /* R423：6.18 ucode LuCI 的 sysauth_http cookie 是 path=/cgi-bin/luci/ + HttpOnly，
+     取数 CGI /cgi-bin/ztjm-data 收不到该 cookie → system.authed 恒 false → authGate
+     每轮 pull 弹回登录页（"进后台点什么都要重新登录"）。R422 修好提交编码后，
+     登录成功（LuCI 已签发会话）由本页写会话标记，authGate 据此认出"已登录回流"；
+     标记只在 302/opaqueredirect 成功分支写，进登录页与失败分支都清，绝不绕过鉴权。 */
+  try{ sessionStorage.removeItem('ztjm-authed'); }catch(e){}
   /* R421/R422：失败分诊 + 提交编码。
      R421 把 R379 单条 fail() 拆成三类；R422 核 Lua LuCI dispatcher 真值后补两点：
        ① dispatcher 登录失败是 http.status(403,"Forbidden") + X-LuCI-Login-Required
@@ -93,6 +99,7 @@
      现按原生 submit 同款 urlencoded 提交，只改 body/headers 与 403 分诊；提交目标、
      标准字段、R379 成功判据与 go() 全零改动，不做鉴权、零新增请求/定时器/cookie。 */
   function fail(reason){
+    try{ sessionStorage.removeItem('ztjm-authed'); }catch(e){}
     if(!hint)return;
     var msg,tt;
     if(reason==='network'){
@@ -118,7 +125,10 @@
     return a.join('&');
   }
   function go(){
-    try{ sessionStorage.setItem('ztjm-login-redirect','1'); }catch(e){}
+    try{
+      sessionStorage.setItem('ztjm-login-redirect','1');
+      sessionStorage.setItem('ztjm-authed','1');   /* R423：LuCI 302 已签发 sysauth_http */
+    }catch(e){}
     location.replace('/cgi-bin/ztjm-entry?admin=1');
   }
   f.addEventListener('submit',function(ev){

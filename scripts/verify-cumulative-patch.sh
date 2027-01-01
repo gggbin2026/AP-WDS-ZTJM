@@ -67,9 +67,12 @@ cur=walk(R); old=walk(BASE)
 changed=sorted(f for f in cur if f in old and open(os.path.join(R,f),'rb').read()!=open(os.path.join(BASE,f),'rb').read())
 added=sorted(f for f in cur if f not in old)
 exp=sorted(set(changed+added+LED.get('force_include',[])))
-got=sorted(x for x in names if x!='PATCH-INDEX.md')
+# R427：包内新增「先看我-上传说明.txt」为出包时生成的说明，不属仓库 diff，不计入文件集比对。
+DOCS=('PATCH-INDEX.md','先看我-上传说明.txt')
+got=sorted(x for x in names if x not in DOCS)
 chk(got==exp, '累计包文件集 == diff(%s,%s) 的改动+新增 + 线上不符强制补齐（%d 项，不多不少）'%(
     LED['baseline_round'],NOW,len(exp)))
+chk('先看我-上传说明.txt' in names,'累计包内含一页简短上传说明')
 chk(ARCH405 or (all(z.read(f)==open(os.path.join(R,f),'rb').read() for f in got)), 
     '累计包内每个文件与当前轮逐字节一致（覆盖即等价于逐轮打完补丁） [R405 归档]')
 chk('累计补丁包' in CONV and '叠加' in CONV and '只传最后一次' in CONV,

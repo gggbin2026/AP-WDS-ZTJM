@@ -1347,6 +1347,20 @@ echo "== 130. R420 口令与 sysauth 边界 / TTL 诊断命令串 / shadow 判�
 sh scripts/verify-r420-password-boundary.sh || fail=1
 echo "== 131. R421 登录失败分诊 / passwd 成功仍报错专项 / node 五形态实桩 ="
 sh scripts/verify-r421-login-fail-triage.sh || fail=1
+echo "== 132. R423 6.18 会话回流与无线未启动 / authGate 六形态实桩 ="
+sh scripts/verify-r423-618-session-reflux.sh || fail=1
+echo "== 133. R424 AP 截图复现 / _if 同口径 / 编译链单链收敛 ="
+sh scripts/verify-r424-iface-and-single-chain.sh || fail=1
+echo "== 134. R425 PHY 未绑定定案 / TTL 日志判读实桩 ="
+sh scripts/verify-r425-phy-undefined-diagnosis.sh || fail=1
+echo "== 135. R426 应急闭环 / 新段名 CGI 真桩 ="
+sh scripts/verify-r426-emergency-closed.sh || fail=1
+echo "== 136. R427 未提交状态真值 / 包内简短介绍 ="
+sh scripts/verify-r427-ledger-and-guide.sh || fail=1
+echo "== 137. R428 5.4 QSDK 单 netdev 网口定案 / 四形态真桩 ="
+sh scripts/verify-r428-qsdk-switch-ports.sh || fail=1
+echo "== 138. R429 双内核交叉核验（无线取值 / 设置 / 网口） ="
+sh scripts/verify-r429-cross-kernel.sh || fail=1
 echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
 sh scripts/verify-r413-cat-theme-parity.sh || fail=1
 echo "== 122. R413 刷机后全链端到端逐行核验 ="

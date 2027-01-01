@@ -92,12 +92,9 @@ jobs:
           TARGET_54=( ${{ inputs.ver540 != '' && format('{0}', inputs.ver540) || '24.10.8 24.10.7 24.10.6' }} )
           TARGET_618=( ${{ inputs.ver618 != '' && format('{0}', inputs.ver618) || '25.12.6 25.12.5 25.12.4' }} )
 
-          # R417 根修：目录页列出 SDK 名 ≠ 文件真能下。
-          # 25.12.6 起官方新增 qualcommax/ipq50xx 目录并列出 SDK 名，但该 .tar.zst
-          # 实际 curl/wget 均下载失败（#60 编译-6.18-apk 挂在这里）。旧 probe 只看
-          # 目录页有没有名字就选它，于是把下不动的 SDK 塞进 matrix，官方回退三级全败。
-          # 现在对每个候选做 HEAD 可达性 + 体积校验，不通过就当没探到，继续退 x86_64
-          # 兜底（25.12.6 x86/64 SDK 已由上一个成功 run 实证可达）。
+          # R417 根修：目录页列出 SDK 名 ≠ 文件真能下。逐候选做 HEAD 可达性 + 体积
+          # 校验（>10MB），不通过就当没探到；warning 必须走 stderr（pick 捕获 stdout），
+          # 且必须 0 收尾（set -e 下返回 1 会让 prepare 提前退出）。
           probe() {  # probe <base_url> -> 首个「HEAD 可达」的 sdk 文件名或空
             local f u code len
             for f in $(curl -sSL --max-time 40 "$1/" 2>/dev/null \
@@ -149,33 +146,10 @@ jobs:
             return 1
           }
 
-          S54=""; S618=""
-          if [ "$MODE" != "host" ]; then
-            S54="$(pick "${TARGET_54[@]}" || true)"
-            S618="$(pick "${TARGET_618[@]}" || true)"
-          fi
-          if [ -z "$S54" ] || [ -z "$S618" ]; then
-            if [ "$MODE" = "target" ]; then
-              echo "::error::目标架构 SDK 未探测到（24.10 无 ipq50xx；25.12.6 有）。请改用 auto 或 host 模式。"
-              exit 1
-            fi
-            echo "::warning::目标架构 SDK 不可用，退到 x86_64 SDK（noarch 主题包兼容）"
-            # 关键：probe 的 stdout 绝不能混进 S54/S618。
-            # 旧写法把「裸文件名 + 完整 URL」两行一起塞进变量，
-            # 写 $GITHUB_OUTPUT 时第二行没有 =，GitHub 直接报 Invalid format。
-            if [ -z "$S54" ]; then
-              S54="$(fallback_pick "${FALLBACK54_LIST[@]}" || true)"
-            fi
-            if [ -z "$S618" ]; then
-              S618="$(fallback_pick "${FALLBACK618_LIST[@]}" || true)"
-            fi
-          fi
-          # ===== R419 · 自仓缓存优先选定 SDK（#68 编译失败根修）=====
-          # #68 现象：prepare 的「目标架构 SDK 不可用，退到 x86_64 SDK」只是 S54 为空触发的
-          # 联合告警，S618 其实被 R417 probe 选中了 25.12.6 qualcommax/ipq50xx（runner 上
-          # HEAD 200 + 体积够，但 GET 实际下不动）；v1.0.33 只放了两份 x86/64 SDK →
-          # basename 不匹配 → 缓存未命中 → curl/wget 官方回退全败。noarch 主题包用 x86/64
-          # SDK 完全兼容（历史成功 run 实证），故直接以缓存里已有资产名为准选 SDK，不赌官方源。
+          # ===== R424 · SDK 选取单链收敛（消除多层覆盖互相打架）=====
+          # R419 自仓缓存优先选定 SDK 是唯一权威来源，R417 探测只作缓存未命中的兜底。
+          # 旧链先算 S54/S618 再被 cache_sdk 覆盖：命中时目录页/HEAD 全白跑，且 #68
+          # 日志两条来源同时出现造成误判。现命中即跳过探测，硬断言与装机源码零改动。
           CACHE_PAGE="$(curl -sSL --max-time 40 \
               "https://github.com/${{ github.repository }}/releases/expanded_assets/v1.0.33" 2>/dev/null || true)"
           CACHE_NAMES="$(printf '%s' "$CACHE_PAGE" \
@@ -191,15 +165,41 @@ jobs:
             done
             return 1
           }
+          S54=""; S618=""
           if [ "$MODE" != "host" ] && [ -n "$CACHE_NAMES" ]; then
             C54="$(cache_sdk "${TARGET_54[@]}" || true)"
             C618="$(cache_sdk "${TARGET_618[@]}" || true)"
             [ -n "$C54" ] && S54="$C54"
             [ -n "$C618" ] && S618="$C618"
+          fi
+          if [ -n "$S54" ] && [ -n "$S618" ]; then
             echo "--- R419 SDK 来源：自仓缓存命中，直接选 x86/64（noarch 兼容）---"
             echo "R419 缓存资产: $(printf '%s' "$CACHE_NAMES" | tr '\n' ' ')"
           else
-            echo "--- R419 SDK 来源：缓存页不可达 / host 模式 → 沿用 R417 探测与 x86/64 兜底 ---"
+            echo "--- R419 SDK 来源：缓存页不可达 → 沿用 R417 探测与 x86/64 兜底 ---"
+            # ---- R417 官方可达性探测：仅缓存未命中 / host 模式才跑，不再白跑一轮 ----
+            S54=""; S618=""
+            if [ "$MODE" != "host" ]; then
+              S54="$(pick "${TARGET_54[@]}" || true)"
+              S618="$(pick "${TARGET_618[@]}" || true)"
+            fi
+            if [ -z "$S54" ] || [ -z "$S618" ]; then
+              if [ "$MODE" = "target" ]; then
+                echo "::error::目标架构 SDK 未探测到（24.10 无 ipq50xx；25.12.6 有）。请改用 auto 或 host 模式。"
+                exit 1
+              fi
+              # R424 消歧：只在真走官方兜底时提示，缓存命中形态不再误报这句。
+              echo "::warning::R417 探测：缓存未命中，退到 x86_64 SDK（noarch 主题包兼容）"
+              # 关键：probe 的 stdout 绝不能混进 S54/S618。
+              # 旧写法把「裸文件名 + 完整 URL」两行一起塞进变量，
+              # 写 $GITHUB_OUTPUT 时第二行没有 =，GitHub 直接报 Invalid format。
+              if [ -z "$S54" ]; then
+                S54="$(fallback_pick "${FALLBACK54_LIST[@]}" || true)"
+              fi
+              if [ -z "$S618" ]; then
+                S618="$(fallback_pick "${FALLBACK618_LIST[@]}" || true)"
+              fi
+            fi
           fi
           # 严格单行输出：值必须非空、单行、是 URL，再写 output
           emit_out() {

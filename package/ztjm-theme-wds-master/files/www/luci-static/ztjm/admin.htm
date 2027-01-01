@@ -265,6 +265,7 @@
         <h3 class="uf-card-h">高级设置 <span class="uf-hint">本页即唯一后台 · 仿 UBNT 界面的 OpenWrt 高级后台</span></h3>
         <p class="uf-note"><b>本页（ZTJM 系统后台）就是唯一的 OpenWrt 高级后台，整页仿 UBNT 界面</b>：左侧六个页签即全部功能，<b>没有第二个后台、没有原生 LuCI 皮入口、不做模式切换</b>；配置、IP、无线、口令与插件均由固件仓出厂固化，本页只做只读展示与能力入口，不写 uci、不改配置。</p>
         <p class="uf-note">高级能力入口按 <b>首次取数收尾后一次串行能力探测</b>显示：命中文件传输页或软件包管理页时下方「文件传输」按钮才出现并改写到实际命中路径（候选含 <code>/cgi-bin/luci/admin/system/package-manager</code>，与固件仓 <code>luci-app-opkg</code> 对齐），全不命中则不显示、不编造入口。零轮询、零新增定时器。</p>
+        <p class="uf-note" id="ztjmAdvState">设置能力待探测：命中固件仓提供的 LuCI 标准设置页后，下方入口才出现；未命中时此处如实说明，不编造入口。</p>
         <div class="uf-row-btn">
           <a class="uf-btn" href="/cgi-bin/luci/admin/system/filetransfer" id="ztjmFileTransfer" data-icon="⇅" style="display:none" title="固件仓文件传输页或软件包管理页可用时，由界面能力探测命中后显示">文件传输</a>
         </div>

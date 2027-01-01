@@ -29,32 +29,32 @@ try:
 except ImportError:
     for f in SH: chk(os.path.getsize(OUT+'/'+f)>50000,'效果图 %s 非空'%f)
 
-# ---- 2. 装机包 11 文件 + 共享源码零改动（R414 → R415 基线 sha；R422 仅同步 login.htm 提交编码与失败分诊的新 sha，其余 13 文件不变）----
-BASE="""package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 9590df2afe9fc14f
+# ---- 2. 装机包 11 文件 + 共享源码基线（R414 → R415 基线；R424 同步 _if 口径；R428 同步 switch_ports_rows 只读真值源；R429 同步 radio_dev 双内核映射与 admin 设置能力分诊，其余 13 文件不变）----
+BASE="""package/ztjm-theme-common/files/www/cgi-bin/ztjm-data a68b82b1a9540b71
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
-package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 253898a4e7a0a83b
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm e1f6f536840d696c
+package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js f9bfed8f17725135
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c511ea466a0b41d4
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
 package/ztjm-theme-ap/files/www/cgi-bin/ztjm-entry 44f78d159e541c75
-package/ztjm-theme-ap/files/www/luci-static/ztjm/admin.htm d139cd28be32f5af
+package/ztjm-theme-ap/files/www/luci-static/ztjm/admin.htm a881dd542541d484
 package/ztjm-theme-ap/files/www/luci-static/ztjm/ap.htm 952d17b0d8d20a30
-package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 9590df2afe9fc14f
+package/ztjm-theme-common/files/www/cgi-bin/ztjm-data a68b82b1a9540b71
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
-package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 253898a4e7a0a83b
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm e1f6f536840d696c
+package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js f9bfed8f17725135
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c511ea466a0b41d4
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
 package/ztjm-theme-wds-client/files/www/cgi-bin/ztjm-entry 409c8551a77577d2
-package/ztjm-theme-wds-client/files/www/luci-static/ztjm/admin.htm c575f8e436e9defd
+package/ztjm-theme-wds-client/files/www/luci-static/ztjm/admin.htm 54ea903edb993837
 package/ztjm-theme-wds-client/files/www/luci-static/ztjm/wds.htm 566b812ea87facc7
 package/ztjm-theme-wds-master/files/www/cgi-bin/ztjm-entry a22b72eb484b85e8
-package/ztjm-theme-wds-master/files/www/luci-static/ztjm/admin.htm 4bdb8e26f55f0d6e
+package/ztjm-theme-wds-master/files/www/luci-static/ztjm/admin.htm 35769c0d5b5630e4
 package/ztjm-theme-wds-master/files/www/luci-static/ztjm/wds.htm 5276fb9975b7d093"""
 B={}
 for l in BASE.strip().splitlines():
     k,v=l.split(); B[k]=v
 cur={f:hashlib.sha256(open(f,'rb').read()).hexdigest()[:16] for f in B}
 bad=[k for k in B if cur[k]!=B[k]]
-chk(not bad,'R416 装机源码 14 文件逐字节等价于 R416 出图基线（%s）'%(bad or '零改动'))
+chk(not bad,'R428 装机源码 14 文件逐字节等价于现行基线（唯一变更：CGI 的 R428 只读真值源段；%s）'%(bad or '零改动'))
 chk(len([f for f in glob.glob('package/ztjm-theme-common/files/**/*',recursive=True) if os.path.isfile(f)])==8,
     '共享包 8 文件（合计 11 文件口径不变）')
 chk('R414 · UniFiOS 风轻薄层' in rd('package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css'),
