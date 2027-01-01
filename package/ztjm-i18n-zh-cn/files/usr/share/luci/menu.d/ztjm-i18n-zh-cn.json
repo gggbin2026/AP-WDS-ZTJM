@@ -1,4 +1,0 @@
-{
-  "admin/ztjm": { "title": "ZTJM 主题", "order": 90, "action": { "type": "firstchild" } },
-  "admin/ztjm/i18n": { "title": "中文语言资源", "order": 40, "action": { "type": "luci.template" } }
-}
