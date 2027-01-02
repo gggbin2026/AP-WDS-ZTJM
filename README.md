@@ -3,8 +3,8 @@
 <!-- UPDATE-DIGEST:BEGIN -->
 ## 最近两次更新（只列修复了什么）
 
-- **本次 R431 · 主页面与下载页日志精简：只列最近两次更新**：新增 scripts/gen-update-digest.py 作唯一真值源 —— 从唯一日志 修改日志.md 按 R 编号降序取最近两轮（日志…
-- **上一次 R430 · 全仓真值审计：界面读出来的必须都是真值**：① WL_IF/W24_DEV 取不到时写死 radio0 兜底 → 改为空值（宁可 -- 不读错设备）；② R429 radio_dev() …
+- **本次 R437 · 系统固件更新通道 + 真后台左侧彩色菜单图标**：lib/upgrade/keep.d/ztjm 补齐入口页 / 入口 CGI / 菜单 / 两个重定向视图 / 自愈脚本 / 图标 CSS，sy…
+- **上一次 R436 · 界面互通与主题可用性（双向菜单 / 深浅色 / 七张渲染图）**：真系统后台里补上回模式界面的菜单——usr/share/luci/menu.d/ztjm-mode-link.json 在 admin 树挂「↩…
 
 > 完整历轮见 `docs/更新日志-完整历史.md`（随每次累计包更新）；逐行日志见 `修改日志.md`。
 
@@ -453,7 +453,7 @@
 | 跨版本适配 | `32_ztjm-version-adapt` 能力探测、双行内核矩阵 + `htmode|` 归一（QSDK `HT160` / mainline `HE160`）、`keep.d/ztjm`、版本戳与缓存 busting |
 | 工具 | 站点扫描 / Ping / 测速（真实 ubus/CGI）、13 段真值波形与折线、未保存红徽与同段提示 |
 | 交付与接线 | `ztjm-suite` 单包（ipk/apk）、`firmware-integration/` 接线补丁（34 项映射 + R334/R335 硬断言）、`ztjm-latest-fetch.sh`、`ztjm-update`、`cleanup-logs.sh`、`rebuild-from-package.sh` |
-| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 23 张图（R416 现行三模式 3 图 + R415 上一版 3 图 + R414 四界面 4 图 + R405 再上一版 5 图 + 历史归档 8）、`scripts/verify-*.sh` 45 个复核脚本、`local-check.sh` 73 项自检 |
+| 文档与护栏 | `README.md` 门面、`修改日志.md` 唯一日志与现行口径真源、根目录 4 份文档、`docs/screenshots/` 30 张图（R436 界面互通 7 图 + R416 现行三模式 3 图 + R415 上一版 3 图 + R414 四界面 4 图 + R405 再上一版 5 图 + 历史归档 8）、`scripts/verify-*.sh` 45 个复核脚本、`local-check.sh` 73 项自检 |
 | 两固件仓快照 | `resources-5.4/firmware-config/` 21 文件、`resources-6.18/firmware-config/` 15 文件（含 `MANIFEST.sha256` 与《来源与优先级.md》），固件仓删文件也能复核 |
 
 **R405 现行：一次发布 6 个安装包**（5.4/24.10 三个 `.ipk`、6.18/25.12 三个 `.apk`），分别是 AP / WDS 主 / WDS 客模式主题包；固件仓按模式拉对应包，主题包不含配置与切换引擎。（下方为 R405 前历史口径归档）
@@ -519,6 +519,24 @@
 - **覆盖更新**：`ztjm-update` 校验清单 + sha256 后覆盖**单个大包**，开机自动检查一次，不写 uci 配置
 
 ---
+
+## 效果图（R436 现行 · 界面互通与主题可用性）
+
+输入 IP 直接进该模式界面；侧栏「系统后台」经 LuCI 标准登录进真 OpenWrt 后台（仿 UBNT 皮），真后台菜单「↩ 返回仿 UBNT 模式界面」闭环回模式界面。**无 admin 独立静态面板**，深浅色主题均可用。七张由现行页面/CSS/JS + 13 段模拟真值真渲染（真后台一张为固件 ubnt CSS + 导航条互通示意）。
+
+| AP 深色 | AP 浅色 | WDS 主 |
+| --- | --- | --- |
+| ![R436 AP 深色](docs/screenshots/R436-AP界面-深色.png) | ![R436 AP 浅色](docs/screenshots/R436-AP界面-浅色.png) | ![R436 WDS 主](docs/screenshots/R436-WDS主界面-深色.png) |
+
+| WDS 客 | 登录界面 | 真后台 UBNT 皮与互通菜单 |
+| --- | --- | --- |
+| ![R436 WDS 客](docs/screenshots/R436-WDS客界面-深色.png) | ![R436 登录界面](docs/screenshots/R436-登录界面-深色.png) | ![R436 真后台](docs/screenshots/R436-真系统后台-UBNT皮与互通菜单.png) |
+
+![R436 界面互通总览](docs/screenshots/R436-界面互通总览.png)
+
+> 闭环：输 IP → 该模式界面 →「系统后台」登录闸 → 真 LuCI 后台（UBNT 皮）→「↩ 返回仿 UBNT 模式界面」→ 根入口。核验与如实边界见 `docs/R436-界面互通与主题可用性核验.md`；清单见 `docs/screenshots/README.md`。
+
+### 🗄 上一版效果图（R416 现行 · 三模式，仅作视觉追溯）
 
 ## 效果图（R416 现行 · 三模式）
 

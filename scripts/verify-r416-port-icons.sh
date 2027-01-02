@@ -29,8 +29,8 @@ chk('sigOf(rows)' in JS,'网口卡仍以整行真值签名（operstate 变化照
 for pkg in ['ztjm-theme-ap','ztjm-theme-wds-master','ztjm-theme-wds-client']:
     mk=rd('package/%s/Makefile'%pkg)
     chk('DEPENDS:=' not in mk and 'PKG_ARCH:=all' in mk,'%s 零运行期包依赖 / noarch'%pkg)
-chk(len([f for f in glob.glob('package/ztjm-theme-common/files/**/*',recursive=True) if os.path.isfile(f)])==8,
-    '共享包 8 文件（合计 11 文件口径不变，图标零新增文件）')
+chk(len([f for f in glob.glob('package/ztjm-theme-common/files/**/*',recursive=True) if os.path.isfile(f)])==12,
+    '共享包 12 文件（R437 增系统更新视图+图标 CSS 2 文件）')
 chk(all('内联网口图标' in rd(p) for p in glob.glob('package/ztjm-theme-*/files/www/luci-static/ztjm/*.htm') if 'portGrid' in rd(p)),
     '3 份模式页网口说明补「按 operstate 真值显示内联网口图标」消歧')
 for f in ['R416-AP界面-深色.png','R416-WDS主界面-深色.png','R416-WDS客界面-深色.png']:

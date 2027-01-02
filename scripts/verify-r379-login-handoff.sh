@@ -13,7 +13,7 @@ LG=修改日志.md
 grep -q 'id="ztjm-login-form"' "$L" && grep -q 'name="redir" value="/cgi-bin/ztjm-entry?admin=1"' "$L"; chk $? "login.htm 前端接管挂钩在位，且 redir 字段保留（护栏锚点 + 原生 submit 兜底）"
 grep -q "fetch('/cgi-bin/luci'" "$L" && grep -q "redirect:'manual'" "$L" && grep -q "credentials:'same-origin'" "$L"; chk $? "fetch 同表单提交 LuCI sysauth（redirect:manual / same-origin），不改服务端鉴权"
 grep -q "location.replace('/cgi-bin/ztjm-entry?admin=1')" "$L"; chk $? "登录成功后前端自己跳显式后台入口，不赌 ucode LuCI redir / Referer"
-grep -q "r.type==='opaqueredirect'||r.status===0||r.status===302" "$L" && grep -q '账号或密码错误，请重试' "$L"; chk $? "仅 302/opaqueredirect 判成功；200 登录失败留本页提示，不跳出去成新回环"
+grep -q "r.type==='opaqueredirect'||r.status===0||r.status===302" "$L" && grep -q '账号或密码错误' "$L"; chk $? "仅 302/opaqueredirect 判成功；200 登录失败留本页提示，不跳出去成新回环"
 grep -q 'window.fetch||!window.FormData' "$L" && grep -q 'f.submit()' "$L"; chk $? "fetch 不可用回退原生 submit（带 redir 兜底）"
 grep -q 'ztjmLuciPathGuard()' "$J" && grep -q "location.pathname !== '/cgi-bin/luci'" "$J" && grep -q "sessionStorage.setItem(k, '1')" "$J"; chk $? "ztjm.js 一次性 /cgi-bin/luci 路径纠偏（挂 requireLogin 开头、只纠一次）"
 grep -q 'ztjmLuciPathGuard();' "$J" && [ "$(grep -c '^\s*function ztjmLuciPathGuard' "$J")" = 1 ]; chk $? "纠偏函数唯一且真被调用（零新增请求/定时器/常驻）"
@@ -75,7 +75,7 @@ async function main(){
   // 形态 2：登录失败 200 + 登录页 → 留本页，不跳出去成回环
   E=env({resp:{type:'basic',status:200}}); vm.runInContext(loginCode,E.ctx); E.form._fn({preventDefault:()=>{}});
   await new Promise(r=>setImmediate(r));
-  chk(E.jumps.length===0&&E.hint.textContent==='账号或密码错误，请重试','实桩 ② 200 登录失败：零跳转 + 明确提示，不形成新回环');
+  chk(E.jumps.length===0&&E.hint.textContent==='账号或密码错误','实桩 ② 200 登录失败：零跳转 + 明确提示，不形成新回环');
   // 形态 3：fetch 不可用 → 不注册监听，回退原生 submit（redir 兜底）
   E=env({fetch:false}); vm.runInContext(loginCode,E.ctx);
   chk(E.form._fn===null,'实桩 ③ fetch 不可用：不接管，浏览器原生 submit 带 redir 兜底');

@@ -165,7 +165,7 @@ chk('Location: /cgi-bin/luci' in adm,
     '实桩 分流（R384）：显式后台意图 ?admin=1 → LuCI sysauth 登录页')
 ok=subprocess.run(['sh',cp],capture_output=True,text=True,
     env=dict(os.environ,HTTP_COOKIE='sysauth_http=stub',QUERY_STRING='admin=1')).stdout
-chk('Location: /luci-static/ztjm/admin.htm' in ok,
+chk('Location: /cgi-bin/luci/' in ok,
     '实桩 分流（R384）：sysauth_http + admin=1 → 系统后台，不卡登录页')
 
 # ---- 4. 文档与不变量 ----

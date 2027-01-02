@@ -42,7 +42,7 @@ for p in PKGS:
     # 页面
     d='package/%s/files/www/luci-static/ztjm/'%p
     mode=rd(d+PAGES[p]); adm=rd(d+'admin.htm')
-    chk(mode.count('/luci-static/ztjm/admin.htm')>=1 and adm.count('/luci-static/ztjm/'+PAGES[p])>=1,
+    chk(mode.count('/cgi-bin/luci/')>=1 and adm.count('/luci-static/ztjm/'+PAGES[p])>=1,
         '%s 模式界面 ↔ 系统后台互相进入'%p)
     chk(BACK[p] in adm and 'data-icon="⚙"' in adm,
         '%s 系统后台侧栏有「%s」'% (p,BACK[p]))
@@ -84,7 +84,7 @@ try:
         env=dict(os.environ); env['QUERY_STRING']='admin=1'
         o2=subprocess.run(['sh',f],capture_output=True,text=True,env=env)
         chk(o2.returncode==0 and 'Status: 302 Found' in o2.stdout
-            and 'Location: /luci-static/ztjm/admin.htm' in o2.stdout
+            and 'Location: /cgi-bin/luci/' in o2.stdout
             and o2.stdout.count('302 Found')==1,
             '%s 入口 CGI admin=1 实桩：一次 302 到系统后台、无回环'%p)
         chk('*admin=1*)' in t and 'QUERY_STRING' in t

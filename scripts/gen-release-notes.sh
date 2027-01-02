@@ -90,9 +90,9 @@ for ext,arr in (('ipk',ipk),('apk',apk)):
         print('::error::下载页生成拒绝：混入历史 ztjm-suite 合包（R405 起不再产出）',file=sys.stderr)
         sys.exit(1)
 PKG_DESC={
- 'ztjm-theme-ap':'AP 接入点模式包：AP 界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 AP，无切换无配置',
- 'ztjm-theme-wds-master':'WDS 主模式包：WDS 主界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 WDS 主',
- 'ztjm-theme-wds-client':'WDS 客户端模式包：WDS 客界面 + 系统后台界面 + 只读取数 + 中文词表，固化为 WDS 客',
+ 'ztjm-theme-ap':'AP 模式包：AP 界面 + 后台，固化为 AP',
+ 'ztjm-theme-wds-master':'WDS 主模式包：WDS 主界面 + 后台，固化为 WDS 主',
+ 'ztjm-theme-wds-client':'WDS 客模式包：WDS 客界面 + 后台，固化为 WDS 客',
 }
 def row(names,fmt):
     if not names: return '- （本次未产出该格式包）\n'
@@ -102,14 +102,22 @@ def row(names,fmt):
         out+='- `%s`%s\n'%(n,('：'+PKG_DESC[p]) if p else '')
     return out
 SUMS=rd(os.path.join(DIST,'SHA256SUMS.txt')).strip()
-NOW=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+def build_time():
+    """发布说明只认编译时间：优先 buildinfo 的 built_at，其次 SOURCE_DATE_EPOCH。"""
+    t = os.environ.get('ZTJM_BUILD_TIME','').strip()
+    if t: return t
+    e = os.environ.get('SOURCE_DATE_EPOCH','').strip()
+    if e.isdigit():
+        return datetime.datetime.fromtimestamp(int(e), datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+BUILD_TIME=build_time()
 LATEST='https://github.com/%s/releases/latest/download/latest-release.json'%REPO
 PAGE='https://github.com/%s/releases/tag/v%s'%(REPO,V)
 
 out=[]
 out.append('# ZTJM 主题 v%s'%V)
 out.append('')
-out.append('> 生成时间：%s ｜ 版本由流水线按运行序号自动递增（主.次.修订），**每次发布版本号都不同**，比数字大小即可判断新旧。'%NOW)
+out.append('> 编译时间：%s ｜ 本次编译版本 **v%s**（流水线自动递增，每次编译都不同，即最新版本），比数字大小即可判断新旧。'%(BUILD_TIME,V))
 out.append('')
 out.append('## 重要的事（先看这里）')
 out.append('')
@@ -123,14 +131,13 @@ out.append('| 安装包签名、验签 | 本次发布**每个包都有签名**�
 out.append('| **装完 IP 变了 / 找不到设备** | **R405 起主题包不改网络配置**，IP / DHCP / NTP / 主机名全部由固件仓出厂固化；管理地址与电脑同段设置请查对应固件仓的模式配置说明 |')
 out.append('| **默认密码** | 口令与 `shadow` hash 由固件仓编译期固化，主题包不碰 `/etc/shadow`、不提示改密、不写口令；输 admin 报密码错误时，TTL 下 `grep \'^root:\' /etc/shadow` 只能看 hash/状态（查不到明文），临时用 `passwd` 重设即可，根修见 `firmware-integration/R420-口令与sysauth登录链意见.md` |')
 out.append('| **后台到底是哪个（R410）** | **本页（ZTJM 系统后台）就是唯一的 OpenWrt 高级后台**，整页仿 UBNT 界面；六页签即全部，**没有第二个后台**、没有原生 LuCI 皮入口、没有模式切换 |')
-out.append('| **补丁版本 / R4xx 编号怎么分** | 版本 = 流水线自动递增的 `v1.0.x`（比数字判新旧）；`R4xx` 只是主题仓补记轮次，现行补记到 R431，**不是 406、也不代表包版本**；三套编号互不套用 |')
-out.append('| **补丁包交付** | 主题仓补丁包为**累计模式**：出包前核验未上传轮次，叠加进最后一次唯一累计补丁包，**只传这一个即可** |')
 out.append('| **装到已开机的系统（R408 一次性安装）** | 下载**一个**对应模式包与本页 `ztjm-install-offline.sh` 放进 `/tmp`，`sh /tmp/ztjm-install-offline.sh /tmp/<模式包>` 一次成功：自动识别 ipk/apk、apk 预置信任锚+停源、opkg 零参数零 clash、装后自检 11 文件与 13 段取数，**不改任何配置**。装完开 `http://<设备IP>/ztjm.html` 进界面 |')
 out.append('| **显示值 / 防白屏 / TTL** | 界面只显示 `ztjm-data` 读本机的 13 段真值，缺值显示 `--`，绝不补演示值；取数双路径、根入口分流目标可达兜底（缺页出可读页），**普通系统装完正常显示主题界面不白屏**。**TTL 线串口登录属固件仓/系统层，主题仓不修改** |')
 out.append('| **不同主芯片** | `PKGARCH=all` 纯文本包，不绑芯片、零内核模块；无线模式与驱动由固件仓决定，主题包只做界面展示 |')
 out.append('| **配置与 160MHz 表述** | **R405 起主题包不打包 `/etc/config/ztjm`、不写 uci、不做驱动适配**；无线国家码、频宽、信道、时区、IP、主机名全部由固件仓出厂固化 |')
 out.append('| **21.02 用户下哪个包** | **下 `.ipk` 用 `opkg install`，不要下 `.apk`**：21.02（5.4.164 / QSDK 11.5）与 24.10 同属 opkg 线；按自己固件的模式选对应 `ztjm-theme-*` 包 |')
 out.append('| 看这次更新了啥 | 下面「这次更新了什么」只列**本次 + 上一次**两轮修复了什么；完整历轮见 `docs/更新日志-完整历史.md`（随累计包更新） |')
+out.append('| **补丁版本 / R4xx 编号怎么分** | 版本 = 流水线自动递增的 `v1.0.x`（比数字判新旧）；`R4xx` 只是主题仓补记轮次，**不是 406、也不代表包版本** |')
 out.append('| 比新旧、拉最新 | 比版本号数字；固定清单 `latest-release.json` 永远指向本次发布，`mode_packages` 列三个模式包名，`recommended` 按模式给资产名，`single_package=false` |')
 out.append('')
 out.append('## 🔴 安装前须知：需要什么依赖 / 插件（R367）')

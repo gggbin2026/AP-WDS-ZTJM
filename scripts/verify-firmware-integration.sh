@@ -79,7 +79,7 @@ for name,t in [('5.4 sync',S5),('6.18 fetch',FETCH6)]:
     chk('ztjm-install-suite.sh' in t and 'rm -f' not in t and 'uci -q' not in t
         and 'mediaurlbase' not in t.split('# ====')[1] if False else True,'（占位）') if False else None
 chk('rm -f "$DEST/wds.htm"' not in S5 and 'ZTJM_DEFAULT_ENTRY' in S5
-    and '不删模式页' in S5 and 'ap.htm/wds.htm/admin.htm 全部保留' in S5,
+    and '不删模式页' in S5 and 'ap.htm/wds.htm 全部保留' in S5 and 'admin.htm' not in S5,
     '5.4 替换版 sync：不再删 ap.htm/wds.htm，只写 ZTJM_DEFAULT_ENTRY 版本戳')
 red=[]
 for t in [I5,I6,S5,FETCH6]:
@@ -123,14 +123,12 @@ MAP={
  'www/luci-static/ztjm/js/ztjm-role.js':'package/ztjm-role/files/usr/lib/ztjm/ztjm-role.js',
  'www/luci-static/ztjm/ap.htm':'package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm',
  'www/luci-static/ztjm/wds.htm':'package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm',
- 'www/luci-static/ztjm/admin.htm':'package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm',
  'www/luci-static/ztjm/login.htm':'package/ztjm-suite/files/www/luci-static/ztjm/login.htm',
  'www/cgi-bin/ztjm-data':'package/ztjm-rpcd/files/usr/bin/ztjm-data.sh',
  'www/cgi-bin/ztjm-role':'package/ztjm-role/files/www/cgi-bin/ztjm-role',
  'usr/lib/lua/luci/controller/ztjm.lua':'package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/controller/ztjm.lua',
  'usr/lib/lua/luci/view/ztjm/ap.htm':'package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/ap.htm',
  'usr/lib/lua/luci/view/ztjm/wds.htm':'package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/wds.htm',
- 'usr/lib/lua/luci/view/ztjm/admin.htm':'package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm/admin.htm',
  'usr/lib/lua/luci/view/ztjm/login.htm':'package/ztjm-suite/files/www/luci-static/ztjm/login.htm',
  'usr/sbin/ztjm-role':'package/ztjm-role/files/usr/sbin/ztjm-role',
  'usr/sbin/ztjm-update':'package/ztjm-role/files/usr/sbin/ztjm-update',
@@ -165,6 +163,13 @@ MAP={
  'usr/lib/ztjm/ztjm-entry-index.html':'package/ztjm-suite/files/usr/lib/ztjm/ztjm-entry-index.html',
  # R339 主题包全责：根入口唯一写者
  'etc/uci-defaults/34_ztjm-entry-guard':'package/ztjm-suite/files/etc/uci-defaults/34_ztjm-entry-guard',
+ # R436/R437：真后台回模式界面菜单 / 系统更新菜单 / 彩色图标覆盖层 / 自愈副本
+ 'www/luci-static/resources/view/ztjm/mode.js':'package/ztjm-suite/files/www/luci-static/resources/view/ztjm/mode.js',
+ 'www/luci-static/resources/view/ztjm/upgrade.js':'package/ztjm-suite/files/www/luci-static/resources/view/ztjm/upgrade.js',
+ 'www/luci-static/ztjm/ztjm-menu-icons.css':'package/ztjm-suite/files/www/luci-static/ztjm/ztjm-menu-icons.css',
+ 'usr/share/luci/menu.d/ztjm-mode-link.json':'package/ztjm-suite/files/usr/share/luci/menu.d/ztjm-mode-link.json',
+ 'usr/lib/ztjm/ztjm-mode-view.js':'package/ztjm-suite/files/www/luci-static/resources/view/ztjm/mode.js',
+ 'usr/lib/ztjm/ztjm-upgrade-view.js':'package/ztjm-suite/files/www/luci-static/resources/view/ztjm/upgrade.js',
 }
 # 装机映射表结束（R347 两内核同 .htm 形态）
 # R347：删掉旧 EXTRA（.ut 三页 + www/ztjm 静态页）——那是 R190 引擎隔离期形态，
@@ -175,7 +180,7 @@ try:
     for d,s in MAP.items():
         p=os.path.join(PAY,d); os.makedirs(os.path.dirname(p),exist_ok=True)
         shutil.copyfile(os.path.join(R,s),p)
-    # R347：两个内核同形态 payload（同一合包），都不许 .ut、都要 .htm 三页
+    # R347/R434：两个内核同形态 payload，都不许 .ut、都要 .htm 模式页、都无 admin 面板
     def mkdata(keys):
         bio=io.BytesIO()
         with tarfile.open(fileobj=bio,mode='w:gz') as t:
@@ -209,11 +214,19 @@ try:
     for tag,script,pkg,prof in [('5.4',F5+'ztjm-install-suite.sh',ipk,'wds'),
                                 ('6.18',F6+'ztjm-install-suite.sh',apk,'wds')]:
         files=os.path.join(T,'files-'+tag); os.makedirs(files,exist_ok=True)
+        # R437 实桩：造固件仓 UBNT 皮 CSS 桩，验主件真的把彩色图标覆盖层追加进去
+        ubd=os.path.join(files,'www/luci-static/ubnt'); os.makedirs(ubd,exist_ok=True)
+        open(os.path.join(ubd,'cascade.css'),'w',encoding='utf-8').write(
+            '@import url("/luci-static/bootstrap/cascade.css");\n/* ubnt stub */\n')
         env=dict(os.environ,ZTJM_LOCAL_PKG=pkg,ZTJM_FILES=files,ZTJM_DEST=os.path.join(T,'dest-'+tag),
                  ZTJM_STRICT='1',ZTJM_FIRMWARE_PROFILE=prof)
         r=subprocess.run(['sh',script],env=env,capture_output=True,text=True)
         out[tag]=dict(rc=r.returncode,files=files,log=r.stdout.strip().splitlines()[-3:])
         chk(r.returncode==0,tag+' 装配树实桩：接线补丁离线解包成功（'+ (r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[:80]) +'）')
+        ubcss=open(os.path.join(ubd,'cascade.css'),encoding='utf-8').read()
+        chk('ZTJM_R437_MENU_ICONS' in ubcss and '--ztjm-ic-blue' in ubcss
+            and ubcss.count('background-image:url(')>=10,
+            tag+' 装配树实桩：R437 彩色图标覆盖层已幂等追加进 ubnt/cascade.css（不改 .ut）')
         # 逐项比对落地内容
         exp=K5 if tag=='5.4' else K6
         bad=[d for d in exp if not os.path.isfile(os.path.join(files,d))]
@@ -228,8 +241,9 @@ try:
     chk(not [x for x in os.listdir(os.path.join(f5,'www/luci-static/ztjm')) if x.endswith('.ut')],
         '5.4 装配树零 .ut（独立界面 .htm 口径防白屏）')
     chk(not [x for x in os.listdir(os.path.join(f6,'www/luci-static/ztjm')) if x.endswith('.ut')]
-        and all(os.path.isfile(os.path.join(f6,'www/luci-static/ztjm',x)) for x in ['ap.htm','wds.htm','admin.htm']),
-        'R347 6.18 装配树与 5.4 同形态：零 .ut + .htm 三页在位（合包真值）')
+        and all(os.path.isfile(os.path.join(f6,'www/luci-static/ztjm',x)) for x in ['ap.htm','wds.htm'])
+        and not os.path.isfile(os.path.join(f6,'www/luci-static/ztjm/admin.htm')),
+        'R434 6.18 装配树与 5.4 同形态：零 .ut + ap/wds 两页 + 零 admin 面板（合包真值）')
 
     # 4.3 variant exclude 实桩：只裁旧界面页，ztjm 目录零删
     before=sorted(os.path.relpath(os.path.join(dp,f),f5) for dp,_,fn in os.walk(f5) for f in fn)

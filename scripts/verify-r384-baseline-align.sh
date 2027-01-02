@@ -67,10 +67,10 @@ try:
     chk(go('',role='client')[0]=='/luci-static/ztjm/wds.htm','实桩 WDS 客裸根 → wds.htm（IP .242）')
     chk(go('',qs='admin=1')[0]=='/cgi-bin/luci' and os.path.isfile(ST+'/login-pending'),
         '实桩 显式后台意图 ?admin=1 未登录 → LuCI 登录页 + login-pending')
-    chk(go('sysauth_http=stub')[0]=='/luci-static/ztjm/admin.htm'
+    chk(go('sysauth_http=stub')[0]=='/cgi-bin/luci/'
         and not os.path.isfile(ST+'/login-pending'),
         '实桩 登录回流 → 系统后台（标记消费，不弹回 AP，无循环）')
-    chk(go('sysauth_http=stub',qs='admin=1')[0]=='/luci-static/ztjm/admin.htm',
+    chk(go('sysauth_http=stub',qs='admin=1')[0]=='/cgi-bin/luci/',
         '实桩 sysauth_http(HttpOnly) + admin=1 → 直达后台')
 finally: shutil.rmtree(T,ignore_errors=True)
 # ---- 4. 6.18 语义矩阵 / 不变量 ----

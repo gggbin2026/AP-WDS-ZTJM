@@ -1,0 +1,25 @@
+{
+  "admin/ztjm": {
+    "title": "ZTJM 运行界面",
+    "order": 5,
+    "action": {
+      "type": "firstchild"
+    }
+  },
+  "admin/ztjm/mode": {
+    "title": "↩ 返回仿 UBNT 模式界面",
+    "order": 5,
+    "action": {
+      "type": "view",
+      "path": "ztjm/mode"
+    }
+  },
+  "admin/ztjm/upgrade": {
+    "title": "⬆ 系统更新（刷写固件）",
+    "order": 4,
+    "action": {
+      "type": "view",
+      "path": "ztjm/upgrade"
+    }
+  }
+}

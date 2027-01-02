@@ -172,9 +172,9 @@ exit 0
     chk(l=='/luci-static/ztjm/ap.htm' and l!='/cgi-bin/luci',
         '实桩 B sysauth_http 已登录 → 不 302 回登录页，按 chosen 落 AP 界面')
     l,o=go(cookie='sysauth_http=stub',qs='admin=1')
-    chk(l=='/luci-static/ztjm/admin.htm','实桩 B sysauth_http + ?admin=1 → 系统后台')
+    chk(l=='/cgi-bin/luci/','实桩 B sysauth_http + ?admin=1 → 系统后台')
     go(cookie='',qs='admin=1'); l,o=go(cookie='sysauth_http=stub',ref='')
-    chk(l=='/luci-static/ztjm/admin.htm',
+    chk(l=='/cgi-bin/luci/',
         '实桩 B R384 sysauth_http + Referer 断链 → login-pending 落系统后台（不循环）')
 
     # ---- 9. 实桩 C：dhcp 残留回落（假 uci / ip） ----

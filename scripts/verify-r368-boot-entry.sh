@@ -76,9 +76,9 @@ try:
     cases=[
       ('裸输根 IP：chosen+ap 按口径进 AP 界面',True,'ap','','', '/luci-static/ztjm/ap.htm'),
       ('裸输根 IP：chosen+master 进 WDS 界面',True,'master','','', '/luci-static/ztjm/wds.htm'),
-      ('显式后台入口 ?admin=1 → 后台',True,'ap','admin=1','', '/luci-static/ztjm/admin.htm'),
-      ('登录回流 referer=cgi-bin/luci → 后台',True,'ap','','http://x/cgi-bin/luci', '/luci-static/ztjm/admin.htm'),
-      ('登录回流 referer=login.htm → 后台',True,'ap','','http://x/luci-static/ztjm/login.htm', '/luci-static/ztjm/admin.htm'),
+      ('显式后台入口 ?admin=1 → 后台',True,'ap','admin=1','', '/cgi-bin/luci/'),
+      ('登录回流 referer=cgi-bin/luci → 后台',True,'ap','','http://x/cgi-bin/luci', '/cgi-bin/luci/'),
+      ('登录回流 referer=login.htm → 后台',True,'ap','','http://x/luci-static/ztjm/login.htm', '/cgi-bin/luci/'),
       ('R384 首刷无 chosen → 默认 AP 界面',False,'ap','','', '/luci-static/ztjm/ap.htm'),
     ]
     for nm,ch,ro,qs,ref,want in cases:
@@ -94,8 +94,8 @@ try:
         'R384 实桩 显式后台意图 ?admin=1 未登录 → LuCI sysauth 登录页')
     for pg in ['ap','wds','admin']: os.remove(WWW+'/luci-static/ztjm/'+pg+'.htm')
     rc,loc,out=go()
-    chk(rc==0 and 'ZTJM 界面资源未就绪' in out and '重新分流' in out
-        and (loc=='' or loc=='/luci-static/ztjm/admin.htm'),
+    chk(rc==0 and 'ZTJM 界面资源未就绪' in out and '返回首页' in out
+        and (loc=='' or loc=='/cgi-bin/luci/'),
         'R368 实桩 三页全缺 → 200 可读兜底页，不白屏、不 302 到 404')
 
     # ---- 3. uci-defaults 实桩：假 uci 真跑 LAN 基线块 ----

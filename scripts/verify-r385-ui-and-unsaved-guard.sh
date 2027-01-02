@@ -133,7 +133,7 @@ try:
     chk(go('',role='client')[0]=='/luci-static/ztjm/wds.htm','实桩 后台改 WDS 客 + 重启后输 IP → WDS 界面（IP .242）')
     chk(go('',role='ap')[0]=='/luci-static/ztjm/ap.htm','实桩 切回 AP + 重启后输 IP → AP 界面')
     chk(go('',qs='admin=1')[0]=='/cgi-bin/luci','实桩 点系统后台/高级后台未登录 → 一次 LuCI 登录页')
-    chk(go('sysauth_http=stub',qs='admin=1')[0]=='/luci-static/ztjm/admin.htm',
+    chk(go('sysauth_http=stub',qs='admin=1')[0]=='/cgi-bin/luci/',
         '实桩 6.18 sysauth_http(HttpOnly) 登录后 → 系统后台')
 finally: shutil.rmtree(T,ignore_errors=True)
 # ---- 7. 文档与不变量 ----

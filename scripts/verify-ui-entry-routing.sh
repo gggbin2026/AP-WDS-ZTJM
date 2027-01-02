@@ -145,7 +145,7 @@ try:
         'R384 实桩 显式后台意图 ?admin=1 未登录 → LuCI 登录页 + login-pending 标记')
     ok=subprocess.run(['sh',p],capture_output=True,text=True,
         env=dict(os.environ,HTTP_COOKIE='sysauth_http=stub',QUERY_STRING='admin=1')).stdout
-    chk('Location: /luci-static/ztjm/admin.htm' in ok and not os.path.isfile(STATE+'/login-pending'),
+    chk('Location: /cgi-bin/luci/' in ok and not os.path.isfile(STATE+'/login-pending'),
         'R384 实桩 sysauth_http + admin=1 → 系统后台（标记已消费，不循环）')
     # 入口页 meta → CGI → 目标页 → 目标页侧栏可回后台且无对方入口
     m=re.search(r'url=(/cgi-bin/ztjm-entry)',IDX)
@@ -153,11 +153,11 @@ try:
     go(True,'ap')
     target=R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/ap.htm'
     t=rd(target)
-    chk('admin.htm' in t and 'wds.htm' not in t,
+    chk('/cgi-bin/luci/' in t and 'wds.htm' not in t,
         '实桩 AP 目标页：可进系统后台、零 WDS 按钮（互换只能经后台）')
     go(True,'master')
     t=rd(R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/wds.htm')
-    chk('admin.htm' in t and 'ap.htm' not in t,
+    chk('/cgi-bin/luci/' in t and 'ap.htm' not in t,
         '实桩 WDS 目标页：可进系统后台、零 AP 按钮（互换只能经后台）')
     t=rd(R+'/package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/admin.htm')
     chk('ap.htm' in t and 'wds.htm' in t and 'data-ztjm-role="ap"' in t,

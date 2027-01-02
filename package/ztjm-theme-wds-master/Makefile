@@ -44,6 +44,7 @@ endef
 define Package/ztjm-theme-wds-master/install
 	$(INSTALL_DIR) $(1)/www/luci-static/ztjm/css $(1)/www/luci-static/ztjm/js
 	$(INSTALL_DIR) $(1)/www/cgi-bin $(1)/usr/lib/ztjm $(1)/etc/ztjm/i18n $(1)/usr/share/luci/menu.d
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/ztjm
 	# R405：视觉与只读取数资源来自共享源码树（三个模式包同一份真值，避免分叉）
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css $(1)/www/luci-static/ztjm/css/cascade.css
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js $(1)/www/luci-static/ztjm/js/ztjm.js
@@ -53,10 +54,14 @@ define Package/ztjm-theme-wds-master/install
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/usr/lib/ztjm/ztjm-entry-index.html $(1)/usr/lib/ztjm/ztjm-entry-index.html
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/etc/ztjm/i18n/zh-cn.json $(1)/etc/ztjm/i18n/zh-cn.json
 	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/usr/share/luci/menu.d/ztjm-zh-cn.json $(1)/usr/share/luci/menu.d/ztjm-zh-cn.json
-	# R405：模式界面页 + 系统后台页（本包专属，只与彼此互相进入）
+	# R436：真后台「返回仿 UBNT 模式界面」菜单 + 重定向视图（零接口/零面板）
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/usr/share/luci/menu.d/ztjm-mode-link.json $(1)/usr/share/luci/menu.d/ztjm-mode-link.json
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/www/luci-static/resources/view/ztjm/mode.js $(1)/www/luci-static/resources/view/ztjm/mode.js
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/www/luci-static/resources/view/ztjm/upgrade.js $(1)/www/luci-static/resources/view/ztjm/upgrade.js
+	$(INSTALL_DATA) $(TOPDIR)/package/ztjm/ztjm-theme-common/files/www/luci-static/ztjm/ztjm-menu-icons.css $(1)/www/luci-static/ztjm/ztjm-menu-icons.css
+	# R434：只装模式界面页；系统后台走 /cgi-bin/luci/ 真 LuCI，无独立面板
 	$(INSTALL_DATA) ./files/www/luci-static/ztjm/wds.htm $(1)/www/luci-static/ztjm/wds.htm
-	$(INSTALL_DATA) ./files/www/luci-static/ztjm/admin.htm $(1)/www/luci-static/ztjm/admin.htm
-	# R405：根入口 CGI 按包固化分流，不读角色、不做登录闸、不写 uci 配置
+		# R405：根入口 CGI 按包固化分流，不读角色、不做登录闸、不写 uci 配置
 	$(INSTALL_BIN) ./files/www/cgi-bin/ztjm-entry $(1)/www/cgi-bin/ztjm-entry
 	# R393 口径延续：不装机 /www/index.html（由 luci-base 提供，装会触发 clash）；
 	#   固件仓把 uhttpd.main.index_page 设为 ztjm.html 即可进本包界面。

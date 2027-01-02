@@ -28,11 +28,10 @@
     <nav class="uf-crumb">无线 / <b>桥接状态</b></nav>
   </div>
   <div class="uf-top-r">
-    <button class="cfg-dirty" type="button" data-cfg-dirty title="未保存的配置修改，点击前往保存">未保存 0 条</button>
     <button class="theme-toggle" type="button" data-theme-toggle title="切换深浅色" aria-label="切换深浅色">☾</button>
     <div class="dev-caps"><span class="dev-cap" data-dev-cap>AP 在线</span></div>
     <!-- R364：AP 界面与 WDS 界面之间零按钮。这里只留本页模式的只读状态徽章，
-         不放 WDS 主/客户端切换按钮；模式切换只在系统后台「切换模式」页签进行。 -->
+         不放 WDS 主/客户端切换按钮；模式由固件角色真值决定，界面不提供跨模式按钮。 -->
     <div class="uf-segmented" role="group" aria-label="运行模式">
       <span class="uf-seg is-on" data-mode-pill="AP" aria-pressed="true">AP</span>
     </div>
@@ -40,7 +39,7 @@
   </div>
 </header>
 
-<!-- R357 默认密码持久提示：三项独立真值，未改哪项一直显示哪项；不可关闭、去修改直达后台 -->
+<!-- R357 默认密码持久提示：三项独立真值，未改哪项一直显示哪项；不可关闭、去修改直达真系统后台（LuCI） -->
 <div class="pwd-guard" data-pwd-guard hidden role="alert">
   <div class="pwd-guard-h"><b>⚠ 请及时修改默认密码</b><span class="pwd-guard-count" data-pwd-count></span></div>
   <div class="pwd-guard-list">
@@ -50,7 +49,7 @@
   </div>
   <div class="pwd-guard-a">
     <span class="uf-hint">出厂默认密码存在风险；未修改前本提示会一直显示。</span>
-    <button class="uf-btn uf-btn-sm" type="button" data-pwd-go>去修改</button>
+    <a class="uf-btn uf-btn-sm" href="/cgi-bin/ztjm-entry?admin=1">去系统后台修改</a>
   </div>
 </div>
 
@@ -58,7 +57,7 @@
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/ap.htm" class="is-on" data-icon="▣">AP 接入点</a>
-    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙" title="系统后台（含切换模式与高级设置，已合并为一个入口）">系统后台</a>
+    <a href="/cgi-bin/ztjm-entry?admin=1" data-icon="⚙" title="系统后台：先过 LuCI 标准登录，再进真 OpenWrt 后台（仿 UBNT 皮）">系统后台</a>
     <!-- ===== R327 统一组件②：工具按钮，全项目只此一套（仅保留 3 个真实可用工具，上下铺开） ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">工具</div>
@@ -103,7 +102,7 @@
     </section>
     <section class="uf-card dev-flow">
       <div class="dev-flow-h">
-        <h3 class="uf-card-h">实时流量 <span class="uf-hint">随同一次响应刷新 · 网桥/WAN 累计字节增量</span></h3>
+        <h3 class="uf-card-h">实时流量 <span class="uf-hint">随同一次响应刷新</span></h3>
         <div class="dev-legend"><span class="dl">下载</span><span class="ul">上传</span></div>
         <div class="flow-nums">
           <span class="flow-num" data-dir="dl"><b data-traffic="dl">--</b><small>Mbps 下载</small></span>
@@ -125,7 +124,7 @@
 
     <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
     <section class="uf-card dev-sysstat">
-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
+      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新</span></h3>
       <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
            三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
       <div class="gauge-grid">
@@ -233,7 +232,7 @@
           <span class="cl-badge is-on">在线 <b data-cl-on>--</b></span>
           <span class="cl-badge">离线 <b data-cl-off>--</b></span>
         </span>
-        <span class="uf-hint cl-hint">实时刷新 · 上下滑动查看</span>
+        
       </div>
       <div class="uf-scroll uf-scroll-10 uf-scroll-users" data-cl-scroll>
       <table class="uf-tb cl-tb"><thead><tr>

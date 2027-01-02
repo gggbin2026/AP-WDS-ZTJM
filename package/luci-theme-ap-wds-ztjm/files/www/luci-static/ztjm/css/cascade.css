@@ -577,6 +577,10 @@ html[data-theme="light"] .ztjm-login{box-shadow:0 18px 60px rgba(31,35,40,.10)}
 .lg-submit{display:block;width:100%;min-height:46px;border:0;border-radius:8px;
   background:var(--uf-login);color:var(--uf-on);font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.06em}
 .lg-submit:hover{background:var(--uf-login-hover)}
+/* R436：已有 LuCI 会话时从登录页直接回真后台（纯静态链接，sysauth 仍由 LuCI 把关） */
+.lg-direct{display:block;margin:14px 0 16px;font-size:13px;color:var(--uf-tx2);
+  text-decoration:none;text-align:center}
+.lg-direct:hover{color:var(--uf-login);text-decoration:underline}
 .lg-forget{display:block;margin:12px 0 20px;font-size:13px;color:var(--uf-tx2);
   text-decoration:none;text-align:right}
 .lg-foot{border-top:1px solid var(--uf-line);padding-top:16px;font-size:13px;color:var(--uf-tx2)}

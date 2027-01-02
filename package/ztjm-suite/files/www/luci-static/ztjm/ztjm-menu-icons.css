@@ -1,0 +1,219 @@
+/* R437 · 真系统后台（UBNT 皮）左侧竖排菜单彩色图标覆盖层
+   复刻用户 R182 给的「6 枚图标」口径：20x20 彩色圆角小方块 + 白色线性图标，
+   一项一色一图标；浅色底同样可辨（方块自带底色，不靠背景对比）。
+   纯 CSS 覆盖层：只追加到固件仓 ubnt/cascade.css 末尾，不改任何 .ut / .htm 模板、
+   不写 uci、不注册包、不新增请求/定时器/接口；sysupgrade 保留配置后由 keep.d 带回来。
+   选择器覆盖 UBNT 皮通用左侧菜单容器（aside/nav/.menu/#mainmenu/.sidebar-list 等）。 */
+:root{
+  --ztjm-ic-blue:#2f7bff; --ztjm-ic-green:#22c55e; --ztjm-ic-cyan:#0ea5e9;
+  --ztjm-ic-orange:#f97316; --ztjm-ic-teal:#06b6d4; --ztjm-ic-purple:#8b5cf6;
+  --ztjm-ic-amber:#f59e0b; --ztjm-ic-red:#ef4444; --ztjm-ic-mint:#3ddc97;
+  --ztjm-ic-idle:#334861;
+}
+/* 基础：任何左侧菜单链接先给一枚低饱和方块，避免「一排纯文字太素」 */
+aside a,
+nav a,
+.menu a,
+.sidebar-list a,
+#menubar a,
+.main > .menu a,
+#mainmenu > li > a,
+ul.nav a,
+.side a,
+.navigation-sublink{
+  display:flex !important;align-items:center !important;gap:10px !important;
+}
+aside a::before,
+nav a::before,
+.menu a::before,
+.sidebar-list a::before,
+#menubar a::before,
+.main > .menu a::before,
+#mainmenu > li > a::before,
+ul.nav a::before,
+.side a::before,
+.navigation-sublink::before{
+  content:"" !important;flex:0 0 20px !important;width:20px !important;height:20px !important;
+  border-radius:5px !important;background-color:var(--ztjm-ic-idle) !important;
+  background-position:center !important;background-repeat:no-repeat !important;
+  background-size:13px 13px !important;background-image:none !important;
+  box-shadow:0 1px 3px rgba(0,0,0,.22) !important;
+}
+/* 单项：不同颜色 + 不同图标（按 LuCI 菜单 href 真值映射，零 JS / 零 DOM 注入）
+   通用 admin/system、admin/network 排前，具体子页排后覆盖，避免同特异性后者盖掉具体图标 */
+aside a[href*="admin/status"]::before,
+nav a[href*="admin/status"]::before,
+.menu a[href*="admin/status"]::before,
+.sidebar-list a[href*="admin/status"]::before,
+#menubar a[href*="admin/status"]::before,
+.main > .menu a[href*="admin/status"]::before,
+#mainmenu > li > a[href*="admin/status"]::before,
+ul.nav a[href*="admin/status"]::before,
+.side a[href*="admin/status"]::before,
+.navigation-sublink[href*="admin/status"]::before{
+  background-color:var(--ztjm-ic-blue) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='15' height='15' rx='3'/%3E%3Cpath d='M6 13v-2M10 13V8M14 13V6'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/system"]::before,
+nav a[href*="admin/system"]::before,
+.menu a[href*="admin/system"]::before,
+.sidebar-list a[href*="admin/system"]::before,
+#menubar a[href*="admin/system"]::before,
+.main > .menu a[href*="admin/system"]::before,
+#mainmenu > li > a[href*="admin/system"]::before,
+ul.nav a[href*="admin/system"]::before,
+.side a[href*="admin/system"]::before,
+.navigation-sublink[href*="admin/system"]::before{
+  background-color:var(--ztjm-ic-orange) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='3.2'/%3E%3Cpath d='M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/network"]::before,
+nav a[href*="admin/network"]::before,
+.menu a[href*="admin/network"]::before,
+.sidebar-list a[href*="admin/network"]::before,
+#menubar a[href*="admin/network"]::before,
+.main > .menu a[href*="admin/network"]::before,
+#mainmenu > li > a[href*="admin/network"]::before,
+ul.nav a[href*="admin/network"]::before,
+.side a[href*="admin/network"]::before,
+.navigation-sublink[href*="admin/network"]::before{
+  background-color:var(--ztjm-ic-purple) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='4' r='2'/%3E%3Ccircle cx='4' cy='15' r='2'/%3E%3Ccircle cx='16' cy='15' r='2'/%3E%3Cpath d='M10 6v3M9 9H5.5v4M11 9h3.5v4'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/system/flash"]::before,
+nav a[href*="admin/system/flash"]::before,
+.menu a[href*="admin/system/flash"]::before,
+.sidebar-list a[href*="admin/system/flash"]::before,
+#menubar a[href*="admin/system/flash"]::before,
+.main > .menu a[href*="admin/system/flash"]::before,
+#mainmenu > li > a[href*="admin/system/flash"]::before,
+ul.nav a[href*="admin/system/flash"]::before,
+.side a[href*="admin/system/flash"]::before,
+.navigation-sublink[href*="admin/system/flash"]::before{
+  background-color:var(--ztjm-ic-amber) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V4M6.5 7.5 10 4l3.5 3.5'/%3E%3Cpath d='M3 13.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/system/attendedsysupgrade"]::before,
+nav a[href*="admin/system/attendedsysupgrade"]::before,
+.menu a[href*="admin/system/attendedsysupgrade"]::before,
+.sidebar-list a[href*="admin/system/attendedsysupgrade"]::before,
+#menubar a[href*="admin/system/attendedsysupgrade"]::before,
+.main > .menu a[href*="admin/system/attendedsysupgrade"]::before,
+#mainmenu > li > a[href*="admin/system/attendedsysupgrade"]::before,
+ul.nav a[href*="admin/system/attendedsysupgrade"]::before,
+.side a[href*="admin/system/attendedsysupgrade"]::before,
+.navigation-sublink[href*="admin/system/attendedsysupgrade"]::before{
+  background-color:var(--ztjm-ic-amber) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V4M6.5 7.5 10 4l3.5 3.5'/%3E%3Cpath d='M3 13.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/network/wireless"]::before,
+nav a[href*="admin/network/wireless"]::before,
+.menu a[href*="admin/network/wireless"]::before,
+.sidebar-list a[href*="admin/network/wireless"]::before,
+#menubar a[href*="admin/network/wireless"]::before,
+.main > .menu a[href*="admin/network/wireless"]::before,
+#mainmenu > li > a[href*="admin/network/wireless"]::before,
+ul.nav a[href*="admin/network/wireless"]::before,
+.side a[href*="admin/network/wireless"]::before,
+.navigation-sublink[href*="admin/network/wireless"]::before{
+  background-color:var(--ztjm-ic-green) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a12 12 0 0 1 14 0M5.5 10.8a8 8 0 0 1 9 0M8 13.5a4 4 0 0 1 4 0'/%3E%3Ccircle cx='10' cy='16.3' r='1' fill='%23ffffff' stroke='none'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/network/network"]::before,
+nav a[href*="admin/network/network"]::before,
+.menu a[href*="admin/network/network"]::before,
+.sidebar-list a[href*="admin/network/network"]::before,
+#menubar a[href*="admin/network/network"]::before,
+.main > .menu a[href*="admin/network/network"]::before,
+#mainmenu > li > a[href*="admin/network/network"]::before,
+ul.nav a[href*="admin/network/network"]::before,
+.side a[href*="admin/network/network"]::before,
+.navigation-sublink[href*="admin/network/network"]::before{
+  background-color:var(--ztjm-ic-cyan) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='15' height='10' rx='2'/%3E%3Ccircle cx='6' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='10' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='14' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/network/switch"]::before,
+nav a[href*="admin/network/switch"]::before,
+.menu a[href*="admin/network/switch"]::before,
+.sidebar-list a[href*="admin/network/switch"]::before,
+#menubar a[href*="admin/network/switch"]::before,
+.main > .menu a[href*="admin/network/switch"]::before,
+#mainmenu > li > a[href*="admin/network/switch"]::before,
+ul.nav a[href*="admin/network/switch"]::before,
+.side a[href*="admin/network/switch"]::before,
+.navigation-sublink[href*="admin/network/switch"]::before{
+  background-color:var(--ztjm-ic-cyan) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='15' height='10' rx='2'/%3E%3Ccircle cx='6' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='10' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='14' cy='10' r='.9' fill='%23ffffff' stroke='none'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/services"]::before,
+nav a[href*="admin/services"]::before,
+.menu a[href*="admin/services"]::before,
+.sidebar-list a[href*="admin/services"]::before,
+#menubar a[href*="admin/services"]::before,
+.main > .menu a[href*="admin/services"]::before,
+#mainmenu > li > a[href*="admin/services"]::before,
+ul.nav a[href*="admin/services"]::before,
+.side a[href*="admin/services"]::before,
+.navigation-sublink[href*="admin/services"]::before{
+  background-color:var(--ztjm-ic-teal) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h12M4 10h12M4 14h8'/%3E%3Ccircle cx='15.5' cy='14' r='2'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/package-manager"]::before,
+nav a[href*="admin/package-manager"]::before,
+.menu a[href*="admin/package-manager"]::before,
+.sidebar-list a[href*="admin/package-manager"]::before,
+#menubar a[href*="admin/package-manager"]::before,
+.main > .menu a[href*="admin/package-manager"]::before,
+#mainmenu > li > a[href*="admin/package-manager"]::before,
+ul.nav a[href*="admin/package-manager"]::before,
+.side a[href*="admin/package-manager"]::before,
+.navigation-sublink[href*="admin/package-manager"]::before{
+  background-color:var(--ztjm-ic-purple) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z'/%3E%3Cpath d='M3 6.5 10 10l7-3.5M10 10v7'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/software"]::before,
+nav a[href*="admin/software"]::before,
+.menu a[href*="admin/software"]::before,
+.sidebar-list a[href*="admin/software"]::before,
+#menubar a[href*="admin/software"]::before,
+.main > .menu a[href*="admin/software"]::before,
+#mainmenu > li > a[href*="admin/software"]::before,
+ul.nav a[href*="admin/software"]::before,
+.side a[href*="admin/software"]::before,
+.navigation-sublink[href*="admin/software"]::before{
+  background-color:var(--ztjm-ic-purple) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z'/%3E%3Cpath d='M3 6.5 10 10l7-3.5M10 10v7'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/ztjm"]::before,
+nav a[href*="admin/ztjm"]::before,
+.menu a[href*="admin/ztjm"]::before,
+.sidebar-list a[href*="admin/ztjm"]::before,
+#menubar a[href*="admin/ztjm"]::before,
+.main > .menu a[href*="admin/ztjm"]::before,
+#mainmenu > li > a[href*="admin/ztjm"]::before,
+ul.nav a[href*="admin/ztjm"]::before,
+.side a[href*="admin/ztjm"]::before,
+.navigation-sublink[href*="admin/ztjm"]::before{
+  background-color:var(--ztjm-ic-mint) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5 4 10l4 5'/%3E%3Cpath d='M4 10h9a3 3 0 0 1 3 3v1'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="/cgi-bin/ztjm-entry"]::before,
+nav a[href*="/cgi-bin/ztjm-entry"]::before,
+.menu a[href*="/cgi-bin/ztjm-entry"]::before,
+.sidebar-list a[href*="/cgi-bin/ztjm-entry"]::before,
+#menubar a[href*="/cgi-bin/ztjm-entry"]::before,
+.main > .menu a[href*="/cgi-bin/ztjm-entry"]::before,
+#mainmenu > li > a[href*="/cgi-bin/ztjm-entry"]::before,
+ul.nav a[href*="/cgi-bin/ztjm-entry"]::before,
+.side a[href*="/cgi-bin/ztjm-entry"]::before,
+.navigation-sublink[href*="/cgi-bin/ztjm-entry"]::before{
+  background-color:var(--ztjm-ic-mint) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5 4 10l4 5'/%3E%3Cpath d='M4 10h9a3 3 0 0 1 3 3v1'/%3E%3C/svg%3E") !important;
+}
+aside a[href*="admin/logout"]::before,
+nav a[href*="admin/logout"]::before,
+.menu a[href*="admin/logout"]::before,
+.sidebar-list a[href*="admin/logout"]::before,
+#menubar a[href*="admin/logout"]::before,
+.main > .menu a[href*="admin/logout"]::before,
+#mainmenu > li > a[href*="admin/logout"]::before,
+ul.nav a[href*="admin/logout"]::before,
+.side a[href*="admin/logout"]::before,
+.navigation-sublink[href*="admin/logout"]::before{
+  background-color:var(--ztjm-ic-red) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3v7'/%3E%3Cpath d='M5.6 5.8a7 7 0 1 0 8.8 0'/%3E%3C/svg%3E") !important;
+}
+
+/* 选中项：左侧蓝竖条 + 图标方块微亮，维持 UBNT 皮原有 active 判定 */
+aside a.active,nav a.active,.menu a.active,.sidebar-list .is-active-page,
+#mainmenu > li > a.active,li.active > a{
+  border-left:3px solid var(--ztjm-ic-blue) !important;
+}
+html[data-theme="light"] aside a,html[data-theme="light"] nav a,
+html[data-theme="light"] .menu a{color:#22304a !important}

@@ -29,34 +29,35 @@ try:
 except ImportError:
     for f in SH: chk(os.path.getsize(OUT+'/'+f)>50000,'效果图 %s 非空'%f)
 
-# ---- 2. 装机包 11 文件 + 共享源码基线（R414 → R415 基线；R424 同步 _if 口径；R428 同步 switch_ports_rows 只读真值源；R429 同步 radio_dev 双内核映射与 admin 设置能力分诊；R430 真值审计（空 band 不猜 / 缓存频段校验 / radio_count 段类型 / _if 真 netdev），其余 13 文件不变）----
+# ---- 2. 装机包 11 文件 + 共享源码基线（R414 → R415 基线；R424 同步 _if 口径；R428 同步 switch_ports_rows 只读真值源；R429 同步 radio_dev 双内核映射与 admin 设置能力分诊；R430 真值审计（空 band 不猜 / 缓存频段校验 / radio_count 段类型 / _if 真 netdev），其余 13 文件不变；R432 界面与文案精简后同步基线）----
 BASE="""package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 439ac3e0776c224c
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
-package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js f9bfed8f17725135
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c511ea466a0b41d4
+package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 27fc3282826ee4bc
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c162f4569636f408
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
-package/ztjm-theme-ap/files/www/cgi-bin/ztjm-entry 44f78d159e541c75
-package/ztjm-theme-ap/files/www/luci-static/ztjm/admin.htm a881dd542541d484
-package/ztjm-theme-ap/files/www/luci-static/ztjm/ap.htm 952d17b0d8d20a30
+package/ztjm-theme-ap/files/www/cgi-bin/ztjm-entry 2160d0120346d6bb
+package/ztjm-theme-ap/files/www/luci-static/ztjm/admin.htm 399b784fe139ca7a
+package/ztjm-theme-ap/files/www/luci-static/ztjm/ap.htm ed3f14dc55d5d1e0
 package/ztjm-theme-common/files/www/cgi-bin/ztjm-data 439ac3e0776c224c
 package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css f92c53502bd1d5c2
-package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js f9bfed8f17725135
-package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c511ea466a0b41d4
+package/ztjm-theme-common/files/www/luci-static/ztjm/js/ztjm.js 27fc3282826ee4bc
+package/ztjm-theme-common/files/www/luci-static/ztjm/login.htm c162f4569636f408
 package/ztjm-theme-common/files/www/ztjm.html 1bc3c4b468d350c4
-package/ztjm-theme-wds-client/files/www/cgi-bin/ztjm-entry 409c8551a77577d2
-package/ztjm-theme-wds-client/files/www/luci-static/ztjm/admin.htm 54ea903edb993837
-package/ztjm-theme-wds-client/files/www/luci-static/ztjm/wds.htm 566b812ea87facc7
-package/ztjm-theme-wds-master/files/www/cgi-bin/ztjm-entry a22b72eb484b85e8
-package/ztjm-theme-wds-master/files/www/luci-static/ztjm/admin.htm 35769c0d5b5630e4
-package/ztjm-theme-wds-master/files/www/luci-static/ztjm/wds.htm 5276fb9975b7d093"""
+package/ztjm-theme-wds-client/files/www/cgi-bin/ztjm-entry 8201d2b6fa4e68c6
+package/ztjm-theme-wds-client/files/www/luci-static/ztjm/admin.htm cf195e77aacc0f75
+package/ztjm-theme-wds-client/files/www/luci-static/ztjm/wds.htm 803f0747593c0c65
+package/ztjm-theme-wds-master/files/www/cgi-bin/ztjm-entry 13c4d3d60d8a92f0
+package/ztjm-theme-wds-master/files/www/luci-static/ztjm/admin.htm 7f708511614d5a0a
+package/ztjm-theme-wds-master/files/www/luci-static/ztjm/wds.htm 9ed865c5354aa16a
+"""
 B={}
 for l in BASE.strip().splitlines():
     k,v=l.split(); B[k]=v
 cur={f:hashlib.sha256(open(f,'rb').read()).hexdigest()[:16] for f in B}
 bad=[k for k in B if cur[k]!=B[k]]
 chk(not bad,'R428 装机源码 14 文件逐字节等价于现行基线（唯一变更：CGI 的 R428 只读真值源段；%s）'%(bad or '零改动'))
-chk(len([f for f in glob.glob('package/ztjm-theme-common/files/**/*',recursive=True) if os.path.isfile(f)])==8,
-    '共享包 8 文件（合计 11 文件口径不变）')
+chk(len([f for f in glob.glob('package/ztjm-theme-common/files/**/*',recursive=True) if os.path.isfile(f)])==12,
+    '共享包 12 文件（R437 增系统更新视图+图标 CSS 2 文件）')
 HIST=rd('docs/更新日志-完整历史.md')
 chk('R414 · UniFiOS 风轻薄层' in rd('package/ztjm-theme-common/files/www/luci-static/ztjm/css/cascade.css'),
     '现行 CSS 仍是 R414 薄壳层（R416 只加图标布局两行）')

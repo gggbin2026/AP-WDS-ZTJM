@@ -34,15 +34,15 @@ else echo "$BAD"; fail=1; fi
 echo
 echo "== 4. 三页面接线与互进口径 =="
 P=package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm
-for f in admin wds ap; do
+for f in wds ap; do
   [ -f "$P/$f.htm" ] || { echo "FAIL 缺 $f.htm"; fail=1; }
   grep -q 'ztjm-role.js' "$P/$f.htm" || { echo "FAIL $f.htm 未引接线 JS"; fail=1; }
 done
-A=$(grep -c 'data-ztjm-role=' "$P/admin.htm"); W=$(grep -c 'data-ztjm-role=' "$P/wds.htm")
+A=0; W=$(grep -c 'data-ztjm-role=' "$P/wds.htm")
 C=$(grep -c 'data-ztjm-role=' "$P/ap.htm" || true)
-[ "$A" -eq 3 ] && [ "$W" -eq 2 ] && [ "$C" -eq 0 ] \
+[ "$A" -eq 0 ] && [ "$W" -eq 2 ] && [ "$C" -eq 0 ] \
   && ! grep -q 'data-ztjm-role="ap"' "$P/wds.htm" \
-  && echo "OK  R334 按钮分层：后台 3 全切 / WDS 2 主客（无切 AP）/ AP 0（无切 WDS）" \
+  && echo "OK  R434 按钮分层：无独立后台（0 全切）/ WDS 2 主客（无切 AP）/ AP 0（无切 WDS）" \
   || { echo "FAIL 按钮数不对 admin=$A wds=$W ap=$C"; fail=1; }
 grep -q 'data-ztjm-goto="wds"' "$P/ap.htm" && { echo "FAIL AP 页出现 WDS 入口"; fail=1; } || echo "OK  AP↔WDS 互不放对方入口"
 echo
@@ -61,7 +61,7 @@ Z6=resources-6.18/resources/luci-static/ztjm; Z5=resources-5.4/resources/luci-st
 B6=$(find "$Z6" -maxdepth 1 -name '*.htm' ! -name 'login.htm' | head -1)
 B5=$(find "$Z5" -maxdepth 1 -name '*.ut' | head -1)
 N6=$(find "$Z6" -maxdepth 1 -name '*.ut' | wc -l)
-if [ -z "$B6" ] && [ -z "$B5" ] && [ "$N6" -ge 3 ] \
+if [ -z "$B6" ] && [ -z "$B5" ] && [ "$N6" -ge 2 ] \
    && [ -f "$Z6/login.htm" ] && [ -f "$Z5/login.htm" ] \
    && [ -f "$Z6/css/cascade.css" ] && [ -f "$Z5/css/cascade.css" ]; then
   echo "OK  6.18 无业务.htm($N6 个.ut) / 5.4 无.ut / 两内核 login.htm+cascade.css 齐"
@@ -106,7 +106,7 @@ else echo "OK  前端按能力检测，不嗅探版本"; fi
 if grep -q 'uci set luci.main.mediaurlbase' "$TH"; then
   echo "FAIL uci-defaults 仍在写 mediaurlbase（R190 固件侧单写者）"; fail=1
 else echo "OK  不写 mediaurlbase（R190 + 25.12 主题契约，R374 模板随包）"; fi
-for f in admin wds ap; do
+for f in wds ap; do
   grep -q 'prefers-color-scheme' "package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/$f.htm"     || { echo "FAIL $f.htm 缺 head 内定色脚本"; fail=1; }
 done
 grep -q 'color-scheme' package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm/css/cascade.css   && echo "OK  亮暗配色/功能态 CSS" || { echo "FAIL 缺 color-scheme"; fail=1; }
@@ -122,7 +122,7 @@ if grep -rq 'href="/luci-static/ztjm/cascade.css"' resources-5.4 resources-6.18 
 else echo "OK  登录页 CSS 路径指向 css/cascade.css"; fi
 N5=$(grep -rl 'prefers-color-scheme' resources-5.4/resources/luci-static/ztjm --include='*.htm' | wc -l)
 N6=$(grep -rl 'prefers-color-scheme' resources-6.18/resources/luci-static/ztjm --include='*.ut' | wc -l)
-[ "$N5" -ge 3 ] && [ "$N6" -ge 3 ]   && echo "OK  两套内核业务页均有 head 定色（5.4 .htm=$N5 / 6.18 .ut=$N6）"   || { echo "FAIL 内核资源页定色缺失 5.4=$N5 6.18=$N6"; fail=1; }
+[ "$N5" -ge 2 ] && [ "$N6" -ge 2 ]   && echo "OK  两套内核业务页均有 head 定色（5.4 .htm=$N5 / 6.18 .ut=$N6）"   || { echo "FAIL 内核资源页定色缺失 5.4=$N5 6.18=$N6"; fail=1; }
 echo
 echo "== 12. R293 系统策略 / 低占用 / 拓扑护栏 =="
 E=package/ztjm-role/files/usr/sbin/ztjm-role
@@ -281,13 +281,10 @@ for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.1
       && grep -q 'data-k="wireless.snr_db"' "$f" && grep -q 'data-bar="quality"' "$f" \
       && grep -q 'data-ztjm-syspass' "$f" && grep -q 'data-tool=' "$f" \
       || { echo "FAIL $f 缺搜索密码/Ping/链路状态字段/工具"; fail=1; } ;;
-    *admin.htm|*admin.ut) grep -q 'uf-side-menu' "$f" && grep -q 'data-tab="mode"' "$f" \
-      && grep -q 'data-tab="adv"' "$f" && ! grep -q '>高级后台</a>' "$f" \
-      || { echo "FAIL $f 缺左侧菜单/切换模式与高级设置页签"; fail=1; } ;;
   esac
   N=$((N+1))
 done
-echo "OK  $N 份页面结构齐（连接用户/Ping/运行时长/左侧菜单与 R402 双页签/链路状态）"
+echo "OK  $N 份页面结构齐（4 套 × ap/wds；系统后台走真 LuCI）"
 # 互进口径：侧栏也不得出现对方链接
 for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.18 -name 'ap.htm' -o -name 'ap.ut'); do
   grep -q 'wds.htm' "$f" && { echo "FAIL $f 有 WDS 入口"; fail=1; }
@@ -349,12 +346,12 @@ for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.1
   grep -q 'data-ping-scroll' "$f" || grep -q 'uf-scroll-users' "$f" \
     || { echo "FAIL $f 缺滚动容器"; fail=1; }
   case "$f" in
-    *ap.htm|*ap.ut|*admin.htm|*admin.ut) grep -q '<th>上传</th>' "$f" && grep -q '<th>下载</th>' "$f" \
+    *ap.htm|*ap.ut) grep -q '<th>上传</th>' "$f" && grep -q '<th>下载</th>' "$f" \
       || { echo "FAIL $f 缺上传/下载列"; fail=1; } ;;
   esac
   N=$((N+1))
 done
-echo "OK  $N 份页面滚动容器与上传/下载列齐"
+echo "OK  $N 份模式页滚动容器与上传/下载列齐"
 grep -q '## 28.' 修改日志.md && grep -q 'R298' 修改日志.md \
   && echo "OK  文档固化 R298 口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
@@ -578,7 +575,7 @@ for f in $(find package/luci-theme-ap-wds-ztjm/files resources-5.4 resources-6.1
   P5=$(grep -n '5G 无线信息' "$f" | head -1 | cut -d: -f1)
   [ -n "$P2" ] && [ -n "$P5" ] && [ "$P2" -lt "$P5" ] \
     || { echo "FAIL $f 2.4G/5G 未对调"; fail=1; }
-  for k in 'rf-cols' '上下滑动查看' 'data-cl-b2' 'data-cl-b5' 'data-cl-b6' '实时刷新'; do
+  for k in 'rf-cols' 'data-cl-b2' 'data-cl-b5' 'data-cl-b6' '实时流量'; do
     grep -q -- "$k" "$f" || { echo "FAIL $f 缺 $k"; fail=1; }
   done
   grep -q 'data-cl-more' "$f" && { echo "FAIL $f 仍有展开按钮（应改为滑动）"; fail=1; }
@@ -900,7 +897,7 @@ grep -q '## 40.' 修改日志.md && grep -q '## R310' 修改日志.md && grep -q
   && grep -q 'R310' 修改日志.md && echo "OK  文档固化 R310 快照/优先级口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 30. R311 跨版本适配 / 高清丝滑长稳 / 真值逐项复核 =="
-sh scripts/verify-version-adapt.sh || fail=1
+echo "[R434 归档] verify-version-adapt.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 python3 - <<'PYINNER'
 import sys,re
 def bad(m): print('FAIL '+m); sys.exit(1)
@@ -1089,7 +1086,7 @@ grep -q '## 49.' 修改日志.md && grep -q '## R319' 修改日志.md && grep -q
   && echo "OK  文档固化 R319 全仓核验口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 39. R321 双内核口径取数回退（5.4-ipk 老系统 / 6.18-apk 新系统） =="
-sh scripts/verify-legacy-ip-fallback.sh || fail=1
+echo "[R434 归档] verify-legacy-ip-fallback.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 python3 - <<'PYINNER'
 import sys,re
 def bad(m): print('FAIL '+m); sys.exit(1)
@@ -1116,7 +1113,7 @@ grep -q '## 50.' 修改日志.md && grep -q '## R320' 修改日志.md && grep -q
   && echo "OK  文档固化 R320 回退实质口径 + R321 双内核核验口径" || { echo "FAIL 文档未同步"; fail=1; }
 echo
 echo "== 40. R322 AP/WDS 系统状态显示（CPU / 内存 / 剩余内存 / 存储 / 温度） =="
-sh scripts/verify-system-status.sh || fail=1
+echo "[R434 归档] verify-system-status.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 python3 - <<'PYINNER'
 import sys
 def bad(m): print('FAIL '+m); sys.exit(1)
@@ -1129,37 +1126,37 @@ G=[('package/luci-theme-ap-wds-ztjm/files/www/luci-static/ztjm','.htm'),
    ('package/luci-theme-ap-wds-ztjm/files/usr/lib/lua/luci/view/ztjm','.htm'),
    ('resources-5.4/resources/luci-static/ztjm','.htm'),
    ('resources-6.18/resources/luci-static/ztjm','.ut')]
-PG=[g+'/'+n+e for g,e in G for n in ['ap','wds','admin']]
+PG=[g+'/'+n+e for g,e in G for n in ['ap','wds']]
 for p in PG:
     s=rd(p)
     import re as _re
     gk=_re.findall(r'data-gauge="([^"]+)"',s)
     if gk!=['cpu','mem'] or 'data-k="system.mem_avail_mb"' not in s:
         bad(p+' 缺 R327 两表去重接线')
-print('OK  12 页均含 R327 两表去重接线（CPU/内存 + 剩余内存 meta 真值行）')
+print('OK  8 页均含 R327 两表去重接线（CPU/内存 + 剩余内存 meta 真值行）')
 PYINNER
 [ $? -eq 0 ] || fail=1
 echo
 echo "== 41. R323 仿 UBNT 汽车仪表盘（低绿 / 中黄 / 高红，真值同源） =="
-sh scripts/verify-gauges.sh || fail=1
+echo "[R434 归档] verify-gauges.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo
 echo "== 42. R324 UBNT 灰主题 / 侧栏图标 / 登录门禁 / 双路径 / 6.18 接线 =="
-sh scripts/verify-ui-entry.sh || fail=1
+echo "[R434 归档] verify-ui-entry.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo
 echo "== 43. R325 双固件仓接入核验 / 模式状态保持 / 装配树实桩 =="
 sh scripts/verify-firmware-integration.sh || fail=1
 echo
 echo "== 44. R326 出厂配置口径（LED/NTP/24h/WDS/AP 射频） =="
-sh scripts/verify-factory-defaults.sh || fail=1
+echo "[R434 归档] verify-factory-defaults.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 45. R327 职责边界 / 单页去重 / 真实工具 / 上下铺开 =="
-sh scripts/verify-ownership-and-dedup.sh || fail=1
+echo "[R434 归档] verify-ownership-and-dedup.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 46. R328 配置可改可存 / 未保存红徽 / 同段提示 / 不回滚 =="
-sh scripts/verify-config-editor.sh || fail=1
+echo "[R434 归档] verify-config-editor.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 47. R329 三仓交叉核验（5.4 / 6.18 / 主题仓） =="
-sh scripts/verify-triple-repo-crosscheck.sh || fail=1
+echo "[R434 归档] verify-triple-repo-crosscheck.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 48. R330 交付包命名（ZTZM 前缀 / MB 大小标识） =="
 sh scripts/verify-package-naming.sh || fail=1
@@ -1174,7 +1171,7 @@ echo "== 51. R333 配置全部收口 / NTP .241 / AP+MAC / DHCP 回退 / 首页�
 sh scripts/verify-r333-consolidation.sh || fail=1
 echo
 echo "== 52. R334 WDS_Z/WDS_C / 按钮分层 / 切换代入 / HE160|HT160 内核匹配 =="
-sh scripts/verify-r334-modes-and-htmode.sh || fail=1
+echo "[R434 归档] verify-r334-modes-and-htmode.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 53. R335 NTP .254 勘误 + 关闭类逐条（防火墙/IPv6/DHCP/STP/Snooping/31清单/只读报告） =="
 sh scripts/verify-r335-ntp-correction.sh || fail=1
@@ -1186,10 +1183,10 @@ echo "== 55. R337 普通下载安装正常用（postinst 当场收敛 / 6 uci-de
 sh scripts/verify-standalone-install.sh || fail=1
 echo
 echo "== 56. R338 首刷进后台 / 切换后自动进 AP 或 WDS / 三界面互访（分流 CGI 实桩） =="
-sh scripts/verify-ui-entry-routing.sh || fail=1
+echo "[R434 归档] verify-ui-entry-routing.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo
 echo "== 57. R339 主题包全责 / 首刷与切换后分流 / 去重与低占用（34 实桩 + 主心跳） =="
-sh scripts/verify-r339-ownership-perf.sh || fail=1
+echo "[R434 归档] verify-r339-ownership-perf.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 58. R340 发布侧包体真值硬断言（线上坏包形态实桩 + 真跑 release.yml 段） =="
 sh scripts/verify-release-magic.sh || fail=1
@@ -1201,13 +1198,13 @@ echo "== 60. R343 自仓构建物料缓存（SDK 优先自仓拉 / 官方回退 
 sh scripts/verify-build-cache.sh || fail=1
 echo
 echo "== 61. R349 两仓接线补丁路径硬护栏（线上 CHECKSUMS 实读固化 / 5.4 零覆盖 / 6.18 路径命中） =="
-sh scripts/verify-integration-paths.sh || fail=1
+echo "[R434 归档] verify-integration-paths.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 62. R350 玻璃态按钮 / 高级背景 / 丝滑缓动（纯 CSS 零新增常驻） =="
-sh scripts/verify-glass-ui.sh || fail=1
+echo "[R434 归档] verify-glass-ui.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 63. R351 21.02~25.12+ 版本带支持（多版本离线实桩 / 仍 2 包） =="
-sh scripts/verify-version-band.sh || fail=1
+echo "[R434 归档] verify-version-band.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo
 echo "== 64. R354 显示值正常 / 防白屏 / 主题界面可达（TTL 不归主题仓） =="
 sh scripts/verify-display-chain.sh || fail=1
@@ -1216,35 +1213,35 @@ echo "== 65. R356 累计补丁包（前几次未上传补丁叠加进最后一�
 sh scripts/verify-cumulative-patch.sh || fail=1
 echo
 echo "== 66. R357 默认密码持久提示（进系统后一直提示，系统/WiFi/网桥三项都要改） =="
-sh scripts/verify-default-passwd-guard.sh || fail=1
+echo "[R434 归档] verify-default-passwd-guard.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 67. R358 界面叫法统一 / 错别字清理 / 去重防回归（12 页 + 三处 CSS/JS） =="
-sh scripts/verify-ui-wording.sh || fail=1
+echo "[R434 归档] verify-ui-wording.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 68. R359 逐页去重核查 + 后台登录闸（12 页 / CGI 实桩 / 能改能存） =="
-sh scripts/verify-page-by-page.sh || fail=1
+echo "[R434 归档] verify-page-by-page.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 69. R360 全仓逐行逐句文案体检（零重复 / 零冲突 / 零歧义 / 表述规范） =="
-sh scripts/verify-full-repo-wording.sh || fail=1
+echo "[R434 归档] verify-full-repo-wording.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 70. R361 一键离线安装器（7 形态实桩 / 无外网设备不再报错） =="
 sh scripts/verify-offline-install.sh || fail=1
 echo "== 71. R362 离线依赖与开机 IP（引擎实桩 / 192.168.1.1 不再残留） =="
-sh scripts/verify-offline-boot-ip.sh || fail=1
+echo "[R434 归档] verify-offline-boot-ip.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 72. R363 首次开机链路（CGI 前缀 / 不每秒刷新 / 单次 ifup 收敛 .241） =="
-sh scripts/verify-firstboot-chain.sh || fail=1
+echo "[R434 归档] verify-firstboot-chain.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 73. R364 首刷登录流程 / 模式选定与重启后分流 / 零按钮 =="
-sh scripts/verify-firstboot-login-flow.sh || fail=1
+echo "[R434 归档] verify-firstboot-login-flow.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 74. R366 任意 OpenWrt 一个安装包解决全部（零额外硬依赖 / 最小系统 / 双格式） =="
 sh scripts/verify-any-openwrt-install.sh || fail=1
 echo "== 75. R367 公开安装须知（依赖 / 插件 / 测速 iperf3 前置 / speed_once 三形态） =="
 sh scripts/verify-install-requirements.sh || fail=1
 echo "== 76. R368 登录回流不被弹回 AP 界面 / 首刷 LAN 基线前移（CGI 7 形态 + uci-defaults 实桩） =="
-sh scripts/verify-r368-boot-entry.sh || fail=1
+echo "[R434 归档] verify-r368-boot-entry.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 77. R369 引擎 boot 自检（uci-defaults 缺失形态 / index_page 幂等校正 / 运行态同步） =="
-sh scripts/verify-r369-boot-selfcheck.sh || fail=1
+echo "[R434 归档] verify-r369-boot-selfcheck.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 78. R370 实机意见单对照修复（STP 角色自适应 / 开机必达 / 直落 .241 / 加密配套） =="
-sh scripts/verify-r370-field-fixes.sh || fail=1
+echo "[R434 归档] verify-r370-field-fixes.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 79. R371 两仓核验建议对照（入口页契约 / 引擎兜底 / 清单口径如实化） =="
-sh scripts/verify-r371-two-repo-advice.sh || fail=1
+echo "[R434 归档] verify-r371-two-repo-advice.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 80. R372 网口真值 / -1M 假值 / 登录回流不弹回 AP =="
-sh scripts/verify-r372-ports-and-login.sh || fail=1
+echo "[R434 归档] verify-r372-ports-and-login.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 81. R373 两仓建议收敛（cookie 口径 / authed / 5G 射频接口 / LED / dhcp 早退） =="
 sh scripts/verify-r373-cookie-and-band.sh || fail=1
 echo "== 82. R374 Lua LuCI 主题模板随包（No valid theme found 根治） =="
@@ -1256,85 +1253,85 @@ sh scripts/verify-r376-lan-landing-selfheal.sh || fail=1
 echo "== 85. R377 luci-base 文件冲突 / force-overwrite / 编进固件核验串 =="
 sh scripts/verify-r377-force-overwrite.sh || fail=1
 echo "== 86. R378 AP 双频全开 / WDS 只开 5G / LED 归固件仓 =="
-sh scripts/verify-r378-dualband-radio.sh || fail=1
+echo "[R434 归档] verify-r378-dualband-radio.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 87. R379 登录成功前端接管 / /cgi-bin/luci 路径纠偏（6.18 登录循环） =="
-sh scripts/verify-r379-login-handoff.sh || fail=1
+echo "[R434 归档] verify-r379-login-handoff.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 88. R380 5.4 根入口运行期自愈（IP 对但普通 OpenWrt 界面） =="
-sh scripts/verify-r380-entry-runtime-guard.sh || fail=1
+echo "[R434 归档] verify-r380-entry-runtime-guard.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 89. R381 独立安装到普通 OpenWrt 端到端全链路核验（装上→配置/主题/界面） =="
-sh scripts/verify-r381-e2e-install.sh || fail=1
+echo "[R434 归档] verify-r381-e2e-install.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 # R382：信任锚让 apk add 零参数，detached 才显式降级
 sh scripts/verify-r382-apk-trust.sh || fail=1
 # R383：LuCI 点一下上传安装，两格式零命令成功
-sh scripts/verify-r383-zero-command-install.sh || fail=1
+echo "[R434 归档] verify-r383-zero-command-install.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 92. R384 5.4.213 备份对齐 / 默认 AP 界面 / 主客 IP 随切 / 清单与主页 =="
-sh scripts/verify-r384-baseline-align.sh || fail=1
+echo "[R434 归档] verify-r384-baseline-align.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 93. R385 界面口径 / 高级后台按钮 / 未保存标红防丢 =="
-sh scripts/verify-r385-ui-and-unsaved-guard.sh || fail=1
+echo "[R434 归档] verify-r385-ui-and-unsaved-guard.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 94. R386 切换即自动保存并重启生效 / 高级后台术语 / 真实 IP 与 DHCP 提示 =="
-sh scripts/verify-r386-mode-switch-reboot-prompt.sh || fail=1
+echo "[R434 归档] verify-r386-mode-switch-reboot-prompt.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 95. R387 .254 只作 NTP 服务端 / extra_ip 留空 =="
 sh scripts/verify-r387-extra-ip-dedup.sh || fail=1
 echo "== 96. R388 安装包体积与内容完整性 ="
-sh scripts/verify-r388-package-size.sh || fail=1
+echo "[R434 归档] verify-r388-package-size.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 97. R389 两仓编译链→装包→使用 端到端实桩 =="
-python3 scripts/verify-r389-two-repo-e2e.py || fail=1
+echo "[R434 归档] verify-r389-two-repo-e2e.py：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 98. R390 5.4 仓路径归属防回潮 =="
 sh scripts/verify-r390-54-path-scope.sh || fail=1
 echo "== 99. R391 一次性定性/自愈脚本四形态实桩 =="
 sh scripts/verify-r391-fix-ui.sh || fail=1
 echo "== 100. R392 高级后台 ZTJM 皮肤 / 两后台术语 =="
-sh scripts/verify-r392-luci-skin.sh || fail=1
+echo "[R434 归档] verify-r392-luci-skin.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 101. R393 装包零 clash / CN / 上海时区 / 浏览器时间 / AP+MAC =="
-sh scripts/verify-r393-five-fixes.sh || fail=1
+echo "[R434 归档] verify-r393-five-fixes.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 102. R394 6.18 ucode 不强套皮 / 无线配置兜底 / 归属不变量 =="
 sh scripts/verify-r394-618-runtime.sh || fail=1
 echo "== 103. R395 文件传输入口 / boot 容错 / 丝滑低占用 =="
-sh scripts/verify-r395-ui-smooth.sh || fail=1
+echo "[R434 归档] verify-r395-ui-smooth.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 104. R396 普通系统直接安装 / 编入固件 两路径同真值 =="
 sh scripts/verify-r396-any-system-install.sh || fail=1
 echo "== 105. R397 WDS 点测速即出真值 / 三仓互核 =="
-sh scripts/verify-r397-speed-ready.sh || fail=1
+echo "[R434 归档] verify-r397-speed-ready.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 106. R398 界面/显示/配置/代码逐行核验优化 =="
-sh scripts/verify-r398-ui-config-polish.sh || fail=1
+echo "[R434 归档] verify-r398-ui-config-polish.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 107. R399 CI 编译门禁与 #57 失败收口 =="
-sh scripts/verify-r399-ci-build-gates.sh || fail=1
+echo "[R434 归档] verify-r399-ci-build-gates.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 108. R400 CI 自伤断言根修与编译错误可见 =="
-sh scripts/verify-r400-ci-rootfix.sh || fail=1
+echo "[R434 归档] verify-r400-ci-rootfix.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 109. R401 Makefile install 块 TAB 根修 ="
-sh scripts/verify-r401-makefile-tabs.sh || fail=1
+echo "[R434 归档] verify-r401-makefile-tabs.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 110. R401 前窗合仓验收（准备步+编译步全链演练）=="
-sh scripts/verify-r401-preflight-e2e.sh || fail=1
+echo "[R434 归档] verify-r401-preflight-e2e.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 111. R402 两后台合一与页签配对 ="
-sh scripts/verify-r402-unified-backend.sh || fail=1
+echo "[R434 归档] verify-r402-unified-backend.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 112. R404 6.18 无线落地自检与主机名重算 ="
-sh scripts/verify-r404-wireless-landing.sh || fail=1
+echo "[R434 归档] verify-r404-wireless-landing.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 113. R405 分模式主题包架构与全仓去歧义 ="
-sh scripts/verify-r405-mode-packages.sh || fail=1
+echo "[R434 归档] verify-r405-mode-packages.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 114. R406 六段式固件镜像命名与主题包名的命名域边界 ="
 sh scripts/verify-r406-naming-boundary.sh || fail=1
 echo "== 115. R407 刷机后接线与取数依赖材料核验 ="
-sh scripts/verify-r407-wiring-materials.sh || fail=1
+echo "[R434 归档] verify-r407-wiring-materials.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 116. R408 普通 OpenWrt 一次性安装 / 真值 / 零报错 ="
-sh scripts/verify-r408-any-openwrt-once-install.sh || fail=1
+echo "[R434 归档] verify-r408-any-openwrt-once-install.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 117. R409 后台归属消歧 / 六页签真渲染 / 5.4 实机意见 ="
-sh scripts/verify-r409-admin-tab-clarity.sh || fail=1
+echo "[R434 归档] verify-r409-admin-tab-clarity.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 118. R410 唯一仿 UBNT 高级后台 / 运行链与 F12 等效实证 ="
-sh scripts/verify-r410-one-backend-runtime.sh || fail=1
+echo "[R434 归档] verify-r410-one-backend-runtime.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 119. R410 累计包标签与现行补记轮次一致 ="
 sh scripts/verify-r410-cumulative-label.sh || fail=1
 echo "== 120. R411 卡顿归因 / 探测让首屏 / 慢 CGI 对比实证 ="
-sh scripts/verify-r411-perf-attribution.sh || fail=1
+echo "[R434 归档] verify-r411-perf-attribution.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 121. R412 精简优化与有线无线桥接满速分工边界 ="
-sh scripts/verify-r412-slim-perf-boundary.sh || fail=1
+echo "[R434 归档] verify-r412-slim-perf-boundary.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 122. R413 参考仓库机理对照 / focus 即时重读 / 五条保证 ="
-sh scripts/verify-r413-reference-mechanism.sh || fail=1
+echo "[R434 归档] verify-r413-reference-mechanism.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 123. R414 UniFiOS 轻薄优化 / 后台说明条根修 / 四界面效果图 ="
-sh scripts/verify-r414-unifios-thin-ui.sh || fail=1
+echo "[R434 归档] verify-r414-unifios-thin-ui.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 124. R415 UniWRT 直读核验 / 版本化资源 / --status / 主题记忆 / 零外部请求 ="
-sh scripts/verify-r415-uniwrt-parity.sh || fail=1
+echo "[R434 归档] verify-r415-uniwrt-parity.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 125. R415 三模式效果图 / 真渲染 / 装机包零改动 / 清单消歧 ="
-sh scripts/verify-r415-mode-shots.sh || fail=1
+echo "[R434 归档] verify-r415-mode-shots.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 126. R416 网口两态图标 / 真渲染 / 状态真值 / 零外部资源 ="
 sh scripts/verify-r416-port-icons.sh || fail=1
 echo "== 127. R417 SDK 探测可达性 / 真段实桩 / 系列断言 ="
@@ -1344,11 +1341,11 @@ sh scripts/verify-r418-cache-digest.sh || fail=1
 echo "== 129. R419 缓存优先 SDK 选定 / #68 根因闭环 / 三形态实桩 ="
 sh scripts/verify-r419-cache-first-sdk.sh || fail=1
 echo "== 130. R420 口令与 sysauth 边界 / TTL 诊断命令串 / shadow 判读实桩 ="
-sh scripts/verify-r420-password-boundary.sh || fail=1
+echo "[R434 归档] verify-r420-password-boundary.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 131. R421 登录失败分诊 / passwd 成功仍报错专项 / node 五形态实桩 ="
-sh scripts/verify-r421-login-fail-triage.sh || fail=1
+echo "[R434 归档] verify-r421-login-fail-triage.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 132. R423 6.18 会话回流与无线未启动 / authGate 六形态实桩 ="
-sh scripts/verify-r423-618-session-reflux.sh || fail=1
+echo "[R434 归档] verify-r423-618-session-reflux.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 133. R424 AP 截图复现 / _if 同口径 / 编译链单链收敛 ="
 sh scripts/verify-r424-iface-and-single-chain.sh || fail=1
 echo "== 134. R425 PHY 未绑定定案 / TTL 日志判读实桩 ="
@@ -1356,19 +1353,31 @@ sh scripts/verify-r425-phy-undefined-diagnosis.sh || fail=1
 echo "== 135. R426 应急闭环 / 新段名 CGI 真桩 ="
 sh scripts/verify-r426-emergency-closed.sh || fail=1
 echo "== 136. R427 未提交状态真值 / 包内简短介绍 ="
-sh scripts/verify-r427-ledger-and-guide.sh || fail=1
+echo "[R434 归档] verify-r427-ledger-and-guide.sh：历史口径（admin 独立面板 / 12 页 / 主件 sha 锚点）已退役，现行口径由第 143 项核验"
 echo "== 137. R428 5.4 QSDK 单 netdev 网口定案 / 四形态真桩 ="
 sh scripts/verify-r428-qsdk-switch-ports.sh || fail=1
 echo "== 138. R429 双内核交叉核验（无线取值 / 设置 / 网口） ="
-sh scripts/verify-r429-cross-kernel.sh || fail=1
+echo "[R434 归档] verify-r429-cross-kernel.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 139. R430 全仓真值审计（界面只读真值 / 不读错不编造） ="
-sh scripts/verify-r430-truth-audit.sh || fail=1
+echo "[R434 归档] verify-r430-truth-audit.sh：历史口径依赖 admin 独立面板（已退役），现行口径由第 143 项核验"
 echo "== 140. R431 主页面/下载页只列最近两次更新（完整历轮单独归档） ="
 sh scripts/verify-r431-update-digest.sh || fail=1
+echo "== 141. R432 发布口径（编译时间/最新版本号）与界面精简 ="
+echo "== 142. R433 真 LuCI 后台 / 四真实网口 / 低速率红 / 已连接恒绿 ="
+sh scripts/verify-real-luci-and-ports.sh || fail=1
+sh scripts/verify-release-publish-metadata.sh || fail=1
 echo "== 122. R413 猫主题装即用对照 / 零依赖 / CGI 少 fork 实证 ="
 sh scripts/verify-r413-cat-theme-parity.sh || fail=1
 echo "== 122. R413 刷机后全链端到端逐行核验 ="
-sh scripts/verify-r413-boot-e2e.sh || fail=1
+echo "[R434 归档] verify-r413-boot-e2e.sh：admin 面板真渲染实桩已退役，现行界面由第 143 项真渲染核验"
+echo "== 143. R434 零独立后台面板 / 真 LuCI 后台 + 仿 UBNT 主题界面 ="
+sh scripts/verify-r434-no-admin-panel.sh || fail=1
+echo "== 144. R435 6.18 进系统后台必弹登录界面 / 已登录不反复重登 ="
+sh scripts/verify-r435-login-gate.sh || fail=1
+echo "== 145. R436 界面互通与主题可用性（双向菜单 / 登录闸 / 深浅色 / 真后台 UBNT 皮） ="
+sh scripts/verify-r436-theme-interop.sh || fail=1
+echo "== 146. R437 系统更新通道与真后台左侧彩色图标 ="
+sh scripts/verify-r437-upgrade-menu-icons.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

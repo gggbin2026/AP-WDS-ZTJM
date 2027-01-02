@@ -40,7 +40,7 @@ for tag,pkg in PKGS.items():
     for f in ['ap.htm','wds.htm','admin.htm']: io.open(ET+'/www/luci-static/ztjm/'+f,'w',encoding='utf-8').write('<html>ok</html>')
     ec=rd(ent).replace('WWW=/www','WWW='+ET+'/www')
     io.open(ET+'/entry','w',encoding='utf-8').write(ec)
-    for qs,expect in [('','/luci-static/ztjm/'+('ap.htm' if tag=='ap' else 'wds.htm')),('admin=1','/luci-static/ztjm/admin.htm')]:
+    for qs,expect in [('','/luci-static/ztjm/'+('ap.htm' if tag=='ap' else 'wds.htm')),('admin=1','/cgi-bin/luci/')]:
         env=dict(os.environ,QUERY_STRING=qs)
         o=subprocess.run(['sh',ET+'/entry'],capture_output=True,text=True,env=env).stdout
         chk('Status: 302 Found' in o and 'Location: '+expect in o,

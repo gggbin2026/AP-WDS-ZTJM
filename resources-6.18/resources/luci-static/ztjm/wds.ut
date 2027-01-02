@@ -62,7 +62,7 @@
 <div class="uf-body">
   <aside class="uf-side">
     <a href="/luci-static/ztjm/wds.htm" class="is-on">WDS 网桥</a>
-    <a href="/luci-static/ztjm/admin.htm" data-icon="⚙" title="系统后台（含切换模式与高级设置，已合并为一个入口）">系统后台</a>
+    <a href="/cgi-bin/ztjm-entry?admin=1" data-icon="⚙" title="系统后台：先过 LuCI 标准登录，再进真 OpenWrt 后台（仿 UBNT 皮）">系统后台</a>
     <!-- ===== R334 WDS 界面内只允许主↔客切换；切 AP 与高级设置均在系统后台页签 ===== -->
     <div class="dev-tools">
       <div class="uf-side-group">WDS 主客切换（不切 AP）</div>
@@ -113,7 +113,7 @@
     </section>
     <section class="uf-card dev-flow">
       <div class="dev-flow-h">
-        <h3 class="uf-card-h">实时流量 <span class="uf-hint">随同一次响应刷新 · 网桥/WAN 累计字节增量</span></h3>
+        <h3 class="uf-card-h">实时流量 <span class="uf-hint">随同一次响应刷新</span></h3>
         <div class="dev-legend"><span class="dl">下载</span><span class="ul">上传</span></div>
         <div class="flow-nums">
           <span class="flow-num" data-dir="dl"><b data-traffic="dl">--</b><small>Mbps 下载</small></span>
@@ -135,7 +135,7 @@
 
     <!-- R323 系统状态：仿 UBNT 汽车仪表盘，低绿 / 中黄 / 高红，全部 system 段真值 -->
     <section class="uf-card dev-sysstat">
-      <h3 class="uf-card-h">系统状态 <span class="uf-hint">仪表盘 · 随同一次响应刷新 · 取不到显示 --</span></h3>
+      <h3 class="uf-card-h">系统状态 <span class="uf-hint">随同一次响应刷新</span></h3>
       <!-- R323 仿 UBNT 汽车仪表盘：绿(低) → 黄(中) → 红(高)，
            三段边界 60/85 与指针角度 / 数值色 / 当前段高亮同源，全部由 system 段真值驱动 -->
       <div class="gauge-grid">

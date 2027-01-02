@@ -17,7 +17,7 @@ say "==== ZTJM 一次性定性 · R391 ===="
 MISS=0
 for p in /www/cgi-bin/ztjm-entry /www/cgi-bin/ztjm-data /usr/sbin/ztjm-role \
          /etc/config/ztjm /usr/lib/ztjm/ztjm-entry-index.html \
-         /www/luci-static/ztjm/ap.htm /www/luci-static/ztjm/admin.htm \
+         /www/luci-static/ztjm/ap.htm \
          /www/luci-static/ztjm/css/cascade.css \
          /usr/lib/lua/luci/view/themes/ztjm/header.htm; do
   [ -s "$p" ] || { say "  缺 $p"; MISS=$((MISS+1)); }

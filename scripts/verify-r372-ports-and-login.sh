@@ -124,14 +124,14 @@ try:
         '实桩 B ①b 显式后台意图 ?admin=1 未登录 → LuCI 登录页并写标记')
     # ② 登录回流（login-pending 标记在）→ 必进后台，标记消费
     loc,out=go()
-    chk(loc=='/luci-static/ztjm/admin.htm' and not os.path.exists(STATE+'/login-pending'),
+    chk(loc=='/cgi-bin/luci/' and not os.path.exists(STATE+'/login-pending'),
         '实桩 B ② 登录回流 → 系统后台（不被角色分流弹回 AP），标记已消费')
     # ③ 标记消费后裸输根 IP → chosen 生效回 AP
     loc,out=go()
     chk(loc=='/luci-static/ztjm/ap.htm','实桩 B ③ 之后裸输根 IP 才按 chosen 进 AP 界面（设计口径不破）')
     # ④ ?admin=1 仍进后台
     loc,out=go(qs='admin=1')
-    chk(loc=='/luci-static/ztjm/admin.htm','实桩 B ④ ?admin=1 显式后台入口仍可达')
+    chk(loc=='/cgi-bin/luci/','实桩 B ④ ?admin=1 显式后台入口仍可达')
     # ⑤ WDS 角色不被标记误伤
     open(STATE+'/role','w').write('master\n'); loc,out=go()
     chk(loc=='/luci-static/ztjm/wds.htm','实桩 B ⑤ WDS 主裸根入口仍按 chosen 落 wds.htm')
@@ -139,7 +139,7 @@ try:
     go(cookie=''); loc,out=go()
     chk(loc=='/luci-static/ztjm/wds.htm','实桩 B ⑥ 二次裸根访问按当前角色 master 进 WDS 界面，无登录循环')
     go(qs='admin=1',cookie=''); loc,out=go()
-    chk(loc=='/luci-static/ztjm/admin.htm','实桩 B ⑥b 二次登录仍进后台（不被弹回 AP）')
+    chk(loc=='/cgi-bin/luci/','实桩 B ⑥b 二次登录仍进后台（不被弹回 AP）')
     chk('http-equiv="refresh"' not in out and 'no-store' in out,
         '实桩 B 单次 302 无 meta 回环 / 禁缓存')
     # ⑦ R373 两仓建议：sysauth_http + HttpOnly 语义（CGI 端由 uhttpd 传 HTTP_COOKIE，等价可读）
@@ -148,11 +148,11 @@ try:
     chk(l7!='/cgi-bin/luci' and l7=='/luci-static/ztjm/ap.htm',
         '实桩 B ⑦ sysauth_http 已登录不再被判未登录无限 302（裸根入口按 chosen 落模式页）')
     go(cookie='sysauth_http=stub'); l8,o8=go(cookie='sysauth_http=stub',qs='admin=1')
-    chk(l8=='/luci-static/ztjm/admin.htm',
+    chk(l8=='/cgi-bin/luci/',
         '实桩 B ⑦ sysauth_http + 显式后台入口 → 系统后台（6.18 ucode LuCI 形态）')
     # ⑧ R384 Referer 断链：显式后台意图写标记后，断链回流仍落后台，不依赖 HTTP_REFERER
     go(cookie='',qs='admin=1'); l9,o9=go(ref='')
-    chk(l9=='/luci-static/ztjm/admin.htm',
+    chk(l9=='/cgi-bin/luci/',
         '实桩 B ⑧ Referer 断链（index.html meta refresh 后为空）仍落后台，不依赖 HTTP_REFERER')
 finally: shutil.rmtree(T,ignore_errors=True)
 

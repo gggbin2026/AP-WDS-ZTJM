@@ -21,7 +21,7 @@ chk(len(PAGES)==12 and len(ADM)==4 and len(AP)==4 and len(WDS)==4,'12 份页面�
 # ---- 1. 单一入口 ----
 chk(all('>高级后台</a>' not in rd(p) and '职责不同，不重复' not in rd(p) for p in PAGES),
     '12 页零并列「高级后台」链接与旧双入口口径（省掉第二个界面）')
-chk(all(rd(p).count('href="/luci-static/ztjm/admin.htm"')>=1
+chk(all(rd(p).count('href="/cgi-bin/luci/"')>=1
         and 'title="系统后台（含切换模式与高级设置，已合并为一个入口）"' in rd(p) for p in AP+WDS),
     '8 份 AP/WDS 页只留一个「系统后台」入口，title 写明 R402 合一口径')
 chk(all('/cgi-bin/luci/' not in rd(p) for p in AP+WDS),

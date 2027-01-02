@@ -157,7 +157,7 @@ exit 0
     chk('/cgi-bin/luci' in g0,'实桩 F①b（R384）：显式后台意图未登录 → 一次 302 到 LuCI 登录页')
     e4=dict(env,HTTP_COOKIE='sysauth_http=stub; HttpOnly',QUERY_STRING='admin=1')
     g=subprocess.run(['sh',T+'/www/cgi-bin/ztjm-entry'],capture_output=True,text=True,env=e4).stdout
-    chk('/luci-static/ztjm/admin.htm' in g,'实桩 F②：sysauth_http(HttpOnly) + admin=1 → 直达系统后台')
+    chk('/cgi-bin/luci/' in g,'实桩 F②：sysauth_http(HttpOnly) + admin=1 → 直达系统后台')
     e5=dict(env,HTTP_COOKIE='sysauth=stub',QUERY_STRING='')
     open(T+'/etc/ztjm/role','w').write('ap\n'); open(T+'/etc/ztjm/ui-entry-chosen','w').write('')
     g=subprocess.run(['sh',T+'/www/cgi-bin/ztjm-entry'],capture_output=True,text=True,env=e5).stdout

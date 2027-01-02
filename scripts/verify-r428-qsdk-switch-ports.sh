@@ -27,8 +27,8 @@ chk(JS.count('setInterval(')==1 and 'PORT_SOCKET' in JS and 'PORT_PLUG' in JS,
 for pkg in ['ztjm-theme-ap','ztjm-theme-wds-master','ztjm-theme-wds-client']:
     mk=rd('package/%s/Makefile'%pkg)
     chk('DEPENDS:=' not in mk and 'PKG_ARCH:=all' in mk,'%s 零运行期包依赖 / noarch'%pkg)
-chk(len([f for f in os.popen('find package/ztjm-theme-common/files -type f').read().split()])==8,
-    '共享包仍 8 文件（三包装机 11 文件口径不变）')
+chk(len([f for f in os.popen('find package/ztjm-theme-common/files -type f').read().split()])==12,
+    '共享包仍 12 文件（R437 增系统更新视图+图标 CSS 2 文件）')
 chk('V24_if="$R24_DEV"' in CGI and 'R424 · SDK 选取单链收敛' in rd('.github/workflows/release.yml'),
     'R424 口径修正 / 编译链单链 未被回退')
 

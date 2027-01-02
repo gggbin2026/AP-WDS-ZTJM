@@ -32,7 +32,7 @@ fi
 # 装包 install 段已铺 /www/luci-static/ztjm/*.htm；这里只防"半包/旧主题残留/别人系统
 # 同名文件被覆盖"造成的 302 → 404 白屏。从随包的 LuCI view 副本补，不新增文件、
 # 不覆盖已有非空页面、不写 uci、不启服务。34 脚本与 ztjm-entry 另有可达性双兜底。
-for pg in ap wds admin; do
+for pg in ap wds; do
   T=/www/luci-static/ztjm/$pg.htm
   V=/usr/lib/lua/luci/view/ztjm/$pg.htm
   if [ ! -s "$T" ] && [ -s "$V" ]; then
@@ -41,6 +41,16 @@ for pg in ap wds admin; do
     chmod 644 "$T" 2>/dev/null
   fi
 done
+# R436：真后台「返回仿 UBNT 模式界面」菜单视图只补缺（半包/旧包不空菜单）
+if [ ! -s /www/luci-static/resources/view/ztjm/mode.js ] && [ -s /usr/lib/ztjm/ztjm-mode-view.js ]; then
+  mkdir -p /www/luci-static/resources/view/ztjm 2>/dev/null
+  cp -f /usr/lib/ztjm/ztjm-mode-view.js /www/luci-static/resources/view/ztjm/mode.js 2>/dev/null
+fi
+# R437：系统更新视图 / 彩色图标 CSS 只补缺（半包或 sysupgrade 后不空菜单）
+if [ ! -s /www/luci-static/resources/view/ztjm/upgrade.js ] && [ -s /usr/lib/ztjm/ztjm-upgrade-view.js ]; then
+  mkdir -p /www/luci-static/resources/view/ztjm 2>/dev/null
+  cp -f /usr/lib/ztjm/ztjm-upgrade-view.js /www/luci-static/resources/view/ztjm/upgrade.js 2>/dev/null
+fi
 [ -f /www/cgi-bin/ztjm-entry ] && chmod +x /www/cgi-bin/ztjm-entry 2>/dev/null
 rm -f /tmp/luci-indexcache /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
 exit 0

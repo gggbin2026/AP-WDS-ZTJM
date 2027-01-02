@@ -763,6 +763,11 @@ jobs:
           # R361：一键离线安装器随 Release 发布，普通下载自行安装不必再手敲四步
           cp -v scripts/ztjm-install-offline.sh R266/dist/ztjm-install-offline.sh
           (cd R266/dist && sha256sum ztjm-install-offline.sh > ztjm-install-offline.sh.sha256)
+          # 发布说明的时间口径 = 编译时间（buildinfo 的 built_at），不是发布时的当前时间；
+          # 版本号取本次编译的 V（每次编译自动递增，即最新版本）。
+          ZTJM_BUILD_TIME="$(sed -n 's/^built_at=//p' R266/dist/buildinfo-*.txt 2>/dev/null | sort | head -1)"
+          export ZTJM_BUILD_TIME
+          echo "本次编译时间：$ZTJM_BUILD_TIME ｜ 本次编译版本：v$V"
           sh scripts/gen-release-notes.sh "$V" "$REPO" R266/dist
           echo "--- 下载页更新说明（前 30 行）---"
           head -30 R266/dist/RELEASE_NOTES.md

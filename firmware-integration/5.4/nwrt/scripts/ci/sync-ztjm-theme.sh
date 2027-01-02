@@ -8,7 +8,7 @@
 #   /etc/vs010/role + 30_ztjm-role 继承 + ztjm-role boot 回灌负责。
 # 默认改走单包接入：ztjm-install-suite.sh（ztjm-latest-fetch 固定清单，不拼 tag）。
 # ZTJM_MODE=live/vendor 仍可设，但只影响版本戳与日志，不再决定"装旧皮还是新主题"。
-# R339 主题包全责：根入口由包内 34 脚本单写；本脚本不写 uci / wireless，不删任何界面页。
+# R339 主题包全责：根入口由包内 34 脚本单写；R434 无 admin 独立面板，本脚本不写 uci / wireless，不删模式页。
 # ============================================================
 set -u
 DEV=""; PROF=""; STRICT="1"   # R331：默认严格，忘传 --strict 也不静默回退旧皮
@@ -36,5 +36,5 @@ sh "$HERE/ztjm-install-suite.sh" || exit 1
 # 只记默认入口，不删文件：模式页全保留，运行期按 /etc/vs010/role 显隐
 mkdir -p "${ZTJM_FILES:-$WS/openwrt/files}/etc"
 echo "ZTJM_DEFAULT_ENTRY=$PROF" >> "${ZTJM_FILES:-$WS/openwrt/files}/etc/ztjm-release"
-echo "[ztjm-sync-5.4] ✅ profile=$PROF 已写入版本戳；ap.htm/wds.htm/admin.htm 全部保留"
+echo "[ztjm-sync-5.4] ✅ profile=$PROF 已写入版本戳；ap.htm/wds.htm 全部保留；系统后台走真 LuCI"
 exit 0

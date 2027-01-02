@@ -17,7 +17,7 @@ GEN=rd('scripts/gen-release-notes.sh')
 
 # ---- 1. 静态：分诊在位、鉴权/提交目标零改动 ----
 for k in ['R421','登录请求失败：请核 /cgi-bin/luci、rpcd 与设备时间',
-          '登录入口异常（HTTP ','账号或密码错误，请重试','fail(r.status||200)',"fail('network')"]:
+          '登录入口异常（HTTP ','账号或密码错误','fail(r.status||200)',"fail('network')"]:
     chk(k in LOGIN,'login.htm 含 R421 分诊：%s'%k)
 chk('fetch(\'/cgi-bin/luci\'' in LOGIN and 'action="/cgi-bin/luci"' in LOGIN,
     '提交目标仍为 LuCI 标准 sysauth /cgi-bin/luci（R410 只撤界面直链）')
@@ -91,8 +91,8 @@ try:
     src=tmp+'/iife.js'; io.open(src,'w').write(body)
     h=tmp+'/h.js'; io.open(h,'w').write(HARNESS)
     cases=[
-      ('badpwd','账号或密码错误，请重试',None,'LuCI sysauth 返回登录页'),
-      ('forbid403','账号或密码错误，请重试',None,'Lua dispatcher 403 Forbidden 归密码错'),
+      ('badpwd','账号或密码错误',None,'LuCI sysauth 返回登录页'),
+      ('forbid403','账号或密码错误',None,'Lua dispatcher 403 Forbidden 归密码错'),
       ('http404','登录入口异常（HTTP 404）',None,'固件仓核 uhttpd 入口'),
       ('http500','登录入口异常（HTTP 500）',None,'固件仓核 rpcd/ACL'),
       ('network','登录请求失败：请核 /cgi-bin/luci、rpcd 与设备时间',None,'fetch 异常'),

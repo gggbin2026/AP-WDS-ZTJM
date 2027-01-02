@@ -63,6 +63,7 @@ define Package/ztjm-suite/install
 	$(INSTALL_DIR) $(1)/etc/uci-defaults $(1)/etc/config $(1)/etc/ztjm $(1)/etc/ztjm/i18n
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/usr/bin $(1)/usr/libexec/rpcd $(1)/usr/lib/ztjm
 	$(INSTALL_DIR) $(1)/usr/lib/rpcd/acl.d $(1)/usr/share/luci/menu.d $(1)/www/cgi-bin
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/ztjm
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/usr/lib/ztjm/policy $(1)/lib/upgrade/keep.d
 
 	# --- 主题 luci-theme-ap-wds-ztjm ---
@@ -102,6 +103,14 @@ define Package/ztjm-suite/install
 	# --- 中文资源（合包内置，只拉这一个也不缺中文；与独立中文包路径不重叠） ---
 	$(INSTALL_DATA) ./files/etc/ztjm/i18n/zh-cn.json $(1)/etc/ztjm/i18n/zh-cn.json
 	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-zh-cn.json $(1)/usr/share/luci/menu.d/ztjm-zh-cn.json
+	# R436：真后台菜单「↩ 返回仿 UBNT 模式界面」+ 零接口重定向视图 + 自愈副本
+	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/ztjm-mode-link.json $(1)/usr/share/luci/menu.d/ztjm-mode-link.json
+	# R437：UBNT 皮左侧菜单彩色图标覆盖层（接线主件追加进 ubnt/cascade.css）
+	$(INSTALL_DATA) ./files/www/luci-static/ztjm/ztjm-menu-icons.css $(1)/www/luci-static/ztjm/ztjm-menu-icons.css
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/ztjm/mode.js $(1)/www/luci-static/resources/view/ztjm/mode.js
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/ztjm/upgrade.js $(1)/www/luci-static/resources/view/ztjm/upgrade.js
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/ztjm/mode.js $(1)/usr/lib/ztjm/ztjm-mode-view.js
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/ztjm/upgrade.js $(1)/usr/lib/ztjm/ztjm-upgrade-view.js
 	# R337：普通下载安装的当场收敛脚本（postinst 调用；也供 apk 侧手动补跑）
 	$(INSTALL_BIN) ./files/usr/lib/ztjm/ztjm-postinst.sh $(1)/usr/lib/ztjm/ztjm-postinst.sh
 # R396：装后契约自检（包管理器没跑 postinst 时，由既有触发点补一次收敛）

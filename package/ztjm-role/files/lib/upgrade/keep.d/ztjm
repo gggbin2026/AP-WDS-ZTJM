@@ -16,3 +16,17 @@
 /usr/lib/lua/luci/view/ztjm/
 /etc/config/ztjm
 /etc/ztjm/
+# R437 · 系统更新（sysupgrade -c / LuCI 备份升级）保留清单补齐：
+#   入口页 / 入口 CGI / 菜单 / 纯重定向视图 / 彩色图标 CSS / 自愈副本，
+#   缺一样升级后就会「菜单没了 / 点进去 404 / 左侧又变回一排素文字」。
+/www/index.html
+/www/ztjm.html
+/www/cgi-bin/ztjm-entry
+/www/luci-static/resources/view/ztjm/
+/usr/share/luci/menu.d/ztjm-mode-link.json
+/usr/share/luci/menu.d/ztjm-zh-cn.json
+/usr/lib/ztjm/ztjm-mode-view.js
+/usr/lib/ztjm/ztjm-upgrade-view.js
+/usr/lib/ztjm/ztjm-entry-index.html
+/etc/uci-defaults/33_ztjm-ui-entry
+/etc/uci-defaults/34_ztjm-entry-guard

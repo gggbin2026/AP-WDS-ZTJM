@@ -20,17 +20,9 @@
  *   - 页面隐藏/卸载时停表，回来再续，后台标签不空转；
  *   - 表格按数据签名增量重建，数据不变不动 DOM；
  *   - 时钟只用一个 1s 定时器，基准由最近一次成功响应更新。
- *  R293 上游低占用口径：
- *   - 进度/信号条改 transform:scaleX（GPU 合成），不动 width/left 触发布局重排；
- *   - 链路拓扑复用同一次批量请求的 self/peer/wireless/network 段，
- *     浏览器侧 SVG 矢量绘制，零额外请求、零图片、零图表库；数据签名不变不重绘。
- *  R307 真实值口径：所有信号条/档位/彩条由同一 RSSI 标定线性映射；
- *  距离只在两端坐标（配置/GPS 真值）齐备时按 haversine 算，禁用 RSSI 反推。
- *  R306 上游低占用口径对齐：
- *   - 刷新间隔 uci 可调（3~60s，非法值忽略），随同一次批量响应下发，不改链式排程；
- *   - AP 页增加 uplink 上级路由拓扑，复用同一次批量响应，浏览器侧矢量绘制；
- *   - R323 系统状态改仿 UBNT 汽车仪表盘，指针/数字色/段高亮同源真值；
- *   - R324 取数端点双路径免疫 + LuCI 会话门禁（UI 跳转，不碰口令）。
+ *  低占用：进度条 transform:scaleX、拓扑复用同一次响应、签名不变不重绘；
+ *  刷新间隔 uci 可调（3~60s），随同一次批量响应下发，不改链式排程；
+ *  信号条同源 RSSI 标定，距离只按两端坐标 haversine 算，禁用 RSSI 反推。
  * ============================================================ */
 (function () {
   'use strict';
@@ -60,11 +52,11 @@
   var upEls = null;          /* R306 AP 上联拓扑节点集合，启动后只查一次 */
 
   /* ---------- 4a. R324 登录门禁 ----------
-   * 静态 .htm 不经 LuCI sysauth，直接访问会"进后台不要密码"。
-   * 这里只做 UI 层跳转：检测不到 LuCI 的 sysauth 会话 cookie 就跳到本仓登录页
-   * （R364：登录页带 redir 回 ZTJM 系统后台，不再跳 LuCI 原生后台），
-   * 口令校验仍由 LuCI 标准 sysauth 负责；主题仓不存口令、不写 hash、不做鉴权。
-   * 登录页可通过 data-no-auth 关闭门禁（供固件仓自定义入口）。 */
+   * 
+   * 
+   * 
+   * 
+   * R434：门禁与登录跳转随 admin 面板退役，真后台由 /cgi-bin/luci/ 的 sysauth 负责。 */
   /* R373：6.18 ucode LuCI 是 sysauth_http + HttpOnly，document.cookie 读不到。
      取数 CGI 的 system.authed 由服务端判 HTTP_COOKIE，是权威会话真值；
      只有该字段缺失（旧包/半包）才回退本地 document.cookie 双名探测。 */
@@ -76,81 +68,6 @@
     catch (e) { return false; }
   }
   function ztjmData() { return (typeof window !== 'undefined' && window.ZTJM_DATA) || null; }
-  /* ---------- R379 · /cgi-bin/luci 路径纠偏 ----------
-   * 6.18 ucode LuCI 登录成功后可能停在 /cgi-bin/luci，而该路径被 LuCI dispatcher
-   * 渲染成 ztjm/ap 模板（截图 DevTools：luci 200 + cascade.css/ztjm.js + body
-   * data-ztjm-scope="ap"），于是"点系统后台 → 登录 → 又回 AP 界面"。
-   * 只在本页确实由 LuCI 入口 URL 渲染时纠一次偏，交回唯一判定入口 CGI；
-   * 已纠过就停在本页，绝不形成新回环。零新增请求 / 定时器 / 常驻。 */
-  function ztjmLuciPathGuard() {
-    try {
-      if (document.documentElement.hasAttribute('data-no-auth')) return;
-      if (location.pathname !== '/cgi-bin/luci') return;
-      var k = 'ztjm-luci-guard';
-      if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
-      sessionStorage.setItem(k, '1');
-      location.replace('/cgi-bin/ztjm-entry?admin=1');
-    } catch (e) {}
-  }
-  function requireLogin() {
-    ztjmLuciPathGuard();
-    if (document.documentElement.hasAttribute('data-no-auth')) return;
-    /* R384：输 IP 默认就是 AP 界面，模式页只读展示、免登录；仅系统后台页要 sysauth。
-       写 / 存 / 切换类动作仍由 ztjm-role CGI 的 admin_gate 拦截，不静默放行。 */
-    try {
-      var _scope = (document.body && document.body.getAttribute('data-ztjm-scope')) || '';
-      if (_scope && _scope !== 'admin') return;
-    } catch (e) {}
-    try {
-      var k = 'ztjm-login-redirect';
-      if (ztjmAuthed(ztjmData())) {
-        try { sessionStorage.removeItem(k); } catch (e) {}
-        return;
-      }
-      /* R363/R364：只跳一次。未登录 → 登录页 → 回到入口 → 再跳，会形成每轮
-         重定向的"一直在刷新/点什么都在刷新"循环；跳转后仍无会话就停在本页，
-         13 段真值照常显示，写/存/切换类动作仍由后台登录闸拦截，不静默失败。 */
-      if (sessionStorage.getItem(k) === '1') { sessionStorage.removeItem(k); return; }
-      sessionStorage.setItem(k, '1');
-      location.replace('/luci-static/ztjm/login.htm');
-    } catch (e) {}
-  }
-
-  /* ---------- 4a-2. R359 后台登录闸（AP/WDS 界面"能改能存"的前提） ----------
-   * 用户口径：想在 AP 或 WDS 模式里修改，必须先登录过系统后台；保存不了时明确
-   * 告诉用户需先正确登录系统后台。两道：① LuCI sysauth 会话 cookie（与 requireLogin 同口径）
-   * ② 本次会话进过后台（sessionStorage 标记，后台页 boot 时写）。
-   * 闸只管"写/存/切换"类动作；读类（13 段取数、cfgget、测速/Ping）一律不拦，
-   * 零新增请求 / 定时器 / 常驻，提示只复用既有输出区。 */
-  var GATE_MSG = '本界面任何修改保存，需先正确登录系统后台后才能修改和保存。';
-  function adminAuthed() {
-    try {
-      if (document.documentElement.hasAttribute('data-no-auth')) return true;
-      if (ztjmAuthed(ztjmData())) return true;
-    } catch (e) {}
-    return false;
-  }
-  function markAdmin() {
-    try {
-      if (document.body && document.body.getAttribute('data-ztjm-scope') === 'admin')
-        sessionStorage.setItem('ztjm-admin-ok', '1');
-    } catch (e) {}
-  }
-  function gateAllow() {
-    try { return adminAuthed() && sessionStorage.getItem('ztjm-admin-ok') === '1'; }
-    catch (e) { return adminAuthed(); }
-  }
-  function gateDeny(out) {
-    if (out) { out.textContent = GATE_MSG; out.className = 'cfg-out is-err'; }
-    var t = $('[data-tool-out]');
-    if (t && t !== out) t.textContent = GATE_MSG;
-    return false;
-  }
-  function gateReply(d, out) {
-    if (d && d.need_admin_login) { gateDeny(out); return true; }
-    return false;
-  }
-
   /* ---------- 工具 ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -215,6 +132,8 @@ document.addEventListener('DOMContentLoaded', bindTimeSync);
 /* R395 · 文件传输入口能力探测（两内核同款）
  * 固件仓各自选包，主题仓不硬编造插件页面：DOMContentLoaded 时按候选路径
  * 串行轻量探测一次（最多 4 个 GET，命中即停），命中才显示系统后台入口。
+ * R411：改由首次取数 finish() 触发（不再 DOMContentLoaded 立即发），避免 LuCI CGI
+ *   慢响应时探测与首屏 ztjm-data 抢 uhttpd 连接；单条超时 2500→1200ms。
  * R403 第 4 条：5.4 QSDK 官方 feed 无 luci-app-filetransfer，本仓固化快照
  *   .config.vs010 是 CONFIG_PACKAGE_luci-app-opkg=y，软件管理页自带上传软件包；
  *   放末尾 → 6.18 命中第 1 条即停零额外请求，5.4 前三条 404 后由第 4 条兜住。
@@ -226,16 +145,28 @@ var ZTJM_FILETRANSFER_PATHS = [
   '/cgi-bin/luci/admin/system/package-manager'
 ];
 function bindFileTransfer() {
-  var b = document.getElementById('ztjmFileTransfer');
+  var b = document.getElementById('ztjmFileTransfer'), st = document.getElementById('ztjmAdvState');
+  function state(msg, ok) {
+    if (!st) return;
+    st.textContent = msg;
+    if (st.classList) st.classList.toggle('is-ok', !!ok);
+  }
   if (!b) return;
   var i = 0;
   function probe() {
-    if (i >= ZTJM_FILETRANSFER_PATHS.length) return;
+    if (i >= ZTJM_FILETRANSFER_PATHS.length) {
+      state('设置能力未就绪：固件仓需提供 luci-app-opkg（软件包管理）或文件传输页，命中后本入口才可用；本页不写 uci、不改配置。', false);
+      return;
+    }
     var u = ZTJM_FILETRANSFER_PATHS[i++], x = new XMLHttpRequest();
-    x.timeout = 2500;
+    x.timeout = 1200;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
-      if (x.status === 200) { b.href = u; b.style.display = ''; return; }
+      if (x.status === 200) {
+        b.href = u; b.style.display = '';
+        state('设置能力已就绪：' + u + '（固件仓提供的 LuCI 标准组件，本页只做入口、不写 uci）', true);
+        return;
+      }
       probe();
     };
     x.onerror = x.ontimeout = function () { probe(); };
@@ -243,11 +174,19 @@ function bindFileTransfer() {
   }
   probe();
 }
-document.addEventListener('DOMContentLoaded', function () { safeStep('filetransfer', bindFileTransfer); });
+/* R411：能力探测让首屏 —— 不抢 DOMContentLoaded 上首次 ztjm-data 的连接。
+   由 pull() 的 finish() 在首拉（成功/失败/超时/备用端点皆覆盖）后触发一次，
+   幂等标记保证整页只跑一次；零定时器、零轮询、零常驻、零新增请求周期。 */
+var fileTransferDone = false;
+function fireFileTransfer() {
+  if (fileTransferDone) return;
+  fileTransferDone = true;
+  safeStep('filetransfer', bindFileTransfer);
+}
 
 /* R395：boot 接线分段容错 —— 任一段因环境差异抛错，后续按钮接线照样挂上。
- * 此前 boot() 是裸串行，requireLogin/markAdmin/ensureClock 任一异常会让
- * wireTabsAndConfig() 等全部不执行，表现为「按钮很多但点不开 / 像卡死」。 */
+ * 此前 boot() 是裸串行，ensureClock 等启动步骤任一异常会让
+ * 其余启动步骤全部不执行，表现为「像卡死」。 */
 function safeStep(name, fn) {
   try { fn(); } catch (e) {
     try { if (window.console && console.warn) console.warn('[ZTJM] step ' + name + ' skipped: ' + e); } catch (e2) {}
@@ -271,7 +210,12 @@ function clockTick() {
       if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
     });
   }
-  function beat() { clockTick(); uptimeTick(); }
+  function mirrorClock() {   /* R410：后台第二时钟镜像并入唯一主心跳，不再另起 1s setInterval */
+    var a = $('#devTime'), b = $('#devTime2'), sa = $('#timeSrc'), sb = $('#timeSrc2');
+    if (a && b) b.textContent = a.textContent;
+    if (sa && sb) sb.textContent = sa.textContent;
+  }
+  function beat() { clockTick(); uptimeTick(); mirrorClock(); }
   function ensureClock() {
     if (timerClock) return;
     beat();
@@ -758,6 +702,21 @@ function clockTick() {
   /* R304/R372/R373 网口卡片：按后端桥成员真值行数渲染（无硬上限）；真实 <1G 标红、取不到速率显示 --、已连接恒绿、不显示 MAC */
     /* R373：批量响应挂一份到 window 供会话门禁读（同一份对象，零新增请求） */
   function ztjmCache(d) { try { window.ZTJM_DATA = d || null; } catch (e) {} }
+  /* R416 · 有线网口两态图标（参考经典 RJ45 网口座线描造型）
+     内联 SVG 常量、零外部图片/零新增文件/零新增请求/零定时器；
+     up = 水晶头已插进网口 + 网线引出（绿），down = 空网口座（灰），未知 = 空座（灰）。
+     只按 ztjm-data 的 network.ports[].operstate 真值选形态，绝不编造连接状态。 */
+  var PORT_SOCKET = '<rect x="6" y="8" width="36" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M11.5 12v6 M15.1 12v6 M18.7 12v6 M22.3 12v6 M25.9 12v6 M29.5 12v6 M33.1 12v6 M36.7 12v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+    '<path d="M6 25h9v3h4v3h10v-3h4v-3h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>';
+  var PORT_PLUG = '<rect x="15" y="31" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M19 31v-2l2-2h6l2 2v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M19 38h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<path d="M24 45v10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>';
+  function portIconSvg(st) {
+    return '<svg class="port-svg" viewBox="0 0 48 56" aria-hidden="true" focusable="false">' +
+      PORT_SOCKET + (st === 'up' ? PORT_PLUG : '') + '</svg>';
+  }
 function fillPortCards(d) {
     var box = $('#portGrid'); if (!box) return;
     var rows = (((d && d.network) || {}).ports) || [];
@@ -773,6 +732,12 @@ function fillPortCards(d) {
       var c = document.createElement('div'), el, i, vals,
           sp = (r.speed_mbps === null || r.speed_mbps === undefined || isNaN(Number(r.speed_mbps)) || Number(r.speed_mbps) <= 0) ? null : Number(r.speed_mbps);
       c.className = 'port-card';
+      /* R416：图标在文字之前，形态只取 operstate 真值；固定 SVG 常量不含取数内容 */
+      var ic = document.createElement('div'); ic.className = 'port-icon';
+      var st = r.operstate === 'up' ? 'up' : (r.operstate === 'down' ? 'down' : '');
+      if (st) ic.setAttribute('data-state', st);
+      ic.innerHTML = portIconSvg(st);
+      c.appendChild(ic);
       vals = [['port-name', v(r.name)],
               ['port-speed', sp === null ? NA : ((sp >= 1000 ? (sp / 1000).toFixed(1) + 'G' : sp + 'M') + ' 全双工')],
               ['port-state', r.operstate === 'up' ? '已连接' : (r.operstate === 'down' ? '未连接' : NA)]];
@@ -1000,11 +965,14 @@ function fillPortCards(d) {
     } catch (e) {}
   }
 
-  /* ---------- 5c-1. 桥接链路测速（R300） ----------
-   * 无线桥接后仍能测：ubus ztjm.speed → 引擎能力检测 iperf3 + 单次 3 秒单流；
-   * 1.2 秒没回自动走 CGI 兜底（ACL 组名对不上时仍能测）；inflight 闸防连点堆积。
-   * R397：WDS 主/客两端 iperf3 -s 由引擎自动起，点测速即出真值；
-   * 只显示真值，固件没装 iperf3 或对端服务端没起就明确报原因，绝不编造 Mbps。 */
+  /* ---------- 5c-1. 桥接链路测速（R300 / R412 口径） ----------
+   * 界面只发起一次测速请求：ubus ztjm.speed → 1.2s 未回自动走 CGI 兜底，
+   * 由 speedBusy/done 闸防连点堆积；只显示真值，绝不编造 Mbps。
+   * R412：R405 起主题包**不装 iperf3、不起服务端、不提供 ubus/CGI 测速端点**
+   *   （R397 的「随包自动起 iperf3 -s」是合包引擎时代归档口径，已作废）。
+   *   测速能力由固件仓编译期固化：iperf3 二进制 + 服务端监听 + 等价
+   *   `/ubus` 的 ztjm.speed 或 `/cgi-bin/ztjm-role?speed=1` 端点；缺能力时
+   *   明确提示固件仓需补，不假装测过、不写 uci、不装二进制。 */
   var speedBusy = false;
   function speedOnce() {
     if (speedBusy) return;
@@ -1017,7 +985,7 @@ function fillPortCards(d) {
       done = true; speedBusy = false;
       if (!out) return;
       if (!d || d.ok === false) {
-        out.textContent = '测速：' + (d && d.err ? d.err : '未取到结果');
+        out.textContent = '测速：' + (d && d.err ? d.err : '未取到结果（需固件仓提供测速能力：iperf3 与 ubus/CGI 测速端点）');
       } else {
         /* R327：真值兜底，任何字段缺失都不显示 undefined */
         var peerIp = ((lastData || {}).peer || {}).ip || NA;
@@ -1069,7 +1037,7 @@ function fillPortCards(d) {
     var msg = {
       survey: '站点扫描：本页「搜索上游 WDS 组」即为扫描入口，点「搜索无线 / WDS 组」即可。',
       ping: 'Ping：已打开本页「Ping 窗口」，点「开始」即测对端延时、抖动与丢包。',
-      speed: '测速：点即测本端↔对端无线桥接链路（WDS 主/客两端随包自动起 iperf3 -s，单次 3 秒真值）。'
+      speed: '测速：点即测本端↔对端无线桥接链路（单次 3 秒真值；需固件仓固化 iperf3 与测速端点，主题包不装不编造）。'
     };
     var els = $$('[data-tool]');
     els.forEach(function (b) {
@@ -1295,6 +1263,7 @@ function fillPortCards(d) {
     var finish = function () {
       if (done || stopped) return;
       done = true; inflight = false; schedule();
+      fireFileTransfer();   /* R411：首拉收尾后才发能力探测，不抢首屏连接 */
     };
     /* R324：主/备端点只在同一 pull 内切换一次，不叠加请求周期 */
     var send = function () {
@@ -1366,236 +1335,8 @@ function fillPortCards(d) {
     return { sys: !!(S && S.need_passwd_change), wifi: !!(S && S.need_wifi_passwd_change),
       wds: !!(S && S.need_wds_passwd_change) };
   }
-  function pwdSave() {
-    var cur = $('[data-pwd-cur]'), nw = $('[data-pwd-new]'), cf = $('[data-pwd-confirm]');
-    var out = $('[data-pwd-out]');
-    if (!cur || !nw || !cf) return;
-    if (!nw.value || nw.value !== cf.value) {
-      if (out) { out.textContent = '两次输入的新密码不一致'; out.className = 'cfg-out is-err'; } return;
-    }
-    if (!gateAllow()) { gateDeny(out); return; }
-    var body = 'cur=' + encodeURIComponent(cur.value) + '&new=' + encodeURIComponent(nw.value) +
-      '&confirm=' + encodeURIComponent(cf.value);
-    if (out) { out.textContent = '提交中…'; out.className = 'cfg-out'; }
-    try {
-      var x = new XMLHttpRequest();
-      x.open('POST', '/cgi-bin/ztjm-role?passwd=1', true);
-      x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-      x.timeout = 12000;
-      x.onreadystatechange = function () {
-        if (x.readyState !== 4) return;
-        var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
-        if (d.ok) {
-          cur.value = ''; nw.value = ''; cf.value = '';
-          if (out) { out.textContent = d.msg || '系统登录密码已修改'; out.className = 'cfg-out is-ok'; }
-          pwdApply(d.passwd_flags);
-        } else if (!gateReply(d, out) && out) { out.textContent = '失败：' + (d.err || '未取到结果'); out.className = 'cfg-out is-err'; }
-      };
-      x.ontimeout = function () { if (out) { out.textContent = '提交超时，请重试'; out.className = 'cfg-out is-err'; } };
-      x.send(body);
-    } catch (e) {}
-  }
-
-  /* ---------- 4b. R328 配置编辑：出厂值写死、可改可存、未保存红色徽标 ----------
-   * cfgget/cfgsave/reboot 只在点击时按需请求，不进 13 段批量响应、不新增定时器。
-   * dirty 计数、同段提示全在浏览器侧算；保存后提示重启，绝不静默生效。 */
-  var cfgOrig = {}, cfgLoaded = false, cfgSaving = false;
-  function cfgEls() {
-    return { badge: $('[data-cfg-dirty]'), form: $('[data-cfg-save]'),
-      inputs: $$('[data-cfg-key]'), hint: $('[data-cfg-net-hint]'),
-      out: $('[data-cfg-out]'), reboot: $('[data-cfg-reboot]') };
-  }
-  function cfgDirtyCount() {
-    var C = cfgEls(), n = 0;
-    C.inputs.forEach(function (el) {
-      var k = el.dataset.cfgKey;
-      if (cfgOrig[k] !== undefined && el.value !== cfgOrig[k]) n++;
-      if (el.classList) el.classList.toggle('is-dirty', cfgOrig[k] !== undefined && el.value !== cfgOrig[k]);
-    });
-    return n;
-  }
-  function cfgBadge(n) {
-    var b = cfgEls().badge;
-    if (!b) return;
-    b.textContent = '未保存 ' + n + ' 条';
-    /* R385：红徽即"重启前未保存"警示，title 直接点明会丢失、点它去保存 */
-    try { b.title = n > 0 ? ('⚠ 还有 ' + n + ' 条未保存修改：重启或离开会丢失，点击前往保存') : '配置已全部保存'; } catch (e) {}
-    if (b.classList) b.classList.toggle('is-on', n > 0);
-    else b.style.display = n > 0 ? 'inline-flex' : 'none';
-  }
-  /* ---------- R385 · 重启前未保存设置：标红并拦截，防止配置丢失 ----------
-   * 触发点：①「保存后重启设备」按钮；② 关页/刷新/跳走的 beforeunload。
-   * 只复用既有红徽 / 输入框 is-dirty / cfg-out.is-err 三处标红，不新增请求、
-   * 定时器或常驻进程；未保存数由 cfgDirtyCount() 现场算，绝不静默重启。 */
-  function cfgUnsavedGuard() {
-    var C = cfgEls(), n = cfgDirtyCount();
-    if (!n) return false;
-    cfgBadge(n);
-    if (C.out) {
-      C.out.textContent = '⚠ 还有 ' + n + ' 条未保存修改：现在重启会丢失这些设置，请先点「保存」再重启（红色输入框即未保存项）';
-      C.out.className = 'cfg-out is-err';
-    }
-    return true;
-  }
-  /* R386：给 ztjm-role.js 的「切换模式并重启」复用同一道防丢闸（零新增请求/定时器） */
-  try { window.ztjmCfgUnsavedGuard = cfgUnsavedGuard; } catch (e) {}
-  function ip2int(s) {
-    var a = String(s || '').split('.');
-    if (a.length !== 4) return null;
-    for (var i = 0; i < 4; i++) { if (!/^\d+$/.test(a[i]) || Number(a[i]) > 255) return null; }
-    return ((Number(a[0]) * 256 + Number(a[1])) * 256 + Number(a[2])) * 256 + Number(a[3]);
-  }
-  function cfgNetHint() {
-    var C = cfgEls(), get = function (k) { var e = $('[data-cfg-key="' + k + '"]'); return e ? e.value : ''; };
-    if (!C.hint) return;
-    var devIp = get('ip_ap') || get('ip_master'), mask = get('mask'), gw = get('gw');
-    var xi = ip2int(devIp), xm = ip2int(mask);
-    var changed = ['ip_master','ip_client','ip_ap','mask','gw'].some(function (k) {
-      var e = $('[data-cfg-key="' + k + '"]'); return e && cfgOrig[k] !== undefined && e.value !== cfgOrig[k];
-    });
-    if (!changed || xi === null || xm === null) { C.hint.classList.remove('is-on'); return; }
-    var net = (xi & xm) >>> 0, ex = (net + 100) >>> 0;
-    if (ex === xi) ex = (net + 101) >>> 0;
-    var exIp = [(ex >>> 24) & 255, (ex >>> 16) & 255, (ex >>> 8) & 255, ex & 255].join('.');
-    C.hint.textContent = '⚠ 管理网段将改变：请把电脑 IP 设为与设备同段，例如 ' + exIp +
-      '，掩码 ' + mask + '，网关 ' + gw + '；否则会 ping 不通管理页。保存后重启再生效。';
-    C.hint.classList.add('is-on');
-  }
-  function cfgFill(d) {
-    var C = cfgEls();
-    cfgOrig = {}; C.inputs.forEach(function (el) {
-      var k = el.dataset.cfgKey, v = (d && d.keys && d.keys[k] !== undefined) ? String(d.keys[k]) : '';
-      el.value = v; cfgOrig[k] = v;
-    });
-    cfgLoaded = true;
-    if (C.out) { C.out.textContent = '已读取出厂/用户配置，共 ' + C.inputs.length + ' 项可改'; C.out.className = 'cfg-out'; }
-    cfgBadge(0); cfgNetHint();
-  }
-  function cfgLoad() {
-    if (cfgLoaded || !cfgEls().form) return;
-    try {
-      var x = new XMLHttpRequest();
-      x.open('GET', '/cgi-bin/ztjm-role?cfgget=1', true);
-      x.timeout = 8000;
-      x.onreadystatechange = function () {
-        if (x.readyState === 4) {
-          try { var d = JSON.parse(x.responseText); cfgFill(d.ok ? d : null); }
-          catch (e) { if (cfgEls().out) cfgEls().out.textContent = '配置读取失败，可稍后重试'; }
-        }
-      };
-      x.ontimeout = function () { if (cfgEls().out) cfgEls().out.textContent = '配置读取超时'; };
-      x.send(null);
-    } catch (e) {}
-  }
-  function cfgSave() {
-    var C = cfgEls();
-    if (!gateAllow()) { gateDeny(C.out); return; }
-    if (cfgSaving || !cfgLoaded) return;
-    var n = cfgDirtyCount(), body = [];
-    if (!n) { cfgBadge(0); if (C.out) { C.out.textContent = '没有未保存的修改'; C.out.className = 'cfg-out'; } return; }
-    C.inputs.forEach(function (el) {
-      var k = el.dataset.cfgKey;
-      if (cfgOrig[k] !== undefined && el.value !== cfgOrig[k])
-        body.push(encodeURIComponent(k) + '=' + encodeURIComponent(el.value));
-    });
-    cfgSaving = true;
-    if (C.out) { C.out.textContent = '保存中…'; C.out.className = 'cfg-out'; }
-    try {
-      var x = new XMLHttpRequest();
-      x.open('POST', '/cgi-bin/ztjm-role?cfgsave=1', true);
-      x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-      x.timeout = 12000;
-      x.onreadystatechange = function () {
-        if (x.readyState !== 4) return;
-        cfgSaving = false;
-        var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
-        if (d.ok) {
-          /* 当前输入框就是用户提交的值：直接固化为新基线，清 is-dirty，不重拉不回滚 */
-          cfgOrig = {}; C.inputs.forEach(function (el) {
-            cfgOrig[el.dataset.cfgKey] = el.value;
-            if (el.classList) el.classList.remove('is-dirty');
-          });
-          cfgBadge(0);
-          if (d.passwd_flags) pwdApply(d.passwd_flags);   /* R357：改掉密码即时消项，不用等下次心跳 */
-          if (C.out) { C.out.textContent = '已保存 ' + d.changed + ' 项，请重启后生效'; C.out.className = 'cfg-out is-ok'; }
-          if (C.reboot) C.reboot.classList.add('is-on');
-          if (d.net_changed && d.net_hint && C.hint) { C.hint.textContent = '⚠ ' + d.net_hint; C.hint.classList.add('is-on'); }
-        } else if (!gateReply(d, C.out)) {
-          if (C.out) { C.out.textContent = '保存失败：' + (d.err || '未取到结果'); C.out.className = 'cfg-out is-err'; }
-          cfgBadge(n);
-        }
-      };
-      x.ontimeout = function () { cfgSaving = false; if (C.out) { C.out.textContent = '保存超时，未保存项仍在'; C.out.className = 'cfg-out is-err'; } cfgBadge(n); };
-      x.send(body.join('&'));
-    } catch (e) { cfgSaving = false; }
-  }
-  function wireTabsAndConfig() {
-    /* 通用页签（此前无任何 JS 接线，点了不切页） */
-    $$('[data-tab]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var t = b.dataset.tab;
-        $$('[data-tab]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
-        $$('[data-pane]').forEach(function (p) { p.classList.toggle('is-on', p.dataset.pane === t); });
-        if (t === 'cfg') cfgLoad();
-      });
-    });
-    /* 右上角徽标：非后台页点击回后台配置页 */
-    var badge = cfgEls().badge;
-    if (badge) badge.addEventListener('click', function () {
-      if (!cfgEls().form) {
-        if (!gateAllow()) { var o = $('[data-tool-out]'); if (o) o.textContent = GATE_MSG; }
-        window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return;
-      }
-      var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
-    });
-    /* 输入即算未保存条数 + 同段提示 */
-    $$('[data-cfg-key]').forEach(function (el) {
-      el.addEventListener('input', function () { var n = cfgDirtyCount(); cfgBadge(n); cfgNetHint(); });
-      el.addEventListener('change', function () { var n = cfgDirtyCount(); cfgBadge(n); cfgNetHint(); });
-    });
-    var sv = cfgEls().form; if (sv) sv.addEventListener('click', cfgSave);
-    /* R385：离开/刷新页面前，有未保存项就先标红并弹原生挽留提示（无新增定时器） */
-    try {
-      window.addEventListener('beforeunload', function (ev) {
-        try {
-          if (cfgDirtyCount() > 0) {
-            cfgBadge(cfgDirtyCount());
-            var msg = '还有未保存的配置修改，离开会丢失，请先点「保存」';
-            if (ev.preventDefault) ev.preventDefault();
-            ev.returnValue = msg;
-            return msg;
-          }
-        } catch (e) {}
-      });
-    } catch (e) {}
-    /* R357：提示框"去修改"直达后台配置页；系统密码表单按需提交（不进批量响应） */
-    var go = $('[data-pwd-go]');
-    if (go) go.addEventListener('click', function () {
-      if (!cfgEls().form) {
-        if (!gateAllow()) { var o2 = $('[data-tool-out]'); if (o2) o2.textContent = GATE_MSG; }
-        window.location.href = '/luci-static/ztjm/admin.htm?tab=cfg'; return;
-      }
-      var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
-    });
-    var ps = $('[data-pwd-save]'); if (ps) ps.addEventListener('click', pwdSave);
-    var rb = cfgEls().reboot;
-    if (rb) rb.addEventListener('click', function () {
-      if (!gateAllow()) { gateDeny(cfgEls().out); return; }
-      /* R385：重启前先把未保存项标红并拦下，绝不带着脏配置重启 */
-      if (cfgUnsavedGuard()) return;
-      if (!window.confirm('已保存的配置将在重启后生效，确定现在重启设备吗？')) return;
-      try { var x = new XMLHttpRequest(); x.open('POST', '/cgi-bin/ztjm-role?reboot=1', true); x.send(''); } catch (e) {}
-      if (cfgEls().out) { cfgEls().out.textContent = '正在重启…'; cfgEls().out.className = 'cfg-out'; }
-    });
-    /* 从其它页带 ?tab=cfg 进来直接打开配置页 */
-    if (window.location.search.indexOf('tab=cfg') >= 0) {
-      var t = $('[data-tab="cfg"]'); if (t && t.click) t.click();
-    }
-  }
-
+  /* ---------- 7. 启动 ---------- */
   function boot() {
-    safeStep('requireLogin', requireLogin);        /* R324：无 LuCI 会话跳登录页，口令仍由 LuCI 校验 */
-    safeStep('markAdmin', markAdmin);              /* R359：进过后台 = 本次会话允许在 AP/WDS 界面修改并保存 */
     safeStep('initial', function () {
       applyMode(null); syncClock(null);           /* 先全部置 --，不闪假值 */
       nodes().meter.forEach(function (b) { paintMeter(b, null); });
@@ -1610,9 +1351,16 @@ function fillPortCards(d) {
           pause();
           if (timerClock) { clearInterval(timerClock); timerClock = null; }
         });
+        /* R413 · 取经 netui「UCI never cached: re-read on window focus」：
+         * 同 tab 从别的窗口切回（document.hidden 不变、不触发 visibilitychange）时
+         * 走既有 pull() 即时重读一次；pull 自带 stopped/inflight/hidden 闸与
+         * schedule() 先清后设唯一 timerPoll，不新增定时器、不新增请求周期、零常驻。 */
+        window.addEventListener('focus', function () {
+          if (document.hidden || stopped) return;
+          pull();
+        });
       }
     });
-    safeStep('tabs', wireTabsAndConfig);
     safeStep('tools', wireTools);
     safeStep('clients', wireClients);
     safeStep('theme', wireTheme);

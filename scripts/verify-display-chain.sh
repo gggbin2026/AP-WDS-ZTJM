@@ -50,13 +50,13 @@ chk('function paintGauges' in JS and 'function gaugeTone' in JS
     'R354 仪表盘缺值 → na / --、指针隐藏、无当前段，同一次响应内绘制不新增请求')
 
 # ---- 2. 33 自愈三页 + ztjm-entry 可达兜底：静态断言 ----
-chk('for pg in ap wds admin; do' in U33 and '/usr/lib/lua/luci/view/ztjm/$pg.htm' in U33
+chk('for pg in ap wds; do' in U33 and '/usr/lib/lua/luci/view/ztjm/$pg.htm' in U33
     and '[ ! -s "$T" ] && [ -s "$V" ]' in U33 and 'chmod 644' in U33,
-    'R354 33 自愈：三张业务页从随包 view 副本只补缺，不覆盖已有页、不新增包文件')
+    'R434 33 自愈：ap/wds 两张模式页从随包 view 副本只补缺，不覆盖已有页、不新增包文件')
 chk('WWW=/www' in ENT and '[ ! -s "$WWW$TGT" ]' in ENT
     and 'ZTJM 界面资源未就绪' in ENT and "'Content-Type: text/html; charset=utf-8" in ENT
-    and '<a href="/cgi-bin/luci">' in ENT,
-    'R354 ztjm-entry：302 目标可达性检查 + 全缺时 200 纯 HTML 可读兜底页（不白屏）')
+    and '<a href="/cgi-bin/luci/">' in ENT,
+    'R434 ztjm-entry：静态页可达性检查 + 全缺时 200 纯 HTML 可读兜底页（真后台入口 /cgi-bin/luci/）')
 chk('34_ztjm-entry-guard' in POST and '33_ztjm-ui-entry' in POST
     and 'TARGET=index.html' in P34,
     'R354 当场收敛 7 链含 33 自愈与 34 根入口唯一写者，普通下载安装也生效')
@@ -98,13 +98,13 @@ def runent_anon():
 try:
     # 3a 三页全缺 → 33 自愈补齐；已有页面不被覆盖
     mk33(); run33()
-    chk(all(os.path.isfile(W+'/luci-static/ztjm/%s.htm'%p) for p in ['ap','wds','admin'])
-        and all('view-copy' in rd(W+'/luci-static/ztjm/%s.htm'%p) for p in ['ap','wds','admin']),
-        'R354 实桩 33 自愈：三张业务页全缺时从 view 副本补回（防 302→404 白屏）')
-    open(W+'/luci-static/ztjm/admin.htm','w').write('<html>USER-PAGE-KEEP</html>')
+    chk(all(os.path.isfile(W+'/luci-static/ztjm/%s.htm'%p) for p in ['ap','wds'])
+        and all('view-copy' in rd(W+'/luci-static/ztjm/%s.htm'%p) for p in ['ap','wds']),
+        'R434 实桩 33 自愈：ap/wds 两页全缺时从 view 副本补回（防 302→404 白屏）')
+    open(W+'/luci-static/ztjm/ap.htm','w').write('<html>USER-PAGE-KEEP</html>')
     run33()
-    chk('USER-PAGE-KEEP' in rd(W+'/luci-static/ztjm/admin.htm'),
-        'R354 实桩 33 自愈：已有非空页面不覆盖（不毁用户/新版界面）')
+    chk('USER-PAGE-KEEP' in rd(W+'/luci-static/ztjm/ap.htm'),
+        'R434 实桩 33 自愈：已有非空模式页不覆盖（不毁用户/新版界面）')
     chk(os.access(W+'/cgi-bin/ztjm-data',os.X_OK) and os.access(W+'/cgi-bin/ztjm-entry',os.X_OK),
         'R354 实桩 33 自愈：取数/分流 CGI 可执行位补齐（数值全 -- 常见断点）')
     # 3b ztjm-entry 7 形态
@@ -128,10 +128,10 @@ try:
     # 目标缺 → 回退后台不白屏
     q=W+'/luci-static/ztjm/ap.htm'
     if os.path.exists(q): os.remove(q)
-    o=runent(True,'ap'); chk('Status: 302' in o and '/luci-static/ztjm/admin.htm' in o,
-        'R354 实桩 ap.htm 缺 → 回退后台，不发 302 到 404（防白屏）')
-    # 三页全缺 → 200 可读兜底页
-    for p in ['wds','admin']:
+    o=runent(True,'ap'); chk('Status: 302' not in o and 'ZTJM 界面资源未就绪' in o,
+        'R434 实桩 ap.htm 缺 → 200 可读兜底页（含真后台入口），不发 302 到 404')
+    # 两页全缺 → 200 可读兜底页
+    for p in ['wds']:
         q=W+'/luci-static/ztjm/%s.htm'%p
         if os.path.exists(q): os.remove(q)
     o=runent(True,'ap'); chk('Status: 302' not in o and 'ZTJM 界面资源未就绪' in o

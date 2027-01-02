@@ -182,6 +182,25 @@ mkdir -p "$FILES/etc/rc.d"
 ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
 [ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
 
+# ---- 2c. R437：UBNT 皮左侧竖排菜单彩色图标覆盖层（幂等，只追加 CSS）----
+# 真后台 mediaurlbase 指固件仓 /luci-static/ubnt，主题仓不强套皮；
+# 故把随包的 ztjm-menu-icons.css 追加到 ubnt/cascade.css 末尾（CSS 追加即生效，
+# @import 放末尾无效，*.ut / *.htm 一律不注入 —— R109 教训）；不改模板、不写 uci、
+# 不注册 opkg/apk 包（主题是编译期解包进 files/ 的形态）、不碰 sysupgrade 配置。
+# 保留配置升级后，覆盖层由 lib/upgrade/keep.d/ztjm 随主题资源一起带回。
+UBNT_CSS="$FILES/www/luci-static/ubnt/cascade.css"
+ZTJM_ICONS="$FILES/www/luci-static/ztjm/ztjm-menu-icons.css"
+ZTJM_ICON_MARK='ZTJM_R437_MENU_ICONS'
+if [ -s "$ZTJM_ICONS" ] && [ -f "$UBNT_CSS" ]; then
+  if ! grep -q "$ZTJM_ICON_MARK" "$UBNT_CSS" 2>/dev/null; then
+    { printf '\n/* %s · R437 左侧菜单彩色图标覆盖层（追加，不改模板） */\n' "$ZTJM_ICON_MARK"
+      cat "$ZTJM_ICONS"; } >> "$UBNT_CSS" 2>/dev/null
+    say "R437 UBNT 皮左侧菜单彩色图标覆盖层已追加（一项一色一图标）"
+  fi
+else
+  say "⚠ R437 图标覆盖层跳过：ubnt/cascade.css 或随包 CSS 缺失（不拦编译）"
+fi
+
 # ---- 3. 34 项装机映射逐项断言（R347 对齐合包真值：.htm 独立界面，非 .ut）（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 # R347：合包对 5.4/6.18 铺同一套独立界面 .htm（R311 起不走 LuCI ucode 模板体系），
 # 旧口径断言 .ut 三页 + www/ztjm 静态页是 R190 引擎隔离期遗留，装真包必然 12 项判红。
@@ -194,12 +213,12 @@ for p in \
   www/luci-static/ztjm/css/cascade.css \
   www/luci-static/ztjm/js/ztjm.js \
   www/luci-static/ztjm/js/ztjm-role.js \
-  www/luci-static/ztjm/ap.htm www/luci-static/ztjm/wds.htm www/luci-static/ztjm/admin.htm \
+  www/luci-static/ztjm/ap.htm www/luci-static/ztjm/wds.htm \
   www/luci-static/ztjm/login.htm \
   www/cgi-bin/ztjm-data www/cgi-bin/ztjm-role www/cgi-bin/ztjm-entry \
   www/index.html www/ztjm.html usr/lib/ztjm/ztjm-entry-index.html \
   usr/lib/lua/luci/controller/ztjm.lua \
-  usr/lib/lua/luci/view/ztjm/ap.htm usr/lib/lua/luci/view/ztjm/wds.htm usr/lib/lua/luci/view/ztjm/admin.htm \
+  usr/lib/lua/luci/view/ztjm/ap.htm usr/lib/lua/luci/view/ztjm/wds.htm \
   usr/lib/lua/luci/view/ztjm/login.htm \
   usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm usr/lib/ztjm/ztjm-postinst.sh \
   usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
@@ -224,7 +243,7 @@ done
 [ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -eq 0 ] || { say "❌ 6.18 混入 .ut（会白屏）"; MISS=$((MISS+1)); }
 grep -qF -- '--uf-bg:#20242b' "$FILES/www/luci-static/ztjm/css/cascade.css" 2>/dev/null || { say "❌ 不是 R324 UBNT 灰主题"; MISS=$((MISS+1)); }
 grep -qF "var API = '/cgi-bin/ztjm-data'" "$FILES/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || { say "❌ 不是 R324 双路径取数"; MISS=$((MISS+1)); }
-grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
+grep -qF 'data-icon=' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null || { say "❌ 侧栏图标缺失"; MISS=$((MISS+1)); }
 # R326 出厂配置口径硬断言（装进固件的单包必须是新口径，不是旧 vendor 皮）
 grep -qF "option ssid_5g 'WDS-Z'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R384 出厂配置未生效（WDS-Z）"; MISS=$((MISS+1)); }
 grep -qF "option ntp '172.10.10.254'" "$FILES/etc/config/ztjm" 2>/dev/null || { say "❌ R326/R335 NTP 服务端未生效（现行 .254）"; MISS=$((MISS+1)); }
@@ -235,7 +254,7 @@ grep -qF "option ntp_mode 'client'" "$FILES/etc/config/ztjm" 2>/dev/null || { sa
 grep -qF 'cfgget) cfgget' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置读取入口缺失"; MISS=$((MISS+1)); }
 grep -qF 'cfgsave) cfgsave' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置保存入口缺失"; MISS=$((MISS+1)); }
 grep -qF 'if [ -f "$USERCFG" ]; then' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 boot 双分支缺失（用户改过会被回滚）"; MISS=$((MISS+1)); }
-grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
+grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null && { say "❌ R434 模式页仍留独立面板未保存徽标"; MISS=$((MISS+1)); }
 [ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳/防断开机链）"
 
 # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
@@ -279,9 +298,9 @@ grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-entry-index.html" 2>/dev/null || 
 grep -q 'ztjm-entry' "$FILES/etc/uci-defaults/33_ztjm-ui-entry" 2>/dev/null || { say "❌ R338 33 脚本缺入口页自愈"; MISS=$((MISS+1)); }
 grep -q 'ztjm-entry' "$FILES/usr/lib/ztjm/ztjm-postinst.sh" 2>/dev/null || { say "❌ R338 普通安装收敛脚本缺入口页自愈"; MISS=$((MISS+1)); }
 # 后台 ↔ 模式页互访：后台必须同时有 AP/WDS 入口；两模式页都必须有后台入口
-grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null && grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R338 后台未同时放行 AP/WDS 两界面"; MISS=$((MISS+1)); }
-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null || { say "❌ R338 AP 界面缺系统后台入口"; MISS=$((MISS+1)); }
-grep -qF 'admin.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null || { say "❌ R338 WDS 界面缺系统后台入口"; MISS=$((MISS+1)); }
+[ ! -e "$FILES/www/luci-static/ztjm/admin.htm" ] || { say "❌ R434 独立静态后台面板仍在装配树"; MISS=$((MISS+1)); }
+grep -qF 'href="/cgi-bin/ztjm-entry?admin=1"' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null || { say "❌ R435 AP 界面缺登录闸入口（未登录不弹登录界面）"; MISS=$((MISS+1)); }
+grep -qF 'href="/cgi-bin/ztjm-entry?admin=1"' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null || { say "❌ R435 WDS 界面缺登录闸入口（未登录不弹登录界面）"; MISS=$((MISS+1)); }
 # AP 与 WDS 两界面之间零按钮：AP 页不出现 wds.htm、WDS 页不出现 ap.htm
 grep -qF 'wds.htm' "$FILES/www/luci-static/ztjm/ap.htm" 2>/dev/null && { say "❌ R338 AP 界面混入 WDS 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }
 grep -qF 'ap.htm' "$FILES/www/luci-static/ztjm/wds.htm" 2>/dev/null && { say "❌ R338 WDS 界面混入 AP 入口（两界面之间不许有按钮）"; MISS=$((MISS+1)); }

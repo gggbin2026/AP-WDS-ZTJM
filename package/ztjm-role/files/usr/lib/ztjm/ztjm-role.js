@@ -191,7 +191,7 @@
 		var list = (d && d.aps) || [], i, empty, rowsArr = [];
 		if (!d || d.ok === false) {
 			empty = document.createElement('span');
-			empty.textContent = '扫描失败：请确认 iwinfo 可用，或稍后重试';
+			empty.textContent = '扫描失败';
 			safe(function () { box.appendChild(empty); });
 			return;
 		}
