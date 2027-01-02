@@ -878,7 +878,7 @@ function fillPortCards(d) {
       tr0.innerHTML = '<td colspan="10" class="td-na">' + NA + '</td>';
       body.appendChild(tr0); return;
     }
-    rows.slice(0, 50).forEach(function (r) {
+    rows.slice(0, 200).forEach(function (r) {
       var tr = document.createElement('tr'), td, i, mac = String(r.mac || '').toLowerCase();
       var kind = r.link_type === 'wired' ? 'wired' : 'wireless';
       tr.setAttribute('data-kind', kind);
@@ -1217,7 +1217,7 @@ function fillPortCards(d) {
       tr.innerHTML = '<td colspan="' + cols.length + '" class="td-na">' + NA + '</td>';
       body.appendChild(tr); return;
     }
-    rows.slice(0, 50).forEach(function (r) {
+    rows.slice(0, 200).forEach(function (r) {
       var tr = document.createElement('tr');
       cols.forEach(function (c) {
         var td = document.createElement('td');

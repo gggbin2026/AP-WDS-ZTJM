@@ -25,7 +25,10 @@
 # 铁律（R405 分工，安装器属 Release 资产、不进装机包）：
 #   不写 uci、不碰 /etc/shadow、不改 uhttpd、不改固件配置、不装其它包、不启常驻、无运行期包依赖（R413）；
 #   /etc/apk/repositories 只备份 + 安装期临时停用 + trap 恢复（绝不永久清空）；
-#   包内 11 个文件全是新路径、不装 /www/index.html → 零 clash，opkg 无需 --force-overwrite。
+#   包内 14 个文件（R438：含 R436 回模式菜单/视图、R437 系统更新视图/图标 CSS）全是新路径、
+#   不装 /www/index.html → 零 clash，opkg 无需 --force-overwrite。
+#   R438：装后自检与 --status 对齐现行 14 文件清单 + 真跑「进界面 / 进系统后台」两条入口 CGI，
+#   防止后续轮次修固件仓接线时把普通系统直接安装这条链路弄丢。
 # ============================================================
 export PATH=${ZTJM_INSTALL_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}
 REPOS=${ZTJM_APK_REPOS:-/etc/apk/repositories}
@@ -61,23 +64,33 @@ if [ "${1:-}" = "--status" ] || [ "${1:-}" = "--dry-run" ]; then
   if command -v apk >/dev/null 2>&1; then INST="$INST $(apk info 2>/dev/null | grep '^ztjm-theme-' || true)"; fi
   case "$INST" in *ztjm-theme-*) echo "  已装模式包: $INST" ;; *) echo "  已装模式包: 无（或包管理器不可读）" ;; esac
   MISS=0
+  # R438 现行 14 文件（R434 起零独立 admin 面板，核 admin.htm 会误报"不齐"）
   for f in /www/luci-static/ztjm/css/cascade.css /www/luci-static/ztjm/js/ztjm.js \
-           /www/luci-static/ztjm/login.htm /www/luci-static/ztjm/admin.htm \
-           /www/ztjm.html /usr/lib/ztjm/ztjm-entry-index.html \
-           /etc/ztjm/i18n/zh-cn.json /usr/share/luci/menu.d/ztjm-zh-cn.json; do
+           /www/luci-static/ztjm/login.htm /www/ztjm.html \
+           /usr/lib/ztjm/ztjm-entry-index.html /etc/ztjm/i18n/zh-cn.json \
+           /usr/share/luci/menu.d/ztjm-zh-cn.json /usr/share/luci/menu.d/ztjm-mode-link.json \
+           /www/luci-static/resources/view/ztjm/mode.js \
+           /www/luci-static/resources/view/ztjm/upgrade.js \
+           /www/luci-static/ztjm/ztjm-menu-icons.css; do
     [ -s "$f" ] || { echo "  缺: $f"; MISS=1; }
   done
   for f in /www/cgi-bin/ztjm-data /www/cgi-bin/ztjm-entry; do
     [ -x "$f" ] || { echo "  缺或不可执行: $f"; MISS=1; }
   done
-  [ "$MISS" = 0 ] && echo "  装机清单: 11 文件齐、2 个 CGI 可执行" || echo "  装机清单: 不齐（贴回本段可定位）"
+  # 模式界面页（三模式包只装一个）
+  P="$(ls /www/luci-static/ztjm/ap.htm /www/luci-static/ztjm/wds.htm 2>/dev/null | head -1)"
+  [ -s "$P" ] || { echo "  缺: 模式界面页 ap.htm / wds.htm"; MISS=1; }
+  [ "$MISS" = 0 ] && echo "  装机清单: 14 文件齐（含 2 个可执行 CGI）" || echo "  装机清单: 不齐（贴回本段可定位）"
   if [ -x /www/cgi-bin/ztjm-data ]; then
     J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 160)"
     case "$J" in *'{'*) echo "  13 段取数 CGI: 正常（本机真值，缺能力 null → --）" ;;
                  *) echo "  13 段取数 CGI: 本次未出 JSON（核可执行位 / /tmp 可写）" ;; esac
   fi
   E="$(/www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
-  [ -n "$E" ] && echo "  根入口 CGI: 302 → $E"
+  [ -n "$E" ] && echo "  根入口 CGI（进界面）: 302 → $E"
+  A="$(QUERY_STRING=admin=1 /www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
+  [ -n "$A" ] && echo "  进系统后台: 界面点「系统后台」→ 302 → $A → LuCI sysauth → /cgi-bin/luci/（真后台）"
+  [ -s /www/luci-static/resources/view/ztjm/upgrade.js ] && echo "  后台「⬆ 系统更新」菜单: 视图齐，落 LuCI 原生备份/升级页"
   ST="$(grep -rhoE '\?v=[0-9A-Za-z.\-]+' /www/luci-static/ztjm/*.htm 2>/dev/null | sort -u | tr '\n' ' ')"
   [ -n "$ST" ] && echo "  静态资源版本戳: $ST（跟随发布版本，升级后一次硬刷新即可）" \
                 || echo "  静态资源版本戳: 未读到（页面缺失或格式异常）"
@@ -202,20 +215,22 @@ fi
 restore_repos
 say "安装完成（一次成功、无需重启服务；信任形态=${TRUST_MODE}）"
 
-# ---- 5) 装后自检（只读；对齐本包 11 文件清单，不查历史引擎/收敛链）----
+# ---- 5) 装后自检（只读；R438 对齐现行 14 文件清单，不查历史引擎/收敛链）----
 say "---- 装后自检 ----"
 MISS=0
 for f in /www/luci-static/ztjm/css/cascade.css /www/luci-static/ztjm/js/ztjm.js \
-         /www/luci-static/ztjm/login.htm /www/luci-static/ztjm/admin.htm \
-         /www/luci-static/ztjm/"$PAGE" /www/ztjm.html \
+         /www/luci-static/ztjm/login.htm /www/luci-static/ztjm/"$PAGE" /www/ztjm.html \
          /usr/lib/ztjm/ztjm-entry-index.html /etc/ztjm/i18n/zh-cn.json \
-         /usr/share/luci/menu.d/ztjm-zh-cn.json; do
+         /usr/share/luci/menu.d/ztjm-zh-cn.json /usr/share/luci/menu.d/ztjm-mode-link.json \
+         /www/luci-static/resources/view/ztjm/mode.js \
+         /www/luci-static/resources/view/ztjm/upgrade.js \
+         /www/luci-static/ztjm/ztjm-menu-icons.css; do
   [ -s "$f" ] || { echo "  缺: $f"; MISS=1; }
 done
 for f in /www/cgi-bin/ztjm-data /www/cgi-bin/ztjm-entry; do
   [ -x "$f" ] || { echo "  缺或不可执行: $f"; MISS=1; }
 done
-[ "$MISS" = 0 ] && echo "  11 文件齐、2 个 CGI 可执行" || echo "  装机清单不齐，请核包完整后重装本模式包"
+[ "$MISS" = 0 ] && echo "  14 文件齐（含 2 个可执行 CGI）" || echo "  装机清单不齐，请核包完整后重装本模式包"
 if [ -x /www/cgi-bin/ztjm-data ]; then
   J="$(/www/cgi-bin/ztjm-data 2>/dev/null | head -c 200)"
   case "$J" in *'{'*) echo "  取数 CGI: 正常（13 段 JSON 已出，只报本机真值）" ;; *) echo "  取数 CGI: 本次未取到数据，请核可执行位与 /tmp 可写" ;; esac
@@ -223,7 +238,12 @@ else
   echo "  取数 CGI: 缺（包不完整）"
 fi
 E="$(/www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
-[ -n "$E" ] && echo "  根入口 CGI: 302 → $E" || echo "  根入口 CGI: 未出 302（包不完整）"
+[ -n "$E" ] && echo "  根入口 CGI（进界面）: 302 → $E" || echo "  根入口 CGI: 未出 302（包不完整）"
+A="$(QUERY_STRING=admin=1 /www/cgi-bin/ztjm-entry 2>/dev/null | sed -n 's/^Location: //p' | head -1)"
+[ -n "$A" ] && echo "  进系统后台: 302 → $A（登录页 → LuCI sysauth → /cgi-bin/luci/ 真后台）" \
+            || echo "  进系统后台: admin=1 未出 302（请核 /www/cgi-bin/ztjm-entry）"
+[ -s /www/luci-static/resources/view/ztjm/upgrade.js ] \
+  && echo "  后台菜单「⬆ 系统更新」: 视图齐（→ LuCI 原生备份/升级页，可刷 sysupgrade 固件）"
 
 # ---- 6) 真值回显 + 装完必读（只显示，绝不编造）----
 say "---- 本机真值 ----"
@@ -233,7 +253,8 @@ say "---- 装完必读 ----"
 echo "  进界面：浏览器开 http://<设备IP>/ztjm.html （→ /cgi-bin/ztjm-entry → $LABEL 界面）"
 echo "  装/更新后浏览器硬刷新一次（Ctrl+Shift+R / Cmd+Shift+R）：静态资源 ?v= 跟随发布版本，只需一次，不是每次都要"
 echo "  普通 OpenWrt 不改 uhttpd 配置：本安装器不写 uci；若想输裸 IP 直达，请自行设 uhttpd.main.index_page=ztjm.html（固件仓出厂固化的做法）"
-echo "  模式界面 ↔ 系统后台互相进入；后台登录走 LuCI 标准 sysauth，未装 LuCI 时后台不可用（界面本身照常显示）"
+echo "  模式界面 ↔ 系统后台互相进入：界面点「系统后台」→ 主题登录页 → LuCI 标准 sysauth → /cgi-bin/luci/ 真后台（后台菜单含「⬆ 系统更新」）"
+echo "  后台登录走 LuCI 标准 sysauth：普通 OpenWrt 已装 LuCI 即可用；未装 LuCI 时后台不可用（界面本身照常显示）"
 echo "  界面数值 = ztjm-data 读本机 uci/iw/iwinfo//proc//sys/ip 的 13 段真值；全为能力探测，缺哪项显示 --，不挂依赖服务、绝不补演示值"
 echo "  本包不改网络、不碰口令、不装插件、不启常驻、不做模式切换；配置归固件仓/设备本身"
 exit 0

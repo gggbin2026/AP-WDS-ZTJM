@@ -2,7 +2,7 @@
 # 第 124 项：R415 直读 UniWRT 一手 README 后的逐条核验
 #   —— 版本化资源硬护栏 / 主题记忆优先真渲染 / 零外部请求 / --status 只读诊断 / 不变量 / 全仓消歧
 python3 - <<'PY'
-import os,sys,io,re,glob,json,shutil,subprocess,tempfile,threading,http.server,functools
+import os,re,sys,io,re,glob,json,shutil,subprocess,tempfile,threading,http.server,functools
 FAIL=[]
 def chk(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
@@ -113,7 +113,10 @@ for p,s in list(zip(PAGES,SRC))+[('ztjm.js',JS),('cascade.css',CSS)]:
     for m in re.findall(r'https?://[^\s\'"<>)]+',s):
         if m!='http://www.w3.org/2000/svg': EXT.append((os.path.basename(p),m))
 chk(not EXT,'页面/CSS/JS 零外部 URL（仅 SVG 命名空间常量）：%s'%(EXT or '无'))
-chk('url(' not in CSS and '@import' not in CSS,'CSS 零 url()/@import（无 webfont/远程壁纸）')
+# R439：允许内联 data:image/svg+xml（彩色图标零请求），仍禁 http(s) 外链 / 相对路径图片 / @import
+urls=re.findall(r'url\(\s*["\']?([^"\')]+)',CSS)
+chk(all(u.startswith('data:image/svg+xml') for u in urls) and '@import' not in CSS,
+    'CSS 仅内联 data: SVG（无 webfont/远程壁纸）（内联 SVG 允许，外链图片禁止）')
 TG=re.findall(r'''(?:fetch\(|x\.open\(['"]GET['"],|x\.open\(['"]POST['"],)\s*([^,)\s]+)''',JS)
 BAD=[t for t in TG if not (t.startswith("'/") or t.startswith('"/') or t in ('base',"'u'",'u'))]
 chk(not BAD,'JS 请求目标均为本机路径或本机路径变量（/cgi-bin、/ubus、base、候选变量 u）：%s'%(BAD or '无外链'))

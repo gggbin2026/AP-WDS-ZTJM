@@ -1378,6 +1378,14 @@ echo "== 145. R436 界面互通与主题可用性（双向菜单 / 登录闸 / �
 sh scripts/verify-r436-theme-interop.sh || fail=1
 echo "== 146. R437 系统更新通道与真后台左侧彩色图标 ="
 sh scripts/verify-r437-upgrade-menu-icons.sh || fail=1
+echo "== 147. R438 普通 OpenWrt 直接安装（零依赖 / 能进界面 / 能进系统后台） ="
+sh scripts/verify-r438-plain-system-install.sh || fail=1
+echo "== 148. R439 侧栏彩色图标+毛玻璃 / 资源占用 / 全仓消歧 / 两条安装链路 ="
+sh scripts/verify-r439-side-glass-resources.sh || fail=1
+echo "== 149. R440 已连接用户表双频全采 / 10 行视窗滚动 / 真值不串 ="
+sh scripts/verify-r440-client-list.sh || fail=1
+echo "== 150. R441 用户表只显示 3 个定案 / 10 行视窗可滑动 ="
+sh scripts/verify-r441-client-visible.sh || fail=1
 echo
 [ $fail -eq 0 ] && echo "== 自检通过 ==" || echo "== 有失败项 =="
 exit $fail

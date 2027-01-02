@@ -61,14 +61,18 @@ def backend_page():
     nav = nav.replace('aria-label="', 'aria-label="')
     return '''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>R437 · 真系统后台（OpenWrt LuCI · 仿 UBNT 皮 + 彩色菜单图标）</title>
+<title>R439 · 真系统后台（OpenWrt LuCI · 仿 UBNT 皮 + 彩色菜单图标 + 侧栏毛玻璃）</title>
 <link rel="stylesheet" href="/luci-static/ubnt/cascade.css">
 <link rel="stylesheet" href="/luci-static/ubnt/main.css">
 <link rel="stylesheet" href="/luci-static/ztjm/ztjm-menu-icons.css">
 <style>
  body{margin:0;padding:0}
  .r436-wrap{display:flex;min-height:100vh}
- .r436-menu{width:230px;flex:0 0 230px;background:var(--ubnt-nav);border-right:1px solid var(--ubnt-line);padding:22px 0}
+ /* R439：真后台左侧菜单统一毛玻璃（固件仓 ubnt 皮由接线主件追加同款覆盖层） */
+ .r436-menu{width:230px;flex:0 0 230px;background:rgba(28,34,44,.72);
+   border-right:1px solid rgba(255,255,255,.14);padding:22px 0;
+   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+   box-shadow:inset 1px 0 0 rgba(255,255,255,.06)}
  .r436-menu h2{font-size:13px;color:var(--ubnt-mut);margin:0 0 14px;padding:0 22px;font-weight:600}
  .r436-menu a{display:block;padding:10px 22px;color:var(--ubnt-tx);text-decoration:none;font-size:14px;border-left:3px solid transparent}
  .r436-menu a:hover{background:var(--ubnt-nav2)}

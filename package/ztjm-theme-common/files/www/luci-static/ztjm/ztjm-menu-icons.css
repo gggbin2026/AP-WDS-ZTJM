@@ -217,3 +217,27 @@ aside a.active,nav a.active,.menu a.active,.sidebar-list .is-active-page,
 }
 html[data-theme="light"] aside a,html[data-theme="light"] nav a,
 html[data-theme="light"] .menu a{color:#22304a !important}
+
+/* ============================================================
+ * R439 · 真系统后台（UBNT 皮）左侧菜单透明毛玻璃
+ *   「所有界面左手菜单」补齐：模式界面侧栏由 cascade.css 的 R439 段生效，
+ *   真后台由本覆盖层生效，两者职责分离、不互相注入。
+ *   · 仅左侧菜单容器这一块静态区域：半透明底 + 细高光边 + 局部 10px 模糊
+ *   · @supports 能力探测，不支持时回退（不塌、不空白）；无全屏模糊、无动画
+ *   · 零图片请求 / 零 JS / 零定时器 / 零 DOM 注入 / 零 uci 写
+ * ============================================================ */
+:root{
+  --ztjm-ic-glass:rgba(28,34,44,.72); --ztjm-ic-glass-bd:rgba(255,255,255,.14);
+  --ztjm-ic-glass-hi:rgba(255,255,255,.06);
+}
+aside,.menu,.sidebar-list,#menubar,#mainmenu,.side,.navigation{
+  background:transparent;
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  aside,.menu,.sidebar-list,#menubar,#mainmenu,.side,.navigation{
+    background:var(--ztjm-ic-glass);
+    border-right:1px solid var(--ztjm-ic-glass-bd);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:inset 1px 0 0 var(--ztjm-ic-glass-hi);
+  }
+}

@@ -228,6 +228,7 @@
       </tbody></table>
       </div>
       <div class="cl-stat">共 <b data-cl-total>--</b> 条 · 2.4G <b data-cl-b2>--</b> 台 · 5G <b data-cl-b5>--</b> 台 · 6G <b data-cl-b6>--</b> 台 · 有线 <b data-cl-wired>--</b> 台</div>
+      <p class="uf-hint" data-cl-capacity>用户表视窗 10 行，最多列 200 行，超出上下拉动查看；条数只取内核 station dump 与 DHCP 租约真值（2.4G / 5G / 有线全采），不足时不补空行。</p>
       <p class="uf-note">站名与 IP 由 DHCP 租约按 MAC 反查（设备格副行）；所属射频取本 radio 真实工作频点（5 GHz 蓝 / 2.4 GHz 琥珀 / 6 GHz 紫）；已连接时长取内核 connected time；上传/下载为内核累计字节（用户视角：上传=AP 收到，下载=AP 发出），迷你波形由历次真实轮询的字节增量绘制；信号取 station dump 的 RSSI 并按真值分档着色，累计流量为 rx+tx 字节真值；主机名前的图标按接入类型区分：无线用户为无线标识（蓝），有线用户为电脑标识（琥珀），两类用户显示不同颜色；有线/无线由桥 FDB 端口真值与 station dump 判定，查不到端口只算离线不编造；在线/离线按租约与已关联站点比对，取不到显示 --。点「退出」踢除该站点。</p>
     </section>
 

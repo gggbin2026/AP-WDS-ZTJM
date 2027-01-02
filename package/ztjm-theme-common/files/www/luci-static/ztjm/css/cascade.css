@@ -358,7 +358,7 @@ body[data-have-data="0"] .uf-metric strong{color:var(--uf-tx2)}
 .uf-scroll-10{max-height:386px;overflow-y:auto;overscroll-behavior:contain;
   /* 约 10 行：Ping 行高 ~34px + sticky 表头 ~34px */
   scrollbar-width:thin;scrollbar-color:var(--uf-line2) transparent}
-.uf-scroll-10.uf-scroll-users{max-height:500px}  /* 行内含「退出」按钮 ~46px/行 */
+.uf-scroll-10.uf-scroll-users{max-height:540px}  /* R440：10 行用户视窗（~53px/行），多了上下拉动 */
 .uf-scroll-10::-webkit-scrollbar{width:8px}
 .uf-scroll-10::-webkit-scrollbar-track{background:transparent}
 .uf-scroll-10::-webkit-scrollbar-thumb{background:var(--uf-line2);border-radius:4px}
@@ -792,9 +792,9 @@ html[data-theme="light"] .cl-band[data-band="wired"]{color:var(--uf-amber-tx)}
  * ============================================================ */
 .uf-card{border-color:var(--uf-glass-bd);
   box-shadow:inset 0 1px 0 var(--uf-card-hi)}
-.uf-side{background:var(--uf-glass);
-  box-shadow:inset -1px 0 0 var(--uf-glass-bd)}
-.uf-top{box-shadow:0 1px 0 var(--uf-glass-bd)}
+/* R439 去歧义：原此处 `.uf-side{background:var(--uf-glass)}` 与 `.uf-top{box-shadow}` 均被
+   R357 段后者完全覆盖（侧栏实际底色是 --ui-side 不透明），属永不生效的死代码，已删；
+   侧栏毛玻璃统一在 R357/.uf-side 段落地，不再留两套互相矛盾的声明。 */
 .uf-btn,.uf-btn-sm,.uf-btn-ghost,[data-ztjm-panel] button,[data-ztjm-panel] a,
 .uf-side-btn,.uf-side-role,.uf-seg,.uf-tab,.theme-toggle,.dev-tools .uf-btn-sm{
   background:var(--uf-glass);border-color:var(--uf-glass-bd);color:var(--uf-tx);
@@ -847,14 +847,19 @@ html[data-theme="light"] .pwd-guard{border-color:var(--uf-warn-bd);background:va
  *   深浅只切 --ui-* 新变量；结构、13 段契约、唯一 1s 心跳、定时器全不动。
  * ============================================================ */
 :root{
-  --ui-bg:#1d222a; --ui-card:#252b34; --ui-side:#202630;
+  /* R439 侧栏毛玻璃：半透明底 + 局部 backdrop-filter（仅 280px 侧栏小面积静态层） */
+  --ui-bg:#1d222a; --ui-card:#252b34; --ui-side:rgba(30,36,46,.72);
+  --ui-side-fallback:#202630; --ui-side-bd:rgba(255,255,255,.14);
+  --ui-side-hi:rgba(255,255,255,.06);
   --ui-line:#39424e; --ui-line-soft:#313a45;
   --ui-accent:#4c9ffe; --ui-accent-soft:rgba(76,159,254,.12);
   --ui-shadow:0 1px 2px rgba(0,0,0,.20);
   --ui-radius:8px; --ui-ease:160ms cubic-bezier(.2,.8,.2,1);
 }
 html[data-theme="light"]{
-  --ui-bg:#f6f8fa; --ui-card:#ffffff; --ui-side:#fbfcfd;
+  --ui-bg:#f6f8fa; --ui-card:#ffffff; --ui-side:rgba(255,255,255,.70);
+  --ui-side-fallback:#fbfcfd; --ui-side-bd:rgba(31,39,51,.10);
+  --ui-side-hi:rgba(255,255,255,.80);
   --ui-line:#e2e8ef; --ui-line-soft:#e9eef4;
   --ui-accent:#006fff; --ui-accent-soft:rgba(0,111,255,.08);
   --ui-shadow:0 1px 2px rgba(31,39,51,.05);
@@ -862,8 +867,19 @@ html[data-theme="light"]{
 body{background:var(--ui-bg);background-image:none}
 .uf-top{height:52px;background:var(--ui-card);border-bottom:1px solid var(--ui-line);
   box-shadow:none;contain:layout paint}
-.uf-side{background:var(--ui-side);border-right-color:var(--ui-line);
+/* R439 · 侧栏毛玻璃（用户要的"别太单调"）：半透明底 + 细高光边 + 局部 10px 模糊。
+   只作用 .uf-side 这一块静态区域：不用全屏 backdrop-filter / 不用 blur 动画 / 不用 will-change，
+   避免路由器浏览器反复重绘；@supports 不支持时自动回退不透明底，视觉不塌。 */
+.uf-side{background:var(--ui-side-fallback);border-right-color:var(--ui-line);
   padding:10px 8px;contain:layout paint}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  .uf-side{background:var(--ui-side);border-right-color:var(--ui-side-bd);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:inset 1px 0 0 var(--ui-side-hi)}
+}
+@media (prefers-reduced-motion:reduce){
+  .uf-side{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+}
 .uf-side-foot{border-top-color:var(--ui-line)}
 .uf-side a,.uf-side-btn{min-height:38px;border-radius:var(--ui-radius);
   transition:background var(--ui-ease),color var(--ui-ease),border-color var(--ui-ease)}
@@ -899,3 +915,64 @@ body{background:var(--ui-bg);background-image:none}
   background:var(--ui-accent-soft);contain:layout paint}
 .uf-notice .uf-note{margin:2px 0;font-size:12px;color:var(--uf-tx2)}
 .uf-notice code{padding:0 3px;border-radius:3px;background:var(--ui-card)}
+
+/* ============================================================
+ * R439 · 模式界面左侧竖排菜单：彩色图标 + 一项一色一图标（沿用 R437 真后台口径）
+ *   · 20px 圆角彩块 + 白色线性 SVG（data URI，零外部图片 / 零请求 / 零 JS / 零 DOM 注入）
+ *   · 后置覆盖 R324/R327 的 attr(data-icon) Unicode 字形；不新增定时器、不新增常驻
+ *   · 深浅两套底都由彩块自带颜色保证可辨，不依赖与背景的对比度
+ *   · 与 R437 的 ubnt 皮覆盖层职责分离：本段只管 .uf-side（AP/WDS 模式界面），
+ *     R437 段只管真后台 aside/nav 菜单，两边不互相注入、不重复定义
+ * ============================================================ */
+:root{
+  --ztjm-si-blue:#2f7bff; --ztjm-si-cyan:#0ea5e9; --ztjm-si-orange:#f97316;
+  --ztjm-si-green:#22c55e; --ztjm-si-purple:#8b5cf6; --ztjm-si-amber:#f59e0b;
+  --ztjm-si-mint:#3ddc97; --ztjm-si-idle:#5a6a80;
+}
+.uf-side a::before,
+.uf-side-btn::before,
+.dev-tools .uf-btn-sm::before{
+  content:"" !important;flex:0 0 20px !important;width:20px !important;height:20px !important;
+  min-height:20px;border-radius:5px;background-color:var(--ztjm-si-idle) !important;
+  background-position:center !important;background-repeat:no-repeat !important;
+  background-size:13px 13px !important;background-image:none !important;
+  box-shadow:0 1px 3px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.18);
+  font-size:0;line-height:1;text-indent:0;color:transparent;
+}
+.uf-side a[data-icon="▣"]::before,
+.uf-side a[href*="ap.htm"]::before,
+.uf-side-btn[href*="ap.htm"]::before,
+.dev-tools .uf-btn-sm[href*="ap.htm"]::before{
+  background-color:var(--ztjm-si-blue) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a12 12 0 0 1 14 0M5.5 10.8a8 8 0 0 1 9 0M8 13.5a4 4 0 0 1 4 0'/%3E%3Ccircle cx='10' cy='16.3' r='1' fill='%23ffffff' stroke='none'/%3E%3C/svg%3E") !important;
+}
+.uf-side a[href*="wds.htm"]::before,
+.uf-side-btn[href*="wds.htm"]::before,
+.dev-tools .uf-btn-sm[href*="wds.htm"]::before{
+  background-color:var(--ztjm-si-cyan) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='4' r='2'/%3E%3Ccircle cx='4' cy='15' r='2'/%3E%3Ccircle cx='16' cy='15' r='2'/%3E%3Cpath d='M10 6v3M9 9H5.5v4M11 9h3.5v4'/%3E%3C/svg%3E") !important;
+}
+.uf-side a[href*="admin=1"]::before,
+.uf-side-btn[href*="admin=1"]::before,
+.dev-tools .uf-btn-sm[href*="admin=1"]::before{
+  background-color:var(--ztjm-si-orange) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='3.2'/%3E%3Cpath d='M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4'/%3E%3C/svg%3E") !important;
+}
+.uf-side a[data-tool="survey"]::before,
+.uf-side-btn[data-tool="survey"]::before,
+.dev-tools .uf-btn-sm[data-tool="survey"]::before{
+  background-color:var(--ztjm-si-green) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='5.5'/%3E%3Cpath d='M13 13l4 4M9 6.5v5M6.5 9h5'/%3E%3C/svg%3E") !important;
+}
+.uf-side a[data-tool="ping"]::before,
+.uf-side-btn[data-tool="ping"]::before,
+.dev-tools .uf-btn-sm[data-tool="ping"]::before{
+  background-color:var(--ztjm-si-purple) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h11M10 6l4 4-4 4'/%3E%3Cpath d='M17 5v10'/%3E%3C/svg%3E") !important;
+}
+.uf-side a[data-tool="speed"]::before,
+.uf-side-btn[data-tool="speed"]::before,
+.dev-tools .uf-btn-sm[data-tool="speed"]::before{
+  background-color:var(--ztjm-si-amber) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 14a7 7 0 0 1 13 0'/%3E%3Cpath d='M10 14l3.5-4.5'/%3E%3Ccircle cx='10' cy='14' r='1.2' fill='%23ffffff' stroke='none'/%3E%3C/svg%3E") !important;
+}
+.uf-side-role::before{
+  background-color:var(--ztjm-si-mint) !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='14' height='12' rx='2'/%3E%3Cpath d='M7 8h6M7 11h4'/%3E%3C/svg%3E") !important;
+}
+
+/* 选中项：彩块微亮 + 左侧蓝竖条，沿用既有 .is-on 判定，不改布局 */
+.uf-side a.is-on::before,.uf-side-btn.is-on::before{filter:brightness(1.12)}

@@ -1,7 +1,7 @@
 #!/bin/sh
 # 第 126 项：R416 有线网口两态内联 SVG 图标 —— 真渲染 / 状态真值 / 零越界 / 全仓消歧
 python3 - <<'PYEOF'
-import os,sys,io,re,glob,json,shutil,threading,http.server,functools
+import os,re,sys,io,re,glob,json,shutil,threading,http.server,functools
 FAIL=[]
 def chk(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
@@ -21,7 +21,10 @@ chk('M11.5 12v6' in JS and 'M6 25h9v3' in JS,'网口座造型：8 针脚 + 阶�
 chk('M24 45v10' in JS and 'x="15" y="31"' in JS,'插线态造型：水晶头插入 + 网线引出')
 chk(JS.count('<svg')>=1 and '<image' not in JS and 'http' not in JS.split('PORT_SOCKET')[1].split('function portIconSvg')[0],
     'SVG 内联、无 image 外链、无远程资源')
-chk('url(' not in CSS and '@import' not in CSS,'CSS 零 url()/@import（外链图片口径不破）')
+# R439：允许内联 data:image/svg+xml（彩色图标零请求），仍禁 http(s) 外链 / 相对路径图片 / @import
+urls=re.findall(r'url\(\s*["\']?([^"\')]+)',CSS)
+chk(all(u.startswith('data:image/svg+xml') for u in urls) and '@import' not in CSS,
+    'CSS 仅内联 data: SVG（外链图片口径不破）（内联 SVG 允许，外链图片禁止）')
 chk('.port-icon{width:44px' in CSS and '.port-icon[data-state="up"]{color:var(--uf-good)}' in CSS,
     'CSS 图标尺寸与 up 绿 / 默认灰两态配色')
 chk(JS.count('setInterval(')==1 and 'inflight' in JS and 'sigCache' in JS,'唯一心跳 / inflight / sigCache 不破')

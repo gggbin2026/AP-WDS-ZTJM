@@ -72,10 +72,37 @@ dump_stations() {
 	fi
 	cat "$STA_DUMP" 2>/dev/null
 }
+# R440：AP 双频时 2.4G VAP 的关联站点此前完全不采集 → 用户表只显示 5G 上的一两个。
+#   新增 2.4G dump 缓存（与 w24_assoc 共用同一份，不增加 fork），并合成带频点标记的
+#   采集文件供 station_links / station_leases 共用；标记行是采集元数据，不是用户数据，
+#   绝不编造站点，也不把 5G 计数（wlan_assoc / station_stats）混进 2.4G。
+STA_DUMP24=""
+ALL_STA=""
+dump_stations24() {
+	[ -n "$STA_DUMP24" ] && [ -f "$STA_DUMP24" ] && { cat "$STA_DUMP24" 2>/dev/null; return; }
+	STA_DUMP24="/tmp/ztjm-data.sta24.$$"
+	: > "$STA_DUMP24" 2>/dev/null
+	if command -v iw >/dev/null 2>&1 && [ -n "$R24_DEV" ] && [ "$R24_DEV" != "$R5_DEV" ]; then
+		iw dev "$R24_DEV" station dump 2>/dev/null > "$STA_DUMP24"
+	fi
+	cat "$STA_DUMP24" 2>/dev/null
+}
+all_sta_file() {
+	[ -n "$ALL_STA" ] && [ -f "$ALL_STA" ] && { printf '%s' "$ALL_STA"; return; }
+	ALL_STA="$TMP.sta"
+	dump_stations >/dev/null
+	{ printf 'ZTJM_FREQ %s\n' "$V_freq"; cat "$STA_DUMP" 2>/dev/null; } > "$ALL_STA" 2>/dev/null
+	if [ -n "$R24_DEV" ] && [ "$R24_DEV" != "$R5_DEV" ]; then
+		dump_stations24 >/dev/null
+		[ -s "$STA_DUMP24" ] || { printf '%s' "$ALL_STA"; return; }
+		{ printf 'ZTJM_FREQ %s\n' "$V24_freq"; cat "$STA_DUMP24" 2>/dev/null; } >> "$ALL_STA" 2>/dev/null
+	fi
+	printf '%s' "$ALL_STA"
+}
 station_links() {
 	local sta leases=/tmp/dhcp.leases
 	dump_stations >/dev/null
-	sta="$STA_DUMP"
+	sta="$(all_sta_file)"
 	[ -s "$sta" ] || { printf '[]'; return; }
 	[ -f "$leases" ] || leases=/dev/null
 	awk -v freq="$V_freq" -v FREQ="$V_freq" -v LEASEF="$leases" '
@@ -106,6 +133,7 @@ station_links() {
 		# R301 修真 bug：租约文件为空/不存在时 FNR==NR 在第二个文件上仍成立，
 		# 会把整个 station dump 当租约行吞掉，连接用户恒为空数组。
 		FILENAME==LEASEF { if (NF>=4) { ip[$2]=$3; host[$2]=$4 }; next }
+		/^ZTJM_FREQ / { emit(); FREQ=$2; next }
 		/^Station / { emit(); mac=$2 }
 		/signal:/ { if (match($0,/signal:[[:space:]]*-?[0-9]+/)) { v=substr($0,RSTART,RLENGTH); sub(/.*:[[:space:]]*/,"",v); sig=v } }
 		/tx bitrate:/ { if (match($0,/bitrate:[[:space:]]*[0-9.]+/)) { v=substr($0,RSTART,RLENGTH); sub(/.*:[[:space:]]*/,"",v); txr=v } }
@@ -142,24 +170,39 @@ fdb_ports() {
 # 只读 /tmp/dhcp.leases；每行：expire MAC IP host [id]，expire=0 表示无过期。
 # 取不到文件输出 []，前端离线徽标显示 --，绝不编造在线/离线数。
 station_leases() {
-	local leases=/tmp/dhcp.leases fdb="$FDB_DUMP" sta="$STA_DUMP"
-	[ -f "$leases" ] || { printf '[]'; return; }
+	local leases=/tmp/dhcp.leases fdb="$FDB_DUMP" sta="$(all_sta_file)"
+	# R442：无租约文件不能提前返回 []，否则 FDB 学到的有线侧 MAC 仍会漏；
+	# 置 /dev/null 让 awk 继续读 FDB/STA 并在 END 补真值行。
+	[ -f "$leases" ] || leases=/dev/null
 	[ -s "$fdb" ] || fdb=/dev/null
 	[ -s "$sta" ] || sta=/dev/null
 	awk -v FDBF="$fdb" -v STAF="$sta" '
-		FILENAME==FDBF { port[tolower($1)]=$2; next }
+		FILENAME==FDBF { m=tolower($1); port[m]=$2; seenf[m]=1;
+			if ($2 !~ /^(wlan|wifi|ath)/) { fdbn++; fdbmac[fdbn]=m }
+			next }
 		FILENAME==STAF { if ($1=="Station") sta[tolower($2)]=1; next }
 		NF>=4 {
 			e=$1; mac=$2; ip=$3; host=$4
 			gsub(/"/,"",host); gsub(/\\/,"",host); gsub(/\t/," ",host)
 			if (e !~ /^[0-9]+$/) e="null"
-			m=tolower(mac); p=port[m]; lt="offline"
+			m=tolower(mac); p=port[m]; lt="offline"; seen[m]=1
 			if (m in sta) lt="wireless"
 			else if (p!="") { if (p ~ /^(wlan|wifi|ath)/) lt="wireless"; else lt="wired" }
 			if (o!="") o=o ","
 			o=o "{\"mac\":\"" mac "\",\"ip\":\"" ip "\",\"host\":\"" host "\",\"expire\":" e ",\"link_type\":\"" lt "\"}"
 		}
-		END { printf "[%s]", o }
+		END {
+			# R442：桥 FDB 真实学习到的有线侧 MAC，若本机没有对应 DHCP 租约
+			#（AP 模式本机不发 DHCP，上游发租约时 /tmp/dhcp.leases 可能为空/缺失），
+			# 仍按 brctl showmacs 真值列出该行；host/ip 无源 → null → 页面 --，绝不编造。
+			# 用稳定索引数组输出，保证同一次响应行序确定（不触发 sigCache 每轮重绘）。
+			for (i=1; i<=fdbn; i++) { m=fdbmac[i];
+				if (!(m in seen) && !(m in sta)) {
+					if (o!="") o=o ","
+					o=o "{\"mac\":\"" m "\",\"ip\":null,\"host\":null,\"expire\":null,\"link_type\":\"wired\"}"
+				} }
+			printf "[%s]", o
+		}
 	' "$fdb" "$sta" "$leases" 2>/dev/null
 }
 
@@ -424,8 +467,8 @@ w24_freq() {
 }
 w24_noise() { w24_info 'Noise' | awk '/Noise/{print $2; exit}'; }
 w24_txpower() { iwinfo "$R24_DEV" txpower 2>/dev/null | awk '/Current/{print $2; exit}'; }
-w24_assoc() { # 2.4G 已关联终端数：iw $W24_DEV station dump 的真实 Station 行数
-	iw dev "$R24_DEV" station dump 2>/dev/null | grep -c '^Station'
+w24_assoc() { # R440：复用同一份 2.4G dump 缓存，与用户表同源、不再另起一次 iw
+	dump_stations24 | grep -c '^Station'
 }
 # R303 布局细节：射频数量 / 频宽 / 2.4G SNR 全部读本机配置或内核真值
 radio_count() { # R430：按 wifi-device 段类型数真实射频段，与段名无关
@@ -721,7 +764,7 @@ V_upip="${V_UP%% *}"; V_updev="${V_UP#* }"
 V_TR_if="$(traffic_if)"; V_TR_rx="$(traffic_rx)"; V_TR_tx="$(traffic_tx)"
 
 TMP=/tmp/ztjm-data.tmp.$$
-trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" "$FDB_DUMP" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCK" "$TMP" "$STA_DUMP" "$STA_DUMP24" "$ALL_STA" "$FDB_DUMP" 2>/dev/null' EXIT
 FDB_DUMP="$TMP.fdb"; fdb_ports > "$FDB_DUMP" 2>/dev/null
 exec 3>&1 1>"$TMP"
 
